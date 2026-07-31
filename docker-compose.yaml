@@ -43,11 +43,7 @@ services:
     environment:
       NODE_ENV: ${NODE_ENV:-development}
       PORT: ${PORT:-5000}
-      DB_USER_NAME: ${DB_USER_NAME:-postgres}
-      DB_HOST: ${DB_HOST:-db}
-      DATABASE_NAME: ${DATABASE_NAME:-campusiq}
-      DB_PORT: ${DB_PORT:-5432}
-      DB_PASS: ${DB_PASS}
+      DATABASE_URL: ${DATABASE_URL:-postgres}
       REDIS_URI: ${REDIS_URI}
       FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID}
       FIREBASE_CLIENT_EMAIL: ${FIREBASE_CLIENT_EMAIL}
@@ -73,7 +69,11 @@ services:
       POSTGRES_USER: ${DB_USER_NAME:-postgres}
       POSTGRES_PASSWORD: ${DB_PASS}
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER_NAME:-postgres} -d ${DATABASE_NAME:-campusiq}"]
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${DB_USER_NAME:-postgres} -d ${DATABASE_NAME:-campusiq}",
+        ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -86,7 +86,12 @@ services:
   redis:
     image: redis:7-alpine
     restart: always
-    command: ["sh", "-c", "redis-server $${REDIS_PASSWORD:+--requirepass \"$$REDIS_PASSWORD\"}"]
+    command:
+      [
+        "sh",
+        "-c",
+        'redis-server $${REDIS_PASSWORD:+--requirepass "$$REDIS_PASSWORD"}',
+      ]
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
     ports:
