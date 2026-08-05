@@ -133,4 +133,14 @@ export const api = {
   getIssue: (id: string) => fetchWithAuth(`/api/v1/issues/${id}`),
   getChecklistItemIssues: (checklistItemId: string) =>
     fetchWithAuth(`/api/v1/checklist-items/${checklistItemId}/issues`),
+
+  // Signoff endpoints (FR-009, FR-010)
+  generateSignoff: (checklistId: string) =>
+    fetchWithAuth(`/api/v1/checklists/${checklistId}/generate-signoff`, { method: "POST" }),
+  getSignoff: (id: string) => fetchWithAuth(`/api/v1/signoffs/${id}`),
+  decideSignoff: (id: string, decision: "approved" | "rejected", rejection_reason?: string) =>
+    fetchWithAuth(`/api/v1/signoffs/${id}/decision`, {
+      method: "PATCH",
+      body: JSON.stringify({ decision, rejection_reason }),
+    }),
 };

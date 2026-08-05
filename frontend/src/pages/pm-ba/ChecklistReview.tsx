@@ -48,6 +48,7 @@ interface Progress {
   issue_raised: number;
   total: number;
   percentComplete: number;
+  notCompleted?: number; // Calculated client-side
 }
 
 export function ChecklistReview() {
@@ -73,6 +74,9 @@ export function ChecklistReview() {
   
   // Assignment state
   const [assigningId, setAssigningId] = useState<string | null>(null);
+  
+  // Sign-off generation state
+  const [generatingSignoff, setGeneratingSignoff] = useState(false);
 
   useEffect(() => {
     if (id) {
@@ -109,7 +113,10 @@ export function ChecklistReview() {
   const fetchProgress = async () => {
     try {
       const response = await api.getChecklistProgress(id!);
-      setProgress(response.data.progress);
+      const progressData = response.data.progress;
+      // Calculate notCompleted
+      progressData.notCompleted = progressData.total - progressData.completed;
+      setProgress(progressData);
     } catch (error: any) {
       console.error("Failed to fetch progress:", error);
     }
@@ -224,6 +231,49 @@ export function ChecklistReview() {
     }
   };
 
+  const handleGenerateSignoff = async () => {
+    if (!confirm("Generate AI sign-off summary? This will create a report for business owner approval.")) {
+      return;
+    }
+
+    setGeneratingSignoff(true);
+    try {
+      const response = await api.generateSignoff(checklist!.id);
+      const signoffId = response.data.id;
+      
+      alert("Sign-off generated successfully! Redirecting to sign-off review...");
+      navigate(`/dashboard/pm-ba/signoff/${signoffId}`);
+    } catch (error: any) {
+      alert(`Failed to generate sign-off: ${error.message}`);
+    } finally {
+      setGeneratingSignoff(false);
+    }
+  };
+
+  // Check if checklist is ready for sign-off (BR-001 validation)
+  const canGenerateSignoff = () => {
+    if (!progress) return { ready: false, reason: "Loading progress..." };
+    
+    // All items must be completed
+    if (progress.total === 0) {
+      return { ready: false, reason: "Checklist has no items" };
+    }
+    
+    if (progress.notCompleted > 0) {
+      return {
+        ready: false,
+        reason: `${progress.notCompleted} item(s) not completed (pending: ${progress.pending}, in_progress: ${progress.in_progress}, blocked: ${progress.blocked}, issue_raised: ${progress.issue_raised})`,
+      };
+    }
+    
+    // No open/assigned issues (checked server-side, but we don't have this data here)
+    // The backend will enforce this, so we just check completion
+    
+    return { ready: true, reason: "" };
+  };
+
+  const signoffReadiness = canGenerateSignoff();
+
   if (loading) {
     return (
       <div className="dashboard">
@@ -315,7 +365,43 @@ export function ChecklistReview() {
         {/* Progress Stats (only show for active checklists) */}
         {checklist?.status === "active" && progress && (
           <div className="card" style={{ marginBottom: 24 }}>
-            <h3 style={{ marginBottom: 16 }}>Progress Overview</h3>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+              <h3 style={{ margin: 0 }}>Progress Overview</h3>
+              
+              {/* Generate Sign-Off Button (FR-009) */}
+              <div style={{ position: "relative" }}>
+                <button
+                  className="btn btn-primary"
+                  onClick={handleGenerateSignoff}
+                  disabled={!signoffReadiness.ready || generatingSignoff}
+                  style={{ opacity: !signoffReadiness.ready ? 0.6 : 1 }}
+                  title={signoffReadiness.ready ? "Generate AI sign-off summary" : signoffReadiness.reason}
+                >
+                  {generatingSignoff ? "Generating..." : "Generate Sign-Off"}
+                </button>
+                
+                {/* Tooltip explaining why button is disabled (BR-001 validation) */}
+                {!signoffReadiness.ready && (
+                  <div style={{
+                    position: "absolute",
+                    top: "100%",
+                    right: 0,
+                    marginTop: 8,
+                    padding: "8px 12px",
+                    background: "var(--warning)",
+                    color: "var(--text)",
+                    borderRadius: "var(--radius)",
+                    fontSize: 12,
+                    maxWidth: 300,
+                    boxShadow: "var(--shadow)",
+                    zIndex: 10,
+                    lineHeight: 1.4,
+                  }}>
+                    <strong>⚠️ Not Ready:</strong> {signoffReadiness.reason}
+                  </div>
+                )}
+              </div>
+            </div>
             
             {/* Progress Bar */}
             <div style={{ marginBottom: 20 }}>

@@ -1,0 +1,415 @@
+/**
+ * Signoff Service
+ * Business logic for FR-009: AI Sign-Off Summary Generator
+ * and FR-010: Business Owner Approval Workflow
+ * 
+ * CRITICAL BR-001 ENFORCEMENT:
+ * Sign-off generation MUST be gated by strict validation:
+ * - ALL checklist items must be status='completed'
+ * - NO issues may be status in ('open', 'assigned')
+ * Blocked items are treated as NOT complete per BR-001.
+ * This check runs BEFORE any Gemini API call to avoid unnecessary costs.
+ */
+
+const pool = require('../config/db');
+const signoffModel = require('../models/signoffModel');
+const checklistModel = require('../models/checklistModel');
+const issueModel = require('../models/issueModel');
+const auditLogModel = require('../models/auditLogModel');
+const geminiService = require('./geminiService');
+const { NotFoundError, ConflictError, BadRequestError } = require('../utils/error');
+const logger = require('../utils/logger');
+
+/**
+ * BR-001 GUARD: Validate checklist is ready for sign-off
+ * 
+ * This function enforces BR-001's requirement that ALL checklist items
+ * are complete and NO issues remain open/assigned.
+ * 
+ * Blocked items are treated as not-complete per BR-001's wording:
+ * "all checklist items are complete" — a blocked item is not complete.
+ * 
+ * @param {string} checklistId - Checklist UUID
+ * @returns {Promise<{valid: boolean, errors: string[], completionStats: object, issueStats: object}>}
+ */
+async function validateChecklistReadyForSignoff(checklistId) {
+  const errors = [];
+  
+  // Query 1: Get ALL checklist items with their statuses
+  const items = await checklistModel.findChecklistItems(checklistId);
+  
+  if (items.length === 0) {
+    errors.push('Checklist has no items');
+    return {
+      valid: false,
+      errors,
+      completionStats: { total: 0, completed: 0, notCompleted: 0, notCompletedItems: [] },
+      issueStats: { total: 0, open: 0, assigned: 0, resolved: 0, closed: 0, openIssues: [] },
+    };
+  }
+
+  // Check: ALL items must be status='completed'
+  // Blocked, pending, in_progress, issue_raised are all considered NOT complete
+  const completedItems = items.filter(item => item.status === 'completed');
+  const notCompletedItems = items.filter(item => item.status !== 'completed');
+  
+  if (notCompletedItems.length > 0) {
+    errors.push(
+      `${notCompletedItems.length} checklist item(s) are not completed: ${notCompletedItems
+        .map(item => `"${item.description}" (status: ${item.status})`)
+        .join(', ')}`
+    );
+  }
+
+  const completionStats = {
+    total: items.length,
+    completed: completedItems.length,
+    notCompleted: notCompletedItems.length,
+    notCompletedItems: notCompletedItems.map(item => ({
+      id: item.id,
+      description: item.description,
+      status: item.status,
+    })),
+  };
+
+  // Query 2: Get ALL issues associated with this checklist's items
+  // We need to join through checklist_items to find all issues for this checklist
+  const query = `
+    SELECT 
+      issues.*,
+      checklist_items.description as item_description
+    FROM issues
+    INNER JOIN checklist_items ON issues.checklist_item_id = checklist_items.id
+    WHERE checklist_items.checklist_id = $1
+    ORDER BY issues.created_at DESC;
+  `;
+  
+  const issuesResult = await pool.query(query, [checklistId]);
+  const allIssues = issuesResult.rows;
+
+  // Check: NO issues may be status in ('open', 'assigned')
+  const openOrAssignedIssues = allIssues.filter(
+    issue => issue.status === 'open' || issue.status === 'assigned'
+  );
+
+  if (openOrAssignedIssues.length > 0) {
+    errors.push(
+      `${openOrAssignedIssues.length} issue(s) are still open or assigned: ${openOrAssignedIssues
+        .map(issue => `"${issue.description}" (status: ${issue.status}, severity: ${issue.severity})`)
+        .join(', ')}`
+    );
+  }
+
+  const issueStats = {
+    total: allIssues.length,
+    open: allIssues.filter(i => i.status === 'open').length,
+    assigned: allIssues.filter(i => i.status === 'assigned').length,
+    resolved: allIssues.filter(i => i.status === 'resolved').length,
+    closed: allIssues.filter(i => i.status === 'closed').length,
+    openIssues: openOrAssignedIssues.map(issue => ({
+      id: issue.id,
+      description: issue.description,
+      status: issue.status,
+      severity: issue.severity,
+    })),
+    resolvedIssues: allIssues
+      .filter(i => i.status === 'resolved' || i.status === 'closed')
+      .map(issue => ({
+        description: issue.description,
+        severity: issue.severity,
+        status: issue.status,
+      })),
+  };
+
+  return {
+    valid: errors.length === 0,
+    errors,
+    completionStats,
+    issueStats,
+  };
+}
+
+/**
+ * Generate AI sign-off summary for a completed checklist
+ * 
+ * FR-009 Implementation with strict BR-001 enforcement:
+ * 1. Enforces BR-001 BEFORE calling Gemini (fail-fast to avoid API costs)
+ * 2. If validation passes, gathers stats and calls Gemini
+ * 3. Stores result in signoffs table with status='ready'
+ * 4. Logs audit entry
+ * 
+ * @param {string} checklistId - Checklist UUID
+ * @param {string} actorId - User ID who triggered generation (pm_ba or admin)
+ * @returns {Promise<object>} Created signoff with checklist details
+ * @throws {NotFoundError} If checklist doesn't exist
+ * @throws {ConflictError} If BR-001 validation fails
+ */
+async function generateSignoffSummary(checklistId, actorId) {
+  // Verify checklist exists
+  const checklist = await checklistModel.findChecklistById(checklistId);
+  if (!checklist) {
+    throw new NotFoundError(`Checklist not found: ${checklistId}`, 'CHECKLIST_NOT_FOUND');
+  }
+
+  logger.info('Signoff generation initiated', {
+    checklistId,
+    releaseName: checklist.releaseName,
+    actorId,
+  });
+
+  // ===== BR-001 GUARD: MUST RUN BEFORE GEMINI CALL =====
+  // This is the ONLY gate that prevents sign-off generation.
+  // No API cost is incurred until this validation passes.
+  const validation = await validateChecklistReadyForSignoff(checklistId);
+
+  if (!validation.valid) {
+    logger.warn('BR-001 validation failed - sign-off generation blocked', {
+      checklistId,
+      errors: validation.errors,
+      completionStats: validation.completionStats,
+      issueStats: validation.issueStats,
+    });
+
+    throw new ConflictError(
+      `Cannot generate sign-off: ${validation.errors.join('; ')}`,
+      'SIGNOFF_PRECONDITIONS_NOT_MET',
+      {
+        errors: validation.errors,
+        completionStats: validation.completionStats,
+        issueStats: validation.issueStats,
+      }
+    );
+  }
+
+  logger.info('BR-001 validation passed - proceeding with Gemini call', {
+    checklistId,
+    completionStats: validation.completionStats,
+    issueStats: validation.issueStats,
+  });
+
+  // ===== GEMINI API CALL (only reached if BR-001 passes) =====
+  // System instruction for executive summary generation
+  const systemInstruction = `Write a concise, non-technical executive summary confirming this release has completed UAT. State the release name, checklist completion count, number of issues raised and resolved during UAT, and note there are zero outstanding items. Do not speculate about production readiness beyond what UAT covers. Return plain text, 150-250 words, no markdown headers.`;
+
+  const context = `
+Release Name: ${checklist.releaseName}
+Checklist Completion: ${validation.completionStats.completed} of ${validation.completionStats.total} items completed
+Issues During UAT:
+- Total issues raised: ${validation.issueStats.total}
+- Resolved: ${validation.issueStats.resolved}
+- Closed: ${validation.issueStats.closed}
+- Outstanding (open/assigned): ${validation.issueStats.open + validation.issueStats.assigned}
+
+All checklist items have been completed and all issues have been resolved. There are zero outstanding items blocking this release.
+`;
+
+  let summaryText;
+  const modelName = geminiService.getModelName();
+
+  try {
+    // Call Gemini to generate executive summary
+    const { GoogleGenerativeAI } = require('@google/generative-ai');
+    const config = require('../config/env');
+    
+    const genAI = new GoogleGenerativeAI(config.gemini.apiKey);
+    const model = genAI.getGenerativeModel({
+      model: config.gemini.model,
+    });
+
+    const prompt = `${systemInstruction}\n\n${context}`;
+    const result = await model.generateContent(prompt);
+    const response = result.response;
+    summaryText = response.text().trim();
+
+    logger.info('Gemini generated sign-off summary', {
+      checklistId,
+      summaryLength: summaryText.length,
+      model: modelName,
+    });
+  } catch (geminiError) {
+    logger.error('Gemini API call failed during sign-off generation', {
+      checklistId,
+      error: geminiError.message,
+    });
+    throw new Error(`Failed to generate AI summary: ${geminiError.message}`);
+  }
+
+  // ===== STORE SIGNOFF =====
+  const signoff = await signoffModel.createSignoff({
+    checklistId,
+    generatedByModel: modelName,
+    summaryText,
+    completionStats: validation.completionStats,
+    issueStats: validation.issueStats,
+    status: 'ready', // Ready for business_owner approval
+  });
+
+  // ===== AUDIT LOG =====
+  await auditLogModel.createAuditLog({
+    actorId,
+    action: 'signoff.generated',
+    entityType: 'signoff',
+    entityId: signoff.id,
+    metadata: {
+      checklistId,
+      releaseName: checklist.releaseName,
+      model: modelName,
+      completionStats: validation.completionStats,
+      issueStats: validation.issueStats,
+    },
+  });
+
+  logger.info('Sign-off generated successfully', {
+    signoffId: signoff.id,
+    checklistId,
+    status: signoff.status,
+  });
+
+  // Return signoff with checklist context
+  return {
+    ...signoff,
+    checklist: {
+      id: checklist.id,
+      releaseName: checklist.releaseName,
+      brdId: checklist.brdId,
+    },
+  };
+}
+
+/**
+ * Get signoff by ID
+ * 
+ * @param {string} signoffId - Signoff UUID
+ * @returns {Promise<object>} Signoff with related data
+ * @throws {NotFoundError} If signoff doesn't exist
+ */
+async function getSignoffById(signoffId) {
+  const signoff = await signoffModel.findSignoffById(signoffId);
+  if (!signoff) {
+    throw new NotFoundError(`Signoff not found: ${signoffId}`, 'SIGNOFF_NOT_FOUND');
+  }
+  return signoff;
+}
+
+/**
+ * Business owner approves or rejects a sign-off
+ * 
+ * FR-010 Implementation with strict BR-002 enforcement:
+ * - ONLY business_owner role may call this (enforced in controller + here)
+ * - Rejection requires a non-empty reason
+ * - On rejection: rolls back checklist status to 'active' (needs rework)
+ * - Logs audit entry with decision and reason
+ * 
+ * @param {string} signoffId - Signoff UUID
+ * @param {object} params
+ * @param {string} params.decision - 'approved' or 'rejected'
+ * @param {string} [params.rejectionReason] - Required if decision is 'rejected'
+ * @param {string} deciderId - User ID (must be business_owner)
+ * @param {string} deciderRole - User role (must be 'business_owner')
+ * @returns {Promise<object>} Updated signoff
+ * @throws {NotFoundError} If signoff doesn't exist
+ * @throws {ConflictError} If signoff is not in 'ready' status
+ * @throws {ForbiddenError} If user is not business_owner
+ * @throws {BadRequestError} If rejection reason is missing
+ */
+async function approveOrRejectSignoff(signoffId, { decision, rejectionReason }, deciderId, deciderRole) {
+  // BR-002 ENFORCEMENT: Only business_owner may approve/reject
+  // This is a redundant check (also enforced in controller middleware)
+  // but included here for defense-in-depth
+  if (deciderRole !== 'business_owner') {
+    throw new BadRequestError(
+      'Only business_owner role can approve or reject sign-offs',
+      'INSUFFICIENT_PERMISSIONS'
+    );
+  }
+
+  // Verify signoff exists
+  const signoff = await signoffModel.findSignoffById(signoffId);
+  if (!signoff) {
+    throw new NotFoundError(`Signoff not found: ${signoffId}`, 'SIGNOFF_NOT_FOUND');
+  }
+
+  // Only allow decision on 'ready' signoffs
+  if (signoff.status !== 'ready') {
+    throw new ConflictError(
+      `Cannot make decision on signoff with status '${signoff.status}'. Only 'ready' signoffs can be decided.`,
+      'SIGNOFF_NOT_READY'
+    );
+  }
+
+  // Validate decision
+  if (!['approved', 'rejected'].includes(decision)) {
+    throw new BadRequestError(
+      "Decision must be either 'approved' or 'rejected'",
+      'INVALID_DECISION'
+    );
+  }
+
+  // Rejection MUST include a reason (accountability mechanism)
+  if (decision === 'rejected' && (!rejectionReason || rejectionReason.trim().length === 0)) {
+    throw new BadRequestError(
+      'Rejection reason is required when rejecting a sign-off',
+      'REJECTION_REASON_REQUIRED'
+    );
+  }
+
+  logger.info('Sign-off decision initiated', {
+    signoffId,
+    checklistId: signoff.checklistId,
+    decision,
+    deciderId,
+    hasRejectionReason: Boolean(rejectionReason),
+  });
+
+  // Update signoff with decision
+  const updateFields = {
+    status: decision,
+    decidedBy: deciderId,
+    decidedAt: new Date().toISOString(),
+  };
+
+  if (decision === 'rejected') {
+    updateFields.rejectionReason = rejectionReason.trim();
+  }
+
+  const updatedSignoff = await signoffModel.updateSignoff(signoffId, updateFields);
+
+  // On REJECTION: Roll back checklist status to 'active' (needs rework)
+  // This signals to pm_ba that the checklist needs attention
+  // We reuse the 'active' enum value rather than adding a new one
+  if (decision === 'rejected') {
+    await checklistModel.updateChecklist(signoff.checklistId, { status: 'active' });
+    logger.info('Checklist status rolled back to active due to rejection', {
+      checklistId: signoff.checklistId,
+    });
+  }
+
+  // Audit log entry
+  await auditLogModel.createAuditLog({
+    actorId: deciderId,
+    action: 'signoff.decided',
+    entityType: 'signoff',
+    entityId: signoffId,
+    metadata: {
+      decision,
+      rejectionReason: decision === 'rejected' ? rejectionReason : null,
+      checklistId: signoff.checklistId,
+      releaseName: signoff.checklist?.releaseName,
+    },
+  });
+
+  logger.info('Sign-off decision recorded', {
+    signoffId,
+    decision,
+    deciderId,
+  });
+
+  return updatedSignoff;
+}
+
+module.exports = {
+  generateSignoffSummary,
+  getSignoffById,
+  approveOrRejectSignoff,
+  validateChecklistReadyForSignoff, // Exported for testing
+};

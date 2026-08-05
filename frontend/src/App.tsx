@@ -9,7 +9,9 @@ import { Unauthorized } from "./pages/Unauthorized";
 import { BusinessUserDashboard } from "./pages/business-user/Dashboard";
 import { PmBaDashboard } from "./pages/pm-ba/Dashboard";
 import { ChecklistReview } from "./pages/pm-ba/ChecklistReview";
+import { SignoffReview as PmBaSignoffReview } from "./pages/pm-ba/SignoffReview";
 import { BusinessOwnerDashboard } from "./pages/business-owner/Dashboard";
+import { SignoffReview as BusinessOwnerSignoffReview } from "./pages/business-owner/SignoffReview";
 import { AdminDashboard } from "./pages/admin/Dashboard";
 
 /**
@@ -123,6 +125,24 @@ function App() {
             element={
               <ProtectedRoute allowedRoles={["pm_ba", "admin"]}>
                 <ChecklistReview />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Sign-off review routes (FR-009, FR-010) */}
+          <Route
+            path="/dashboard/pm-ba/signoff/:id"
+            element={
+              <ProtectedRoute allowedRoles={["pm_ba", "admin"]}>
+                <PmBaSignoffReview />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/dashboard/business-owner/signoff/:id"
+            element={
+              <ProtectedRoute allowedRoles={["business_owner", "admin"]}>
+                <BusinessOwnerSignoffReview />
               </ProtectedRoute>
             }
           />
