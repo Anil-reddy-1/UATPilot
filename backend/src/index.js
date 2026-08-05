@@ -23,6 +23,9 @@ const port = process.env.PORT || 4001;
 app.use(express.json());
 app.use(cors());
 
+const requestLogger = require("./middleware/requestLogger");
+app.use(requestLogger);
+
 // Routes
 app.use("/api/users", userRoutes);
 app.use("/api/v1/brds", brdRoutes);
