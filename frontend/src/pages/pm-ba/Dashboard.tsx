@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Navbar } from "../../components/Navbar";
 import { useAuth } from "../../context/AuthContext";
 import { api } from "../../utils/api";
+import { IssuesTab } from "../../components/IssuesTab";
 
 interface BRD {
   id: string;
@@ -26,6 +27,9 @@ export function PmBaDashboard() {
   const [uploadError, setUploadError] = useState("");
   const [uploadSuccess, setUploadSuccess] = useState("");
   const [generatingId, setGeneratingId] = useState<string | null>(null);
+  
+  // Tab state
+  const [activeTab, setActiveTab] = useState<"brds" | "issues">("brds");
   
   // Form state
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -166,9 +170,54 @@ export function PmBaDashboard() {
           <p>Welcome back, {profile?.displayName || profile?.email}. Manage BRDs and UAT cycles.</p>
         </div>
 
-        {/* BRD Upload Form */}
-        <div className="card" style={{ marginBottom: 24 }}>
-          <h2 style={{ marginBottom: 16 }}>Upload Business Requirements Document</h2>
+        {/* Tab Navigation */}
+        <div style={{ marginBottom: 24, borderBottom: "2px solid var(--border)" }}>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button
+              className={`tab-button ${activeTab === "brds" ? "active" : ""}`}
+              onClick={() => setActiveTab("brds")}
+              style={{
+                padding: "12px 24px",
+                border: "none",
+                background: "transparent",
+                cursor: "pointer",
+                fontSize: 15,
+                fontWeight: 500,
+                color: activeTab === "brds" ? "var(--primary)" : "var(--text-secondary)",
+                borderBottom: activeTab === "brds" ? "2px solid var(--primary)" : "2px solid transparent",
+                marginBottom: -2,
+                transition: "all 0.2s",
+              }}
+            >
+              📄 BRDs & Checklists
+            </button>
+            <button
+              className={`tab-button ${activeTab === "issues" ? "active" : ""}`}
+              onClick={() => setActiveTab("issues")}
+              style={{
+                padding: "12px 24px",
+                border: "none",
+                background: "transparent",
+                cursor: "pointer",
+                fontSize: 15,
+                fontWeight: 500,
+                color: activeTab === "issues" ? "var(--primary)" : "var(--text-secondary)",
+                borderBottom: activeTab === "issues" ? "2px solid var(--primary)" : "2px solid transparent",
+                marginBottom: -2,
+                transition: "all 0.2s",
+              }}
+            >
+              🐛 Issues
+            </button>
+          </div>
+        </div>
+
+        {/* BRDs Tab Content */}
+        {activeTab === "brds" && (
+          <>
+            {/* BRD Upload Form */}
+            <div className="card" style={{ marginBottom: 24 }}>
+              <h2 style={{ marginBottom: 16 }}>Upload Business Requirements Document</h2>
           
           {uploadSuccess && (
             <div className="alert alert-success" style={{ marginBottom: 16 }}>
@@ -307,6 +356,11 @@ export function PmBaDashboard() {
             </div>
           )}
         </div>
+          </>
+        )}
+
+        {/* Issues Tab Content */}
+        {activeTab === "issues" && <IssuesTab />}
       </div>
     </div>
   );

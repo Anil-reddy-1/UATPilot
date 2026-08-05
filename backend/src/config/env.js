@@ -38,6 +38,16 @@ const config = {
     senderEmail: process.env.BREVO_SENDER_EMAIL || 'noreply@uatpilot.com',
     senderName: process.env.BREVO_SENDER_NAME || 'UAT Pilot',
   },
+  jira: {
+    baseUrl: process.env.JIRA_BASE_URL,
+    projectKey: process.env.JIRA_PROJECT_KEY,
+    uatLabel: process.env.JIRA_UAT_LABEL || 'uat-origin',
+    apiEmail: process.env.JIRA_API_EMAIL,
+    apiToken: process.env.JIRA_API_TOKEN,
+    pollIntervalMs: process.env.JIRA_POLL_INTERVAL_MS 
+      ? parseInt(process.env.JIRA_POLL_INTERVAL_MS, 10) 
+      : 10 * 60 * 1000, // Default: 10 minutes
+  },
 };
 
 module.exports = config;

@@ -115,4 +115,22 @@ export const api = {
     const queryString = query.toString();
     return fetchWithAuth(`/api/users${queryString ? `?${queryString}` : ""}`);
   },
+
+  // Issue endpoints (FR-006, FR-007)
+  reportIssue: (checklistItemId: string, data: { description: string; severity: string }) =>
+    fetchWithAuth(`/api/v1/checklist-items/${checklistItemId}/issues`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  getIssues: (params?: { status?: string; severity?: string; checklist_item_id?: string }) => {
+    const query = new URLSearchParams();
+    if (params?.status) query.set("status", params.status);
+    if (params?.severity) query.set("severity", params.severity);
+    if (params?.checklist_item_id) query.set("checklist_item_id", params.checklist_item_id);
+    const queryString = query.toString();
+    return fetchWithAuth(`/api/v1/issues${queryString ? `?${queryString}` : ""}`);
+  },
+  getIssue: (id: string) => fetchWithAuth(`/api/v1/issues/${id}`),
+  getChecklistItemIssues: (checklistItemId: string) =>
+    fetchWithAuth(`/api/v1/checklist-items/${checklistItemId}/issues`),
 };

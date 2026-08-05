@@ -4,7 +4,8 @@
  */
 
 const Joi = require('joi');
-const { validate } = require('./validate');
+const validate = require('./validate');
+// Triggering docker watch
 
 /**
  * Validation schema for BRD upload

@@ -1,0 +1,373 @@
+/**
+ * Issue Service Layer
+ * Business logic for issue reporting and management
+ * Part of FR-006: Issue Reporting and FR-007: Jira Integration
+ */
+
+const issueModel = require('../models/issueModel');
+const checklistModel = require('../models/checklistModel');
+const auditLogModel = require('../models/auditLogModel');
+const jiraService = require('./jiraService');
+const logger = require('../utils/logger');
+const { AppError } = require('../utils/error');
+
+/**
+ * Report a new issue for a checklist item
+ * Creates local issue record and attempts Jira sync
+ * 
+ * @param {Object} params
+ * @param {string} params.checklistItemId - UUID of checklist item
+ * @param {string} params.reportedBy - User ID of reporter
+ * @param {string} params.description - Issue description
+ * @param {string} [params.severity] - Severity level (low, medium, high, critical)
+ * @returns {Promise<Object>} Created issue with Jira details
+ */
+async function reportIssue({ checklistItemId, reportedBy, description, severity = 'medium' }) {
+  // Validate inputs
+  if (!checklistItemId || !reportedBy || !description) {
+    throw new AppError('Checklist item ID, reporter, and description are required', 400);
+  }
+
+  // Validate severity
+  const validSeverities = ['low', 'medium', 'high', 'critical'];
+  if (!validSeverities.includes(severity)) {
+    throw new AppError(`Severity must be one of: ${validSeverities.join(', ')}`, 400);
+  }
+
+  // 1. Verify checklist item exists and get context for Jira
+  const checklistItem = await checklistModel.findChecklistItemById(checklistItemId);
+  if (!checklistItem) {
+    throw new AppError('Checklist item not found', 404);
+  }
+
+  // Get checklist and BRD details for Jira description
+  const checklist = await checklistModel.findChecklistById(checklistItem.checklistId);
+  if (!checklist || !checklist.brd) {
+    throw new AppError('Associated checklist or BRD not found', 404);
+  }
+
+  // Get reporter details for Jira
+  const pool = require('../config/db');
+  const userResult = await pool.query('SELECT email, display_name FROM users WHERE id = $1', [reportedBy]);
+  if (userResult.rows.length === 0) {
+    throw new AppError('Reporter user not found', 404);
+  }
+  const reporter = userResult.rows[0];
+
+  logger.info('Reporting issue for checklist item', {
+    checklistItemId,
+    reportedBy,
+    severity,
+    brdTitle: checklist.brd.title,
+    releaseName: checklist.releaseName,
+  });
+
+  let jiraIssueKey = null;
+  let jiraStatus = null;
+  let jiraSyncStatus = null;
+
+  // 2. Attempt to create Jira issue
+  try {
+    const jiraResult = await jiraService.createJiraIssue({
+      description,
+      severity,
+      checklistItemId,
+      brdTitle: checklist.brd.title,
+      releaseName: checklist.releaseName,
+      reporterEmail: reporter.email,
+    });
+
+    jiraIssueKey = jiraResult.issueKey;
+    jiraStatus = 'Open'; // Initial Jira status
+    jiraSyncStatus = 'success';
+
+    logger.info('Jira issue created successfully', {
+      checklistItemId,
+      jiraIssueKey,
+    });
+  } catch (jiraError) {
+    // Don't fail the whole request if Jira is down
+    // Store the issue locally and mark sync as failed
+    logger.error('Failed to create Jira issue, storing locally', {
+      checklistItemId,
+      error: jiraError.message,
+    });
+
+    jiraSyncStatus = 'failed';
+    // Continue with local issue creation
+  }
+
+  // 3. Create local issue record
+  const issue = await issueModel.createIssue({
+    checklistItemId,
+    reportedBy,
+    description,
+    severity,
+    jiraIssueKey,
+    jiraStatus,
+    jiraSyncStatus,
+    status: 'open',
+  });
+
+  // 4. Update checklist item status to 'issue_raised'
+  await checklistModel.updateChecklistItem(checklistItemId, {
+    status: 'issue_raised',
+  });
+
+  logger.info('Checklist item status updated to issue_raised', {
+    checklistItemId,
+  });
+
+  // 5. Create audit log entry
+  await auditLogModel.createAuditLog({
+    actorId: reportedBy,
+    action: 'issue.reported',
+    entityType: 'issue',
+    entityId: issue.id,
+    metadata: {
+      checklistItemId,
+      severity,
+      jiraIssueKey,
+      jiraSyncStatus,
+    },
+  });
+
+  // Return issue with full context
+  return issueModel.findIssueById(issue.id);
+}
+
+/**
+ * List issues with optional filters
+ * 
+ * @param {Object} filters
+ * @param {string} [filters.status] - Filter by issue status
+ * @param {string} [filters.severity] - Filter by severity
+ * @param {string} [filters.checklistItemId] - Filter by checklist item
+ * @param {string} [filters.reportedBy] - Filter by reporter
+ * @returns {Promise<Array>} List of issues with related data
+ */
+async function listIssues(filters = {}) {
+  logger.debug('Listing issues', { filters });
+  
+  const issues = await issueModel.findIssues(filters);
+  
+  logger.info('Issues retrieved', {
+    count: issues.length,
+    filters,
+  });
+  
+  return issues;
+}
+
+/**
+ * Get a single issue by ID
+ * 
+ * @param {string} issueId - Issue UUID
+ * @returns {Promise<Object>} Issue with full context
+ */
+async function getIssueById(issueId) {
+  const issue = await issueModel.findIssueById(issueId);
+  
+  if (!issue) {
+    throw new AppError('Issue not found', 404);
+  }
+  
+  return issue;
+}
+
+/**
+ * Update issue status from Jira sync
+ * Called by the polling worker (FR-008)
+ * 
+ * @param {string} issueId - Issue UUID
+ * @param {string} newJiraStatus - Status from Jira
+ * @param {string} jiraStatusCategory - Jira status category (new, indeterminate, done)
+ * @returns {Promise<Object>} Updated issue
+ */
+async function syncIssueStatusFromJira(issueId, newJiraStatus, jiraStatusCategory) {
+  const issue = await issueModel.findIssueById(issueId);
+  
+  if (!issue) {
+    throw new AppError('Issue not found', 404);
+  }
+
+  // Map Jira status to our internal status
+  const newInternalStatus = jiraService.mapJiraStatusToInternal(newJiraStatus, jiraStatusCategory);
+
+  // Check if status actually changed
+  if (issue.jiraStatus === newJiraStatus && issue.status === newInternalStatus) {
+    logger.debug('Issue status unchanged, skipping update', {
+      issueId,
+      jiraStatus: newJiraStatus,
+    });
+    return issue;
+  }
+
+  logger.info('Syncing issue status from Jira', {
+    issueId,
+    oldStatus: issue.status,
+    newStatus: newInternalStatus,
+    jiraStatus: newJiraStatus,
+    jiraStatusCategory,
+  });
+
+  // Update issue status
+  const updatedIssue = await issueModel.updateIssue(issueId, {
+    jiraStatus: newJiraStatus,
+    status: newInternalStatus,
+  });
+
+  // Create audit log entry
+  await auditLogModel.createAuditLog({
+    actorId: null, // System action
+    action: 'issue.status_synced',
+    entityType: 'issue',
+    entityId: issueId,
+    metadata: {
+      oldStatus: issue.status,
+      newStatus: newInternalStatus,
+      jiraStatus: newJiraStatus,
+      jiraStatusCategory,
+    },
+  });
+
+  // If issue is now resolved or closed, check if checklist item can be reverted
+  if (newInternalStatus === 'resolved' || newInternalStatus === 'closed') {
+    await handleIssueResolution(issue.checklistItemId);
+  }
+
+  return updatedIssue;
+}
+
+/**
+ * Handle issue resolution - revert checklist item if no other open issues
+ * Part of FR-008: Issue Resolution Monitoring
+ * 
+ * @param {string} checklistItemId - Checklist item UUID
+ */
+async function handleIssueResolution(checklistItemId) {
+  const checklistItem = await checklistModel.findChecklistItemById(checklistItemId);
+  
+  if (!checklistItem) {
+    logger.warn('Checklist item not found during issue resolution', { checklistItemId });
+    return;
+  }
+
+  // Only handle items currently in issue_raised status
+  if (checklistItem.status !== 'issue_raised') {
+    logger.debug('Checklist item not in issue_raised status, skipping revert', {
+      checklistItemId,
+      currentStatus: checklistItem.status,
+    });
+    return;
+  }
+
+  // Check if there are any other open issues for this item
+  const openIssueCount = await issueModel.countOpenIssuesByChecklistItem(checklistItemId);
+
+  if (openIssueCount === 0) {
+    // No more open issues - revert to in_progress
+    // Business user still needs to confirm the checklist item itself
+    await checklistModel.updateChecklistItem(checklistItemId, {
+      status: 'in_progress',
+    });
+
+    logger.info('Checklist item reverted to in_progress after all issues resolved', {
+      checklistItemId,
+    });
+
+    // Create audit log
+    await auditLogModel.createAuditLog({
+      actorId: null, // System action
+      action: 'checklist_item.status_reverted',
+      entityType: 'checklist_item',
+      entityId: checklistItemId,
+      metadata: {
+        oldStatus: 'issue_raised',
+        newStatus: 'in_progress',
+        reason: 'all_issues_resolved',
+      },
+    });
+  } else {
+    logger.debug('Checklist item still has open issues, keeping issue_raised status', {
+      checklistItemId,
+      openIssueCount,
+    });
+  }
+}
+
+/**
+ * Retry failed Jira syncs
+ * Can be called manually or by a scheduled job
+ * 
+ * @returns {Promise<Object>} Summary of retry results
+ */
+async function retryFailedJiraSyncs() {
+  const failedIssues = await issueModel.findFailedSyncIssues();
+
+  logger.info('Retrying failed Jira syncs', {
+    count: failedIssues.length,
+  });
+
+  const results = {
+    total: failedIssues.length,
+    succeeded: 0,
+    failed: 0,
+    errors: [],
+  };
+
+  for (const issue of failedIssues) {
+    try {
+      // Get reporter email
+      const pool = require('../config/db');
+      const userResult = await pool.query('SELECT email FROM users WHERE id = $1', [issue.reportedBy]);
+      const reporterEmail = userResult.rows[0]?.email || 'unknown@example.com';
+
+      // Retry Jira creation
+      const jiraResult = await jiraService.createJiraIssue({
+        description: issue.description,
+        severity: issue.severity,
+        checklistItemId: issue.checklistItemId,
+        brdTitle: issue.brd?.title || 'Unknown BRD',
+        releaseName: issue.checklist?.releaseName || 'Unknown Release',
+        reporterEmail,
+      });
+
+      // Update issue with Jira details
+      await issueModel.updateIssue(issue.id, {
+        jiraIssueKey: jiraResult.issueKey,
+        jiraStatus: 'Open',
+        jiraSyncStatus: 'success',
+      });
+
+      logger.info('Jira sync retry succeeded', {
+        issueId: issue.id,
+        jiraIssueKey: jiraResult.issueKey,
+      });
+
+      results.succeeded++;
+    } catch (error) {
+      logger.error('Jira sync retry failed', {
+        issueId: issue.id,
+        error: error.message,
+      });
+
+      results.failed++;
+      results.errors.push({
+        issueId: issue.id,
+        error: error.message,
+      });
+    }
+  }
+
+  return results;
+}
+
+module.exports = {
+  reportIssue,
+  listIssues,
+  getIssueById,
+  syncIssueStatusFromJira,
+  handleIssueResolution,
+  retryFailedJiraSyncs,
+};

@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Navbar } from "../../components/Navbar";
 import { useAuth } from "../../context/AuthContext";
 import { api } from "../../utils/api";
+import { ReportIssueModal } from "../../components/ReportIssueModal";
 
 interface ChecklistItem {
   id: string;
@@ -43,6 +44,9 @@ export function BusinessUserDashboard() {
   const [newStatus, setNewStatus] = useState("");
   const [comment, setComment] = useState("");
   const [evidenceUrl, setEvidenceUrl] = useState("");
+  
+  // Form state for issue reporting
+  const [reportingIssueForItem, setReportingIssueForItem] = useState<ChecklistItem | null>(null);
 
   useEffect(() => {
     fetchMyItems();
@@ -121,6 +125,19 @@ export function BusinessUserDashboard() {
     } finally {
       setUpdatingId(null);
     }
+  };
+
+  const openReportIssueModal = (item: ChecklistItem) => {
+    setReportingIssueForItem(item);
+  };
+
+  const closeReportIssueModal = () => {
+    setReportingIssueForItem(null);
+  };
+
+  const handleIssueReported = () => {
+    // Refresh items to show updated status
+    fetchMyItems();
   };
 
   const formatDate = (dateString: string | null) => {
@@ -209,13 +226,23 @@ export function BusinessUserDashboard() {
                         )}
                       </td>
                       <td>
-                        <button
-                          className="btn btn-sm btn-primary"
-                          onClick={() => openStatusModal(item)}
-                          disabled={updatingId === item.id}
-                        >
-                          Update Status
-                        </button>
+                        <div style={{ display: "flex", gap: 8 }}>
+                          <button
+                            className="btn btn-sm btn-primary"
+                            onClick={() => openStatusModal(item)}
+                            disabled={updatingId === item.id}
+                          >
+                            Update Status
+                          </button>
+                          <button
+                            className="btn btn-sm btn-error"
+                            onClick={() => openReportIssueModal(item)}
+                            disabled={updatingId === item.id}
+                            title="Report an issue with this task"
+                          >
+                            Report Issue
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -301,6 +328,16 @@ export function BusinessUserDashboard() {
               </div>
             </div>
           </div>
+        )}
+
+        {/* Report Issue Modal */}
+        {reportingIssueForItem && (
+          <ReportIssueModal
+            checklistItemId={reportingIssueForItem.id}
+            checklistItemDescription={reportingIssueForItem.description}
+            onClose={closeReportIssueModal}
+            onSuccess={handleIssueReported}
+          />
         )}
       </div>
     </div>

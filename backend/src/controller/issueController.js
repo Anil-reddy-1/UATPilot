@@ -1,0 +1,191 @@
+/**
+ * Issue Controller
+ * HTTP handlers for issue reporting and management
+ * Part of FR-006 and FR-007
+ */
+
+const issueService = require('../services/issueService');
+const checklistModel = require('../models/checklistModel');
+const { successResponse } = require('../utils/response');
+const { AppError } = require('../utils/error');
+const logger = require('../utils/logger');
+
+/**
+ * POST /api/v1/checklist-items/:id/issues
+ * Report an issue for a checklist item
+ * Role: business_user (only for items assigned to them)
+ */
+async function reportIssue(req, res, next) {
+  try {
+    const checklistItemId = req.params.id;
+    const { description, severity = 'medium' } = req.body;
+    const userId = req.user.uid;
+    const userRole = req.user.role;
+
+    // Validate required fields
+    if (!description || description.trim().length === 0) {
+      throw new AppError('Issue description is required', 400);
+    }
+
+    // Verify checklist item exists
+    const checklistItem = await checklistModel.findChecklistItemById(checklistItemId);
+    if (!checklistItem) {
+      throw new AppError('Checklist item not found', 404);
+    }
+
+    // Authorization: business_user can only report issues for items assigned to them
+    // pm_ba and admin can report issues for any item (override)
+    if (userRole === 'business_user') {
+      if (!checklistItem.assignedTo || checklistItem.assignedTo !== userId) {
+        throw new AppError('You can only report issues for checklist items assigned to you', 403);
+      }
+    }
+
+    logger.info('Reporting issue', {
+      checklistItemId,
+      userId,
+      userRole,
+      severity,
+    });
+
+    // Report the issue
+    const issue = await issueService.reportIssue({
+      checklistItemId,
+      reportedBy: userId,
+      description: description.trim(),
+      severity,
+    });
+
+    logger.info('Issue reported successfully', {
+      issueId: issue.id,
+      checklistItemId,
+      jiraIssueKey: issue.jiraIssueKey,
+      jiraSyncStatus: issue.jiraSyncStatus,
+    });
+
+    // Return success with warning if Jira sync failed
+    const response = {
+      issue,
+    };
+
+    if (issue.jiraSyncStatus === 'failed') {
+      response.warning = 'Issue was saved locally but Jira sync failed. It will be retried automatically.';
+    }
+
+    return successResponse(res, response, 'Issue reported successfully', 201);
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * GET /api/v1/issues
+ * List all issues with optional filters
+ * Role: pm_ba, business_owner, admin
+ */
+async function listIssues(req, res, next) {
+  try {
+    const { status, severity, checklist_item_id } = req.query;
+    const userRole = req.user.role;
+
+    // Build filters
+    const filters = {};
+    
+    if (status) {
+      filters.status = status;
+    }
+    
+    if (severity) {
+      filters.severity = severity;
+    }
+    
+    if (checklist_item_id) {
+      filters.checklistItemId = checklist_item_id;
+    }
+
+    logger.info('Listing issues', {
+      userRole,
+      filters,
+    });
+
+    const issues = await issueService.listIssues(filters);
+
+    return successResponse(res, {
+      issues,
+      count: issues.length,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * GET /api/v1/issues/:id
+ * Get a single issue by ID
+ * Role: pm_ba, business_owner, business_user (if they reported it), admin
+ */
+async function getIssue(req, res, next) {
+  try {
+    const issueId = req.params.id;
+    const userId = req.user.uid;
+    const userRole = req.user.role;
+
+    const issue = await issueService.getIssueById(issueId);
+
+    // Authorization: business_user can only view issues they reported
+    if (userRole === 'business_user' && issue.reportedBy !== userId) {
+      throw new AppError('You can only view issues you reported', 403);
+    }
+
+    return successResponse(res, { issue });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * GET /api/v1/checklist-items/:id/issues
+ * Get all issues for a specific checklist item
+ * Role: pm_ba, business_owner, business_user (if assigned to them), admin
+ */
+async function getChecklistItemIssues(req, res, next) {
+  try {
+    const checklistItemId = req.params.id;
+    const userId = req.user.uid;
+    const userRole = req.user.role;
+
+    // Verify checklist item exists
+    const checklistItem = await checklistModel.findChecklistItemById(checklistItemId);
+    if (!checklistItem) {
+      throw new AppError('Checklist item not found', 404);
+    }
+
+    // Authorization: business_user can only view issues for items assigned to them
+    if (userRole === 'business_user') {
+      if (!checklistItem.assignedTo || checklistItem.assignedTo !== userId) {
+        throw new AppError('You can only view issues for checklist items assigned to you', 403);
+      }
+    }
+
+    const issues = await issueService.listIssues({ checklistItemId });
+
+    return successResponse(res, {
+      issues,
+      count: issues.length,
+      checklistItem: {
+        id: checklistItem.id,
+        description: checklistItem.description,
+        status: checklistItem.status,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+module.exports = {
+  reportIssue,
+  listIssues,
+  getIssue,
+  getChecklistItemIssues,
+};

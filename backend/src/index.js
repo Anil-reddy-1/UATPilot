@@ -4,11 +4,13 @@ const dotenv = require("dotenv");
 const pool = require("./config/db.js");
 const redisService = require("./services/redisService");
 const reminderService = require("./services/reminderService");
+const issueMonitorService = require("./services/issueMonitorService");
 const { errorHandler, notFoundHandler } = require("./middleware/errorHandler.js");
 const { success } = require("./utils/response.js");
 const userRoutes = require("./routes/user.routes.js");
 const brdRoutes = require("./routes/brd.routes.js");
 const checklistRoutes = require("./routes/checklist.routes.js");
+const issueRoutes = require("./routes/issue.routes.js");
 const logger = require("./utils/logger");
 
 dotenv.config();
@@ -24,6 +26,7 @@ app.use(cors());
 app.use("/api/users", userRoutes);
 app.use("/api/v1/brds", brdRoutes);
 app.use("/api/v1", checklistRoutes);
+app.use("/api/v1", issueRoutes);
 
 // Root Health / DB Connection Test
 app.get("/", async (req, res) => {
@@ -87,6 +90,7 @@ app.use(errorHandler);
 process.on("SIGINT", async () => {
   logger.info("Received SIGINT, gracefully shutting down");
   reminderService.stopReminderWorker();
+  issueMonitorService.stopIssueMonitor();
   await redisService.disconnectRedis();
   await pool.end();
   process.exit(0);
@@ -95,6 +99,7 @@ process.on("SIGINT", async () => {
 process.on("SIGTERM", async () => {
   logger.info("Received SIGTERM, gracefully shutting down");
   reminderService.stopReminderWorker();
+  issueMonitorService.stopIssueMonitor();
   await redisService.disconnectRedis();
   await pool.end();
   process.exit(0);
@@ -120,6 +125,14 @@ app.listen(port, async () => {
     logger.info("Reminder worker started successfully");
   } catch (error) {
     logger.error("Reminder worker failed to start", { error: error.message });
+  }
+
+  // Start issue monitor worker (FR-008)
+  try {
+    issueMonitorService.startIssueMonitor();
+    logger.info("Issue monitor started successfully");
+  } catch (error) {
+    logger.error("Issue monitor failed to start", { error: error.message });
   }
 });
 
