@@ -1,6 +1,6 @@
 import { auth } from "../firebase";
 
-const API_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000/api";
+const API_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:4001";
 
 async function fetchWithAuth(endpoint: string, options: RequestInit = {}) {
   const user = auth.currentUser;
@@ -23,13 +23,96 @@ async function fetchWithAuth(endpoint: string, options: RequestInit = {}) {
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.message || `API error: ${response.statusText}`);
+    const errorMessage = errorData.error?.message || errorData.message || `API error: ${response.statusText}`;
+    throw new Error(errorMessage);
+  }
+
+  return response.json();
+}
+
+async function fetchWithAuthMultipart(endpoint: string, formData: FormData) {
+  const user = auth.currentUser;
+  let token = "";
+
+  if (user) {
+    token = await user.getIdToken();
+  }
+
+  const headers: HeadersInit = {};
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  // Don't set Content-Type - browser will set it with boundary for multipart/form-data
+
+  const response = await fetch(`${API_URL}${endpoint}`, {
+    method: "POST",
+    headers,
+    body: formData,
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    const errorMessage = errorData.error?.message || errorData.message || `API error: ${response.statusText}`;
+    throw new Error(errorMessage);
   }
 
   return response.json();
 }
 
 export const api = {
-  syncUser: () => fetchWithAuth("/users/sync", { method: "POST" }),
-  getMe: () => fetchWithAuth("/users/me", { method: "GET" }),
+  // User endpoints
+  syncUser: () => fetchWithAuth("/api/users/sync", { method: "POST" }),
+  getMe: () => fetchWithAuth("/api/users/me", { method: "GET" }),
+
+  // BRD endpoints
+  uploadBrd: (formData: FormData) => fetchWithAuthMultipart("/api/v1/brds", formData),
+  getBrds: (params?: { page?: number; limit?: number; status?: string; release_name?: string }) => {
+    const query = new URLSearchParams();
+    if (params?.page) query.set("page", params.page.toString());
+    if (params?.limit) query.set("limit", params.limit.toString());
+    if (params?.status) query.set("status", params.status);
+    if (params?.release_name) query.set("release_name", params.release_name);
+    const queryString = query.toString();
+    return fetchWithAuth(`/api/v1/brds${queryString ? `?${queryString}` : ""}`);
+  },
+  getBrd: (id: string) => fetchWithAuth(`/api/v1/brds/${id}`),
+  generateChecklist: (brdId: string) => fetchWithAuth(`/api/v1/brds/${brdId}/generate-checklist`, { method: "POST" }),
+
+  // Checklist endpoints
+  getChecklist: (id: string) => fetchWithAuth(`/api/v1/checklists/${id}`),
+  updateChecklistStatus: (id: string, status: string) =>
+    fetchWithAuth(`/api/v1/checklists/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    }),
+  updateChecklistItem: (id: string, data: any) =>
+    fetchWithAuth(`/api/v1/checklist-items/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    }),
+  deleteChecklistItem: (id: string) =>
+    fetchWithAuth(`/api/v1/checklist-items/${id}`, { method: "DELETE" }),
+  
+  // Checklist assignment & status endpoints (FR-003, FR-004)
+  assignChecklistItem: (id: string, assigned_to: string) =>
+    fetchWithAuth(`/api/v1/checklist-items/${id}/assign`, {
+      method: "PATCH",
+      body: JSON.stringify({ assigned_to }),
+    }),
+  updateChecklistItemStatus: (id: string, status: string, comment?: string, evidence_url?: string) =>
+    fetchWithAuth(`/api/v1/checklist-items/${id}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status, comment, evidence_url }),
+    }),
+  getChecklistProgress: (id: string) => fetchWithAuth(`/api/v1/checklists/${id}/progress`),
+  
+  // User management endpoints
+  getUsers: (params?: { page?: number; limit?: number; role?: string }) => {
+    const query = new URLSearchParams();
+    if (params?.page) query.set("page", params.page.toString());
+    if (params?.limit) query.set("limit", params.limit.toString());
+    if (params?.role) query.set("role", params.role);
+    const queryString = query.toString();
+    return fetchWithAuth(`/api/users${queryString ? `?${queryString}` : ""}`);
+  },
 };

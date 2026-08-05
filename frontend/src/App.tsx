@@ -6,6 +6,11 @@ import { Login } from "./pages/Login";
 import { Signup } from "./pages/Signup";
 import { ForgotPassword } from "./pages/ForgotPassword";
 import { Unauthorized } from "./pages/Unauthorized";
+import { BusinessUserDashboard } from "./pages/business-user/Dashboard";
+import { PmBaDashboard } from "./pages/pm-ba/Dashboard";
+import { ChecklistReview } from "./pages/pm-ba/ChecklistReview";
+import { BusinessOwnerDashboard } from "./pages/business-owner/Dashboard";
+import { AdminDashboard } from "./pages/admin/Dashboard";
 
 /**
  * Redirects authenticated users away from auth pages (login/signup) to home.
@@ -60,7 +65,7 @@ function App() {
             }
           />
 
-          {/* Protected: any authenticated user */}
+          {/* Protected: role-based redirect from root */}
           <Route
             path="/"
             element={
@@ -78,20 +83,46 @@ function App() {
             }
           />
 
-          {/* Role-restricted routes (placeholders for future) */}
+          {/* Dashboard routes — one per role */}
           <Route
-            path="/admin/*"
+            path="/dashboard/business-user"
             element={
-              <ProtectedRoute allowedRoles={["admin"]}>
-                <RoleBasedHome />
+              <ProtectedRoute allowedRoles={["business_user"]}>
+                <BusinessUserDashboard />
               </ProtectedRoute>
             }
           />
           <Route
-            path="/faculty/*"
+            path="/dashboard/pm-ba"
             element={
-              <ProtectedRoute allowedRoles={["admin", "faculty"]}>
-                <RoleBasedHome />
+              <ProtectedRoute allowedRoles={["pm_ba"]}>
+                <PmBaDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/dashboard/business-owner"
+            element={
+              <ProtectedRoute allowedRoles={["business_owner"]}>
+                <BusinessOwnerDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/dashboard/admin"
+            element={
+              <ProtectedRoute allowedRoles={["admin"]}>
+                <AdminDashboard />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Checklist review route */}
+          <Route
+            path="/checklist/:id/review"
+            element={
+              <ProtectedRoute allowedRoles={["pm_ba", "admin"]}>
+                <ChecklistReview />
               </ProtectedRoute>
             }
           />

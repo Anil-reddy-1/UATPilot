@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { signInWithEmailAndPassword, signInWithPopup } from "firebase/auth";
+import { signInWithPopup } from "firebase/auth";
 import { auth, googleProvider } from "../firebase";
+import { useAuth } from "../context/AuthContext";
 
 export function Login() {
   const [email, setEmail] = useState("");
@@ -9,13 +10,14 @@ export function Login() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const { signIn } = useAuth();
 
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     setLoading(true);
     try {
-      await signInWithEmailAndPassword(auth, email, password);
+      await signIn(email, password);
       navigate("/");
     } catch (err: any) {
       setError(mapFirebaseError(err.code));
@@ -41,7 +43,7 @@ export function Login() {
     <div className="auth-page">
       <div className="auth-card card">
         <h1>Welcome back</h1>
-        <p className="subtitle">Sign in to your CampusIQ account</p>
+        <p className="subtitle">Sign in to your UATPilot account</p>
 
         {error && <div className="alert alert-error">{error}</div>}
 
@@ -52,7 +54,7 @@ export function Login() {
               id="email"
               className="form-input"
               type="email"
-              placeholder="you@university.edu"
+              placeholder="you@company.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required

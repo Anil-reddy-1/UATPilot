@@ -1,27 +1,30 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { onAuthStateChanged, signOut, type User } from "firebase/auth";
+import { onAuthStateChanged, signOut as firebaseSignOut, signInWithEmailAndPassword, type User } from "firebase/auth";
 import { auth } from "../firebase";
 import { api } from "../utils/api";
 
 interface BackendProfile {
   id: string;
-  firebase_uid: string;
+  firebaseUid: string;
   email: string;
-  name: string;
-  role: "student" | "faculty" | "admin";
-  department: string | null;
-  avatar_url: string | null;
-  is_active: boolean;
-  created_at: string;
-  updated_at: string;
+  displayName: string | null;
+  role: "business_user" | "pm_ba" | "business_owner" | "admin";
+  createdAt: string;
+  updatedAt: string;
 }
 
 interface AuthContextType {
+  // Ergonomic properties (as per Prompt 7 spec)
+  user: User | null;
+  role: "business_user" | "pm_ba" | "business_owner" | "admin" | null;
+  loading: boolean;
+  signIn: (email: string, password: string) => Promise<void>;
+  signOut: () => Promise<void>;
+  
+  // Additional properties for flexibility
   firebaseUser: User | null;
   profile: BackendProfile | null;
-  loading: boolean;
   error: string | null;
-  logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
 
@@ -64,8 +67,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return unsubscribe;
   }, []);
 
-  const logout = async () => {
-    await signOut(auth);
+  const signIn = async (email: string, password: string) => {
+    setError(null);
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+      // onAuthStateChanged will trigger profile sync automatically
+    } catch (err: any) {
+      setError(err.message);
+      throw err;
+    }
+  };
+
+  const signOut = async () => {
+    await firebaseSignOut(auth);
     setProfile(null);
   };
 
@@ -74,7 +88,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ firebaseUser, profile, loading, error, logout, refreshProfile }}>
+    <AuthContext.Provider
+      value={{
+        // Ergonomic API
+        user: firebaseUser,
+        role: profile?.role || null,
+        loading,
+        signIn,
+        signOut,
+        
+        // Additional properties
+        firebaseUser,
+        profile,
+        error,
+        refreshProfile,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

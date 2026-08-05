@@ -1,21 +1,21 @@
+import { Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { StudentDashboard } from "../pages/student/Dashboard";
-import { FacultyDashboard } from "../pages/faculty/Dashboard";
-import { AdminDashboard } from "../pages/admin/Dashboard";
 
 /**
- * Renders the appropriate home page based on the user's role from the backend.
+ * Redirects to the appropriate dashboard route based on the user's role.
  */
 export function RoleBasedHome() {
   const { profile } = useAuth();
 
   switch (profile?.role) {
     case "admin":
-      return <AdminDashboard />;
-    case "faculty":
-      return <FacultyDashboard />;
-    case "student":
+      return <Navigate to="/dashboard/admin" replace />;
+    case "pm_ba":
+      return <Navigate to="/dashboard/pm-ba" replace />;
+    case "business_owner":
+      return <Navigate to="/dashboard/business-owner" replace />;
+    case "business_user":
     default:
-      return <StudentDashboard />;
+      return <Navigate to="/dashboard/business-user" replace />;
   }
 }

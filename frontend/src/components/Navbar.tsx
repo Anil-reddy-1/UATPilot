@@ -1,12 +1,12 @@
 import { useAuth } from "../context/AuthContext";
 
 export function Navbar() {
-  const { firebaseUser, profile, logout } = useAuth();
+  const { firebaseUser, profile, signOut } = useAuth();
 
   return (
     <nav className="navbar">
       <div className="navbar-brand">
-        📚 CampusIQ
+        🚀 UATPilot
       </div>
       <div className="navbar-right">
         {profile && (
@@ -15,7 +15,7 @@ export function Navbar() {
             <span className="navbar-user">{firebaseUser?.email}</span>
           </>
         )}
-        <button className="btn btn-outline" onClick={logout}>
+        <button className="btn btn-outline" onClick={signOut}>
           Logout
         </button>
       </div>

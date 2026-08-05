@@ -7,7 +7,7 @@ interface ProtectedRouteProps {
 }
 
 export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) {
-  const { firebaseUser, profile, loading, error, logout } = useAuth();
+  const { firebaseUser, profile, loading, error, signOut } = useAuth();
 
   if (loading) {
     return (
@@ -30,7 +30,7 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
         <div className="dashboard-content" style={{ textAlign: "center", marginTop: 40 }}>
           <h2 style={{ color: "var(--danger)" }}>Account Setup Failed</h2>
           <p style={{ color: "var(--text-secondary)", marginBottom: 20 }}>{error}</p>
-          <button className="btn btn-outline" onClick={logout}>Sign Out & Try Again</button>
+          <button className="btn btn-outline" onClick={signOut}>Sign Out & Try Again</button>
         </div>
       </div>
     );

@@ -53,7 +53,7 @@ export function Signup() {
     <div className="auth-page">
       <div className="auth-card card">
         <h1>Create account</h1>
-        <p className="subtitle">Get started with CampusIQ</p>
+        <p className="subtitle">Get started with UATPilot</p>
 
         {error && <div className="alert alert-error">{error}</div>}
 
