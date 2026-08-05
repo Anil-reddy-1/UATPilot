@@ -3,10 +3,14 @@ const pool = require('../config/db');
 /**
  * User Data Access Layer (DAL)
  * Interacts directly with PostgreSQL database using parametrized queries.
+ *
+ * Schema (PRD):
+ *   id (uuid, pk), firebase_uid (text, unique, not null), email (text, unique),
+ *   display_name (text), role (user_role enum), created_at, updated_at
  */
 
 /**
- * Map PostgreSQL row to JavaScript user object
+ * Map PostgreSQL row to JavaScript user object (snake_case → camelCase)
  */
 function mapUserRow(row) {
   if (!row) return null;
@@ -14,12 +18,8 @@ function mapUserRow(row) {
     id: row.id,
     firebaseUid: row.firebase_uid,
     email: row.email,
-    name: row.name,
-    phone: row.phone || null,
+    displayName: row.display_name,
     role: row.role,
-    department: row.department || null,
-    avatarUrl: row.avatar_url || null,
-    isActive: row.is_active,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -28,13 +28,13 @@ function mapUserRow(row) {
 /**
  * Create a new user record in database
  */
-async function createUser({ firebaseUid, email, name, phone = null, role = 'student', department = null, avatarUrl = null }) {
+async function createUser({ firebaseUid, email, displayName, role = 'business_user' }) {
   const query = `
-    INSERT INTO users (firebase_uid, email, name, phone, role, department, avatar_url)
-    VALUES ($1, $2, $3, $4, $5, $6, $7)
+    INSERT INTO users (firebase_uid, email, display_name, role)
+    VALUES ($1, $2, $3, $4)
     RETURNING *;
   `;
-  const values = [firebaseUid, email.toLowerCase().trim(), name.trim(), phone, role.toLowerCase(), department, avatarUrl];
+  const values = [firebaseUid, email.toLowerCase().trim(), displayName ? displayName.trim() : null, role.toLowerCase()];
   const result = await pool.query(query, values);
   return mapUserRow(result.rows[0]);
 }
@@ -69,7 +69,7 @@ async function findUserByEmail(email) {
 /**
  * Find users with pagination, role filtering, and search
  */
-async function findAllUsers({ page = 1, limit = 10, role, search, isActive }) {
+async function findAllUsers({ page = 1, limit = 10, role, search }) {
   const offset = (page - 1) * limit;
   const whereClauses = [];
   const queryParams = [];
@@ -79,14 +79,9 @@ async function findAllUsers({ page = 1, limit = 10, role, search, isActive }) {
     whereClauses.push(`role = $${queryParams.length}`);
   }
 
-  if (typeof isActive === 'boolean') {
-    queryParams.push(isActive);
-    whereClauses.push(`is_active = $${queryParams.length}`);
-  }
-
   if (search && search.trim()) {
     queryParams.push(`%${search.trim().toLowerCase()}%`);
-    whereClauses.push(`(LOWER(name) LIKE $${queryParams.length} OR LOWER(email) LIKE $${queryParams.length})`);
+    whereClauses.push(`(LOWER(display_name) LIKE $${queryParams.length} OR LOWER(email) LIKE $${queryParams.length})`);
   }
 
   const whereString = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
@@ -120,12 +115,8 @@ async function updateUser(id, updateFields) {
   const queryParams = [];
 
   const allowedFields = {
-    name: 'name',
-    phone: 'phone',
+    displayName: 'display_name',
     role: 'role',
-    department: 'department',
-    avatarUrl: 'avatar_url',
-    isActive: 'is_active',
   };
 
   Object.keys(updateFields).forEach((key) => {
@@ -139,8 +130,6 @@ async function updateUser(id, updateFields) {
     return findUserById(id);
   }
 
-  // Always update updated_at timestamp
-  setClauses.push(`updated_at = CURRENT_TIMESTAMP`);
   queryParams.push(id);
 
   const query = `
@@ -157,33 +146,18 @@ async function updateUser(id, updateFields) {
 /**
  * Upsert user profile from Firebase sync
  */
-async function upsertFirebaseUser({ firebaseUid, email, name, avatarUrl, role = 'student' }) {
+async function upsertFirebaseUser({ firebaseUid, email, displayName, role = 'business_user' }) {
   const query = `
-    INSERT INTO users (firebase_uid, email, name, avatar_url, role)
-    VALUES ($1, $2, $3, $4, $5)
+    INSERT INTO users (firebase_uid, email, display_name, role)
+    VALUES ($1, $2, $3, $4)
     ON CONFLICT (firebase_uid) DO UPDATE
     SET email = EXCLUDED.email,
-        name = COALESCE(users.name, EXCLUDED.name),
-        avatar_url = COALESCE(EXCLUDED.avatar_url, users.avatar_url),
+        display_name = COALESCE(users.display_name, EXCLUDED.display_name),
         updated_at = CURRENT_TIMESTAMP
     RETURNING *;
   `;
-  const values = [firebaseUid, email.toLowerCase().trim(), name ? name.trim() : 'User', avatarUrl, role.toLowerCase()];
+  const values = [firebaseUid, email.toLowerCase().trim(), displayName ? displayName.trim() : 'User', role.toLowerCase()];
   const result = await pool.query(query, values);
-  return mapUserRow(result.rows[0]);
-}
-
-/**
- * Soft delete user (sets is_active = false)
- */
-async function softDeleteUser(id) {
-  const query = `
-    UPDATE users
-    SET is_active = FALSE, updated_at = CURRENT_TIMESTAMP
-    WHERE id = $1
-    RETURNING *;
-  `;
-  const result = await pool.query(query, [id]);
   return mapUserRow(result.rows[0]);
 }
 
@@ -204,6 +178,5 @@ module.exports = {
   findAllUsers,
   updateUser,
   upsertFirebaseUser,
-  softDeleteUser,
   deleteUser,
 };

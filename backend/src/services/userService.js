@@ -1,5 +1,7 @@
 const userModel = require('../models/userModel');
 const { NotFoundError, ConflictError, BadRequestError, ForbiddenError } = require('../utils/error');
+const redisService = require('./redisService');
+const logger = require('../utils/logger');
 
 /**
  * User Business Logic Service
@@ -9,20 +11,15 @@ const { NotFoundError, ConflictError, BadRequestError, ForbiddenError } = requir
 /**
  * Get paginated list of users
  */
-async function getUsers({ page = 1, limit = 10, role, search, isActive }) {
+async function getUsers({ page = 1, limit = 10, role, search }) {
   const parsedPage = Math.max(1, parseInt(page, 10) || 1);
   const parsedLimit = Math.min(100, Math.max(1, parseInt(limit, 10) || 10));
-
-  let parsedIsActive = undefined;
-  if (isActive === 'true' || isActive === true) parsedIsActive = true;
-  if (isActive === 'false' || isActive === false) parsedIsActive = false;
 
   const { users, total } = await userModel.findAllUsers({
     page: parsedPage,
     limit: parsedLimit,
     role,
     search,
-    isActive: parsedIsActive,
   });
 
   return {
@@ -68,10 +65,9 @@ async function getOrCreateFirebaseUser(reqUser) {
     // Upsert profile from Firebase
     user = await userModel.upsertFirebaseUser({
       firebaseUid: reqUser.uid,
-      email: reqUser.email || `${reqUser.uid}@campusiq.user`,
-      name: reqUser.name || 'CampusIQ User',
-      avatarUrl: reqUser.picture || null,
-      role: reqUser.role || 'student',
+      email: reqUser.email || `${reqUser.uid}@uatpilot.user`,
+      displayName: reqUser.name || 'UATPilot User',
+      role: reqUser.role || 'business_user',
     });
   }
 
@@ -82,10 +78,10 @@ async function getOrCreateFirebaseUser(reqUser) {
  * Register a new user in database
  */
 async function registerUser(userData) {
-  const { firebaseUid, email, name, phone, role, department, avatarUrl } = userData;
+  const { firebaseUid, email, displayName, role } = userData;
 
-  if (!firebaseUid || !email || !name) {
-    throw new BadRequestError('firebaseUid, email, and name are required fields.');
+  if (!firebaseUid || !email) {
+    throw new BadRequestError('firebaseUid and email are required fields.');
   }
 
   // Check existing email
@@ -103,16 +99,14 @@ async function registerUser(userData) {
   return userModel.createUser({
     firebaseUid,
     email,
-    name,
-    phone,
-    role: role || 'student',
-    department,
-    avatarUrl,
+    displayName,
+    role: role || 'business_user',
   });
 }
 
 /**
  * Update user profile with security & permission checks
+ * Invalidates Redis session cache if role changes
  */
 async function updateUserProfile(id, updateData, currentUser) {
   const targetUser = await getUserById(id);
@@ -129,20 +123,34 @@ async function updateUserProfile(id, updateData, currentUser) {
 
   if (!isAdmin) {
     delete sanitizedUpdates.role;
-    delete sanitizedUpdates.isActive;
     delete sanitizedUpdates.firebaseUid;
     delete sanitizedUpdates.email;
   }
 
   // Validate role if admin is attempting role update
   if (sanitizedUpdates.role) {
-    const validRoles = ['student', 'faculty', 'admin'];
+    const validRoles = ['business_user', 'pm_ba', 'business_owner', 'admin'];
     if (!validRoles.includes(sanitizedUpdates.role.toLowerCase())) {
       throw new BadRequestError(`Invalid role. Allowed roles: ${validRoles.join(', ')}`);
     }
   }
 
-  return userModel.updateUser(targetUser.id, sanitizedUpdates);
+  // Track if role is changing for cache invalidation
+  const isRoleChanging = sanitizedUpdates.role && sanitizedUpdates.role.toLowerCase() !== targetUser.role.toLowerCase();
+
+  const updatedUser = await userModel.updateUser(targetUser.id, sanitizedUpdates);
+
+  // Invalidate all cached sessions for this user if role changed
+  if (isRoleChanging) {
+    logger.info('User role changed, invalidating session cache', {
+      userId: updatedUser.id,
+      oldRole: targetUser.role,
+      newRole: updatedUser.role,
+    });
+    await redisService.invalidateSessionsByUserId(updatedUser.id);
+  }
+
+  return updatedUser;
 }
 
 /**
