@@ -29,6 +29,15 @@ const config = {
     storageBucket: process.env.FIREBASE_STORAGE_BUCKET,
     serviceAccountJson: process.env.FIREBASE_SERVICE_ACCOUNT_JSON,
   },
+  gemini: {
+    apiKey: process.env.GEMINI_API_KEY,
+    model: process.env.GEMINI_MODEL || "gemini-2.0-flash-exp",
+  },
+  brevo: {
+    apiKey: process.env.BREVO_API_KEY,
+    senderEmail: process.env.BREVO_SENDER_EMAIL || 'noreply@uatpilot.com',
+    senderName: process.env.BREVO_SENDER_NAME || 'UAT Pilot',
+  },
 };
 
 module.exports = config;

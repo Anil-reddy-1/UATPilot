@@ -1,39 +1,21 @@
-const  {createClient} =require('redis');
-const   config = require('./env.js');
+/**
+ * Redis Configuration (Legacy)
+ * 
+ * DEPRECATED: Use src/services/redisService.js instead
+ * This file is kept for backwards compatibility only.
+ * 
+ * The new redisService provides:
+ * - Typed helper functions for all Redis use-cases
+ * - Automatic retry/reconnection logic
+ * - Graceful degradation when Redis is unavailable
+ * - Proper error handling and logging
+ */
 
+const redisService = require('../services/redisService');
 
- const redisClient = createClient({
-    url:config.redis.REDIS_URI
-}) 
-redisClient.on('connect',()=>{
-    console.log("connected to redis ");
-})
-
-redisClient.on('ready',()=>{
-    console.log("redis client ready ");
-})
-
-redisClient.on('disconnected',()=>{
-    console.log("redis disconnected");
-})
-
- const connectRedis=async ()=>{
-    if(!redisClient.isOpen){
-        await redisClient.connect();
-    }
-    console.log("redis connected ping ",await redisClient.ping());
-}
-
- const disconnectRedis =async ()=>{
-    if(redisClient.isOpen){
-       await  redisClient.quit();
-    }
-    console.log("redis disconnected ");
-}
-
-
-module.exports={
-    redisClient,
-    connectRedis,
-    disconnectRedis
-}
+// Re-export the new service for backwards compatibility
+module.exports = {
+  connectRedis: redisService.initializeRedis,
+  disconnectRedis: redisService.disconnectRedis,
+  redisClient: null, // Deprecated: use redisService functions instead
+};
