@@ -3,6 +3,7 @@ const validate = require('./validate');
 
 /**
  * Joi Validation Schemas for User Endpoints
+ * Aligned with PRD schema: id, firebase_uid, email, display_name, role, created_at, updated_at
  */
 
 const createUserSchema = Joi.object({
@@ -13,31 +14,20 @@ const createUserSchema = Joi.object({
     'string.email': 'Please provide a valid email address',
     'any.required': 'Email address is required',
   }),
-  name: Joi.string().trim().min(2).max(100).required().messages({
-    'string.min': 'Name must be at least 2 characters long',
-    'any.required': 'Name is required',
-  }),
-  phone: Joi.string().trim().allow(null, '').optional(),
-  role: Joi.string().valid('student', 'faculty', 'admin').default('student'),
-  department: Joi.string().trim().max(100).allow(null, '').optional(),
-  avatarUrl: Joi.string().uri().allow(null, '').optional(),
+  displayName: Joi.string().trim().min(2).max(100).optional().allow(null, ''),
+  role: Joi.string().valid('business_user', 'pm_ba', 'business_owner', 'admin').default('business_user'),
 });
 
 const updateUserSchema = Joi.object({
-  name: Joi.string().trim().min(2).max(100).optional(),
-  phone: Joi.string().trim().allow(null, '').optional(),
-  role: Joi.string().valid('student', 'faculty', 'admin').optional(),
-  department: Joi.string().trim().max(100).allow(null, '').optional(),
-  avatarUrl: Joi.string().uri().allow(null, '').optional(),
-  isActive: Joi.boolean().optional(),
+  displayName: Joi.string().trim().min(2).max(100).optional(),
+  role: Joi.string().valid('business_user', 'pm_ba', 'business_owner', 'admin').optional(),
 }).min(1);
 
 const queryUserSchema = Joi.object({
   page: Joi.number().integer().min(1).default(1),
   limit: Joi.number().integer().min(1).max(100).default(10),
-  role: Joi.string().valid('student', 'faculty', 'admin').optional(),
+  role: Joi.string().valid('business_user', 'pm_ba', 'business_owner', 'admin').optional(),
   search: Joi.string().trim().allow('').optional(),
-  isActive: Joi.boolean().optional(),
 });
 
 module.exports = {

@@ -1,0 +1,322 @@
+/**
+ * Checklist Data Access Layer (DAL)
+ * Interacts with PostgreSQL checklists and checklist_items tables
+ */
+
+const pool = require('../config/db');
+
+/**
+ * Map checklist row to JavaScript object
+ */
+function mapChecklistRow(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    brdId: row.brd_id,
+    releaseName: row.release_name,
+    generatedByModel: row.generated_by_model,
+    status: row.status,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    // Include BRD details if joined
+    brd: row.brd_title
+      ? {
+          id: row.brd_id,
+          title: row.brd_title,
+        }
+      : undefined,
+  };
+}
+
+/**
+ * Map checklist item row to JavaScript object
+ */
+function mapChecklistItemRow(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    checklistId: row.checklist_id,
+    sourceAcReference: row.source_ac_reference,
+    description: row.description,
+    assignedTo: row.assigned_to,
+    status: row.status,
+    comment: row.comment,
+    evidenceUrl: row.evidence_url,
+    dueAt: row.due_at,
+    completedAt: row.completed_at,
+    remindedAt: row.reminded_at,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    // Include assignee details if joined
+    assignee: row.assignee_email
+      ? {
+          id: row.assigned_to,
+          email: row.assignee_email,
+          displayName: row.assignee_name,
+        }
+      : null,
+    // Include checklist details if joined (for progress queries)
+    checklist: row.checklist_release_name
+      ? {
+          id: row.checklist_id,
+          releaseName: row.checklist_release_name,
+          status: row.checklist_status,
+        }
+      : undefined,
+  };
+}
+
+/**
+ * Create a new checklist
+ */
+async function createChecklist({ brdId, releaseName, generatedByModel, status = 'draft' }) {
+  const query = `
+    INSERT INTO checklists (brd_id, release_name, generated_by_model, status)
+    VALUES ($1, $2, $3, $4)
+    RETURNING *;
+  `;
+  const values = [brdId, releaseName, generatedByModel, status];
+  const result = await pool.query(query, values);
+  return mapChecklistRow(result.rows[0]);
+}
+
+/**
+ * Create a checklist item
+ */
+async function createChecklistItem({
+  checklistId,
+  sourceAcReference,
+  description,
+  assignedTo = null,
+  status = 'pending',
+}) {
+  const query = `
+    INSERT INTO checklist_items (checklist_id, source_ac_reference, description, assigned_to, status)
+    VALUES ($1, $2, $3, $4, $5)
+    RETURNING *;
+  `;
+  const values = [checklistId, sourceAcReference, description, assignedTo, status];
+  const result = await pool.query(query, values);
+  return mapChecklistItemRow(result.rows[0]);
+}
+
+/**
+ * Find checklist by ID
+ */
+async function findChecklistById(id) {
+  const query = `
+    SELECT 
+      checklists.*,
+      brds.title as brd_title
+    FROM checklists
+    LEFT JOIN brds ON checklists.brd_id = brds.id
+    WHERE checklists.id = $1;
+  `;
+  const result = await pool.query(query, [id]);
+  return mapChecklistRow(result.rows[0]);
+}
+
+/**
+ * Find all checklist items for a checklist
+ * @param {string} checklistId - Checklist UUID
+ * @param {string} [assignedToFilter] - Optional: filter by assigned_to user ID
+ */
+async function findChecklistItems(checklistId, assignedToFilter = null) {
+  let query = `
+    SELECT 
+      checklist_items.*,
+      users.email as assignee_email,
+      users.display_name as assignee_name
+    FROM checklist_items
+    LEFT JOIN users ON checklist_items.assigned_to = users.id
+    WHERE checklist_items.checklist_id = $1
+  `;
+  const params = [checklistId];
+
+  if (assignedToFilter) {
+    params.push(assignedToFilter);
+    query += ` AND checklist_items.assigned_to = $${params.length}`;
+  }
+
+  query += ` ORDER BY checklist_items.created_at ASC;`;
+
+  const result = await pool.query(query, params);
+  return result.rows.map(mapChecklistItemRow);
+}
+
+/**
+ * Update checklist fields
+ */
+async function updateChecklist(id, updateFields) {
+  const setClauses = [];
+  const queryParams = [];
+
+  const allowedFields = {
+    status: 'status',
+    releaseName: 'release_name',
+  };
+
+  Object.keys(updateFields).forEach((key) => {
+    if (allowedFields[key] && updateFields[key] !== undefined) {
+      queryParams.push(updateFields[key]);
+      setClauses.push(`${allowedFields[key]} = $${queryParams.length}`);
+    }
+  });
+
+  if (setClauses.length === 0) {
+    return findChecklistById(id);
+  }
+
+  queryParams.push(id);
+
+  const query = `
+    UPDATE checklists
+    SET ${setClauses.join(', ')}, updated_at = CURRENT_TIMESTAMP
+    WHERE id = $${queryParams.length}
+    RETURNING *;
+  `;
+
+  const result = await pool.query(query, queryParams);
+  return mapChecklistRow(result.rows[0]);
+}
+
+/**
+ * Update checklist item fields
+ */
+async function updateChecklistItem(id, updateFields) {
+  const setClauses = [];
+  const queryParams = [];
+
+  const allowedFields = {
+    description: 'description',
+    sourceAcReference: 'source_ac_reference',
+    assignedTo: 'assigned_to',
+    status: 'status',
+    comment: 'comment',
+    evidenceUrl: 'evidence_url',
+    dueAt: 'due_at',
+    completedAt: 'completed_at',
+    remindedAt: 'reminded_at',
+  };
+
+  Object.keys(updateFields).forEach((key) => {
+    if (allowedFields[key] && updateFields[key] !== undefined) {
+      queryParams.push(updateFields[key]);
+      setClauses.push(`${allowedFields[key]} = $${queryParams.length}`);
+    }
+  });
+
+  if (setClauses.length === 0) {
+    const query = 'SELECT * FROM checklist_items WHERE id = $1;';
+    const result = await pool.query(query, [id]);
+    return mapChecklistItemRow(result.rows[0]);
+  }
+
+  queryParams.push(id);
+
+  const query = `
+    UPDATE checklist_items
+    SET ${setClauses.join(', ')}, updated_at = CURRENT_TIMESTAMP
+    WHERE id = $${queryParams.length}
+    RETURNING *;
+  `;
+
+  const result = await pool.query(query, queryParams);
+  return mapChecklistItemRow(result.rows[0]);
+}
+
+/**
+ * Delete checklist item
+ */
+async function deleteChecklistItem(id) {
+  const query = 'DELETE FROM checklist_items WHERE id = $1 RETURNING *;';
+  const result = await pool.query(query, [id]);
+  return mapChecklistItemRow(result.rows[0]);
+}
+
+/**
+ * Find checklists by BRD ID
+ */
+async function findChecklistsByBrdId(brdId) {
+  const query = `
+    SELECT * FROM checklists
+    WHERE brd_id = $1
+    ORDER BY created_at DESC;
+  `;
+  const result = await pool.query(query, [brdId]);
+  return result.rows.map(mapChecklistRow);
+}
+
+/**
+ * Find checklist item by ID with assignee details
+ * Used for assignment and status update validation
+ */
+async function findChecklistItemById(id) {
+  const query = `
+    SELECT 
+      checklist_items.*,
+      users.email as assignee_email,
+      users.display_name as assignee_name
+    FROM checklist_items
+    LEFT JOIN users ON checklist_items.assigned_to = users.id
+    WHERE checklist_items.id = $1;
+  `;
+  const result = await pool.query(query, [id]);
+  return mapChecklistItemRow(result.rows[0]);
+}
+
+/**
+ * Get checklist progress statistics
+ * Returns aggregate counts by status and percentage complete
+ * Used by pm_ba and business_owner dashboards
+ */
+async function getChecklistProgress(checklistId) {
+  const query = `
+    SELECT 
+      status,
+      COUNT(*) as count
+    FROM checklist_items
+    WHERE checklist_id = $1
+    GROUP BY status;
+  `;
+  const result = await pool.query(query, [checklistId]);
+  
+  // Initialize all possible statuses with 0
+  const progress = {
+    pending: 0,
+    in_progress: 0,
+    completed: 0,
+    blocked: 0,
+    issue_raised: 0,
+    total: 0,
+    percentComplete: 0,
+  };
+
+  // Populate counts from query results
+  result.rows.forEach((row) => {
+    const status = row.status;
+    const count = parseInt(row.count, 10);
+    progress[status] = count;
+    progress.total += count;
+  });
+
+  // Calculate percentage complete
+  if (progress.total > 0) {
+    progress.percentComplete = Math.round((progress.completed / progress.total) * 100);
+  }
+
+  return progress;
+}
+
+module.exports = {
+  createChecklist,
+  createChecklistItem,
+  findChecklistById,
+  findChecklistItems,
+  updateChecklist,
+  updateChecklistItem,
+  deleteChecklistItem,
+  findChecklistsByBrdId,
+  findChecklistItemById,
+  getChecklistProgress,
+};

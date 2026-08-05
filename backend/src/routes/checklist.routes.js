@@ -1,0 +1,109 @@
+/**
+ * Checklist API Routes
+ * Base paths: /api/v1/brds (generation) and /api/v1/checklists (retrieval/management)
+ */
+
+const express = require('express');
+const checklistController = require('../controller/checklistController');
+const { authenticate, requireRole } = require('../middleware/auth');
+
+const router = express.Router();
+
+/**
+ * POST /api/v1/brds/:id/generate-checklist
+ * Generate UAT checklist from BRD using Gemini AI
+ * Role: pm_ba, admin
+ */
+router.post(
+  '/:id/generate-checklist',
+  authenticate,
+  requireRole('pm_ba', 'admin'),
+  checklistController.generateChecklist
+);
+
+/**
+ * GET /api/v1/checklists/:id
+ * Get checklist with items
+ * Role: pm_ba, business_owner, business_user
+ * Note: business_user only sees items assigned to them (filtered in service layer)
+ */
+router.get(
+  '/checklists/:id',
+  authenticate,
+  requireRole('pm_ba', 'business_owner', 'business_user', 'admin'),
+  checklistController.getChecklist
+);
+
+/**
+ * PATCH /api/v1/checklists/:id
+ * Update checklist status (draft -> active)
+ * Role: pm_ba, admin
+ */
+router.patch(
+  '/checklists/:id',
+  authenticate,
+  requireRole('pm_ba', 'admin'),
+  checklistController.updateChecklist
+);
+
+/**
+ * PATCH /api/v1/checklist-items/:id
+ * Update checklist item
+ * Role: pm_ba, admin (for draft editing), business_user (for assigned items)
+ */
+router.patch(
+  '/checklist-items/:id',
+  authenticate,
+  requireRole('pm_ba', 'business_user', 'admin'),
+  checklistController.updateChecklistItem
+);
+
+/**
+ * DELETE /api/v1/checklist-items/:id
+ * Delete checklist item
+ * Role: pm_ba, admin
+ */
+router.delete(
+  '/checklist-items/:id',
+  authenticate,
+  requireRole('pm_ba', 'admin'),
+  checklistController.deleteChecklistItem
+);
+
+/**
+ * PATCH /api/v1/checklist-items/:id/assign
+ * Assign checklist item to a business_user
+ * Role: pm_ba, admin
+ */
+router.patch(
+  '/checklist-items/:id/assign',
+  authenticate,
+  requireRole('pm_ba', 'admin'),
+  checklistController.assignChecklistItem
+);
+
+/**
+ * PATCH /api/v1/checklist-items/:id/status
+ * Update checklist item status with state validation
+ * Role: business_user (own items only), pm_ba, admin (override)
+ */
+router.patch(
+  '/checklist-items/:id/status',
+  authenticate,
+  requireRole('business_user', 'pm_ba', 'admin'),
+  checklistController.updateChecklistItemStatus
+);
+
+/**
+ * GET /api/v1/checklists/:id/progress
+ * Get checklist progress statistics
+ * Role: pm_ba, business_owner, admin
+ */
+router.get(
+  '/checklists/:id/progress',
+  authenticate,
+  requireRole('pm_ba', 'business_owner', 'admin'),
+  checklistController.getChecklistProgress
+);
+
+module.exports = router;

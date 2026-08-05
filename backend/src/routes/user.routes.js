@@ -17,7 +17,7 @@ router.get('/me', authenticate, userController.getMe);
 router.post('/sync', authenticate, userController.syncUser);
 
 // Get paginated list of users (Admin and Faculty access)
-router.get('/', authenticate, requireRole('admin', 'faculty'), validateQueryUser, userController.getAllUsers);
+router.get('/', authenticate, requireRole('admin', 'pm_ba'), validateQueryUser, userController.getAllUsers);
 
 // Get user by ID (Self or Admin access)
 router.get('/:id', authenticate, requireSelfOrAdmin('id'), userController.getUser);

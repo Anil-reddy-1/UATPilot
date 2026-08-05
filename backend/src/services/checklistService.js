@@ -1,0 +1,521 @@
+/**
+ * Checklist Business Logic Service
+ * Handles checklist generation, retrieval, and management
+ */
+
+const checklistModel = require('../models/checklistModel');
+const auditLogModel = require('../models/auditLogModel');
+const brdModel = require('../models/brdModel');
+const geminiService = require('./geminiService');
+const geminiCacheService = require('./geminiCacheService');
+const { NotFoundError, BadRequestError, ServiceUnavailableError } = require('../utils/error');
+const logger = require('../utils/logger');
+
+/**
+ * Generate checklist from a BRD using Gemini AI
+ * Includes Redis cache check, Gemini generation, database creation, and audit logging
+ * 
+ * @param {string} brdId - BRD UUID
+ * @param {string} generatedBy - User ID who triggered generation
+ * @returns {Promise<Object>} Created checklist with items
+ */
+async function generateChecklistFromBrd(brdId, generatedBy) {
+  // 1. Fetch BRD
+  const brd = await brdModel.findBrdById(brdId);
+  if (!brd) {
+    throw new NotFoundError(`BRD with ID '${brdId}' not found`, 'BRD');
+  }
+
+  // 2. Validate BRD status and raw_text
+  if (brd.status !== 'uploaded') {
+    throw new BadRequestError(
+      `BRD status must be 'uploaded' to generate checklist. Current status: ${brd.status}`
+    );
+  }
+
+  if (!brd.rawText || brd.rawText.trim().length === 0) {
+    throw new BadRequestError('BRD has no extracted text. Text extraction may have failed.');
+  }
+
+  // 3. Check if checklist already exists for this BRD
+  const existingChecklists = await checklistModel.findChecklistsByBrdId(brdId);
+  if (existingChecklists.length > 0) {
+    logger.info('Checklist already exists for BRD', { brdId, checklistId: existingChecklists[0].id });
+    // Return existing checklist with items
+    const items = await checklistModel.findChecklistItems(existingChecklists[0].id);
+    return {
+      checklist: existingChecklists[0],
+      items,
+    };
+  }
+
+  // 4. Check Redis cache (via geminiCacheService)
+  logger.info('Checking Gemini cache for BRD', { brdId });
+  const cachedResult = await geminiCacheService.checkCache(brd.rawText);
+
+  let generationResult;
+  if (cachedResult) {
+    logger.info('Gemini cache hit - using cached checklist', { brdId });
+    generationResult = cachedResult;
+  } else {
+    // 5. Generate checklist with Gemini (cache miss)
+    logger.info('Gemini cache miss - calling API', { brdId });
+    try {
+      generationResult = await geminiService.generateChecklist(brd.rawText);
+      
+      // Cache the result for future use
+      await geminiCacheService.cacheGeminiResponse(brd.rawText, generationResult);
+    } catch (error) {
+      logger.error('Gemini generation failed', { brdId, error: error.message });
+      throw new ServiceUnavailableError(
+        `Failed to generate checklist: ${error.message}`,
+        'GEMINI_GENERATION_FAILED'
+      );
+    }
+  }
+
+  // 6. Create checklist record
+  const modelName = geminiService.getModelName();
+  const checklist = await checklistModel.createChecklist({
+    brdId,
+    releaseName: brd.releaseName,
+    generatedByModel: modelName,
+    status: 'draft',
+  });
+
+  logger.info('Checklist record created', { checklistId: checklist.id, brdId });
+
+  // 7. Create checklist items
+  const items = [];
+  for (const item of generationResult.items) {
+    const checklistItem = await checklistModel.createChecklistItem({
+      checklistId: checklist.id,
+      sourceAcReference: item.source_reference,
+      description: item.description,
+      status: 'pending',
+    });
+    items.push(checklistItem);
+  }
+
+  logger.info('Checklist items created', {
+    checklistId: checklist.id,
+    itemCount: items.length,
+  });
+
+  // 8. Update BRD status to 'processed'
+  await brdModel.updateBrd(brdId, { status: 'processed' });
+  logger.info('BRD status updated to processed', { brdId });
+
+  // 9. Create audit log entry (actor_id = null for AI/system action)
+  await auditLogModel.createAuditLog({
+    actorId: null, // System/AI action - no human actor
+    action: 'checklist.generated',
+    entityType: 'checklist',
+    entityId: checklist.id,
+    metadata: {
+      brd_id: brdId,
+      checklist_id: checklist.id,
+      item_count: items.length,
+      model: modelName,
+      triggered_by: generatedBy,
+      from_cache: !!cachedResult,
+    },
+  });
+
+  logger.info('Audit log created for checklist generation', { checklistId: checklist.id });
+
+  return {
+    checklist,
+    items,
+  };
+}
+
+/**
+ * Get checklist with items
+ * Filters items by assigned_to if user is business_user role
+ * 
+ * @param {string} checklistId - Checklist UUID
+ * @param {Object} user - Authenticated user (from req.user)
+ * @returns {Promise<Object>} Checklist with items
+ */
+async function getChecklistWithItems(checklistId, user) {
+  const checklist = await checklistModel.findChecklistById(checklistId);
+  if (!checklist) {
+    throw new NotFoundError(`Checklist with ID '${checklistId}' not found`, 'Checklist');
+  }
+
+  // Filter items by assigned_to if user is business_user
+  let items;
+  if (user.role === 'business_user') {
+    logger.debug('Filtering checklist items for business_user', {
+      checklistId,
+      userId: user.id,
+    });
+    items = await checklistModel.findChecklistItems(checklistId, user.id);
+  } else {
+    // pm_ba, business_owner, admin see all items
+    items = await checklistModel.findChecklistItems(checklistId);
+  }
+
+  return {
+    checklist,
+    items,
+  };
+}
+
+/**
+ * Update checklist status (e.g., draft -> active)
+ * 
+ * @param {string} checklistId - Checklist UUID
+ * @param {string} status - New status
+ * @param {string} actorId - User ID performing the action
+ * @returns {Promise<Object>} Updated checklist
+ */
+async function updateChecklistStatus(checklistId, status, actorId) {
+  const checklist = await checklistModel.findChecklistById(checklistId);
+  if (!checklist) {
+    throw new NotFoundError(`Checklist with ID '${checklistId}' not found`, 'Checklist');
+  }
+
+  const updatedChecklist = await checklistModel.updateChecklist(checklistId, { status });
+
+  // Audit log
+  await auditLogModel.createAuditLog({
+    actorId,
+    action: 'checklist.status_changed',
+    entityType: 'checklist',
+    entityId: checklistId,
+    metadata: {
+      old_status: checklist.status,
+      new_status: status,
+    },
+  });
+
+  logger.info('Checklist status updated', {
+    checklistId,
+    oldStatus: checklist.status,
+    newStatus: status,
+  });
+
+  return updatedChecklist;
+}
+
+/**
+ * Update checklist item
+ * Used for PM/BA editing items in draft mode
+ * Schedules/updates reminder in Redis if due_at changes
+ * 
+ * @param {string} itemId - Checklist item UUID
+ * @param {Object} updateFields - Fields to update
+ * @param {string} actorId - User ID performing the action
+ * @returns {Promise<Object>} Updated checklist item
+ */
+async function updateChecklistItem(itemId, updateFields, actorId) {
+  const redisService = require('./redisService');
+
+  // Fetch existing item to check for changes
+  const existingItem = await checklistModel.findChecklistItemById(itemId);
+  if (!existingItem) {
+    throw new NotFoundError(`Checklist item with ID '${itemId}' not found`, 'ChecklistItem');
+  }
+
+  const updatedItem = await checklistModel.updateChecklistItem(itemId, updateFields);
+
+  // Schedule/update reminder if due_at was set or changed
+  if (updateFields.dueAt !== undefined) {
+    if (updateFields.dueAt) {
+      // due_at was set or changed - schedule/update reminder
+      const dueAtTimestamp = Math.floor(new Date(updateFields.dueAt).getTime() / 1000);
+      await redisService.scheduleReminder(itemId, dueAtTimestamp);
+      logger.debug('Scheduled/updated reminder for item', {
+        itemId,
+        dueAt: updateFields.dueAt,
+      });
+    } else if (existingItem.dueAt && !updateFields.dueAt) {
+      // due_at was cleared - cancel reminder
+      await redisService.cancelReminder(itemId);
+      logger.debug('Cancelled reminder for item (due_at cleared)', { itemId });
+    }
+  }
+
+  // Audit log
+  await auditLogModel.createAuditLog({
+    actorId,
+    action: 'checklist_item.updated',
+    entityType: 'checklist_item',
+    entityId: itemId,
+    metadata: {
+      updated_fields: Object.keys(updateFields),
+    },
+  });
+
+  logger.info('Checklist item updated', { itemId, actorId });
+
+  return updatedItem;
+}
+
+/**
+ * Delete checklist item
+ * Used for PM/BA removing items in draft mode
+ * 
+ * @param {string} itemId - Checklist item UUID
+ * @param {string} actorId - User ID performing the action
+ * @returns {Promise<Object>} Deleted checklist item
+ */
+async function deleteChecklistItem(itemId, actorId) {
+  const deletedItem = await checklistModel.deleteChecklistItem(itemId);
+
+  if (!deletedItem) {
+    throw new NotFoundError(`Checklist item with ID '${itemId}' not found`, 'ChecklistItem');
+  }
+
+  // Audit log
+  await auditLogModel.createAuditLog({
+    actorId,
+    action: 'checklist_item.deleted',
+    entityType: 'checklist_item',
+    entityId: itemId,
+    metadata: {
+      checklist_id: deletedItem.checklistId,
+      description: deletedItem.description,
+    },
+  });
+
+  logger.info('Checklist item deleted', { itemId, actorId });
+
+  return deletedItem;
+}
+
+/**
+ * Assign a checklist item to a business_user
+ * Validates target user has business_user role
+ * Schedules reminder in Redis if due_at is set
+ * 
+ * @param {string} itemId - Checklist item UUID
+ * @param {string} assignedTo - User ID to assign to
+ * @param {string} actorId - User ID performing the action
+ * @returns {Promise<Object>} Updated checklist item
+ */
+async function assignChecklistItem(itemId, assignedTo, actorId) {
+  const userModel = require('../models/userModel');
+  const redisService = require('./redisService');
+
+  // Fetch the checklist item
+  const item = await checklistModel.findChecklistItemById(itemId);
+  if (!item) {
+    throw new NotFoundError(`Checklist item with ID '${itemId}' not found`, 'ChecklistItem');
+  }
+
+  // Fetch the target user
+  const targetUser = await userModel.findUserById(assignedTo);
+  if (!targetUser) {
+    throw new NotFoundError(`User with ID '${assignedTo}' not found`, 'User');
+  }
+
+  // Validate target user has business_user role
+  if (targetUser.role !== 'business_user') {
+    throw new BadRequestError(
+      `Cannot assign checklist item to user with role '${targetUser.role}'. Only business_user role can be assigned checklist items.`
+    );
+  }
+
+  // Update assignment
+  const updatedItem = await checklistModel.updateChecklistItem(itemId, { assignedTo });
+
+  // Schedule reminder in Redis if due_at is set
+  if (updatedItem.dueAt) {
+    const dueAtTimestamp = Math.floor(new Date(updatedItem.dueAt).getTime() / 1000);
+    await redisService.scheduleReminder(itemId, dueAtTimestamp);
+    logger.debug('Scheduled reminder for assigned item', {
+      itemId,
+      dueAt: updatedItem.dueAt,
+    });
+  }
+
+  // Audit log
+  await auditLogModel.createAuditLog({
+    actorId,
+    action: 'checklist_item.assigned',
+    entityType: 'checklist_item',
+    entityId: itemId,
+    metadata: {
+      assigned_to: assignedTo,
+      assigned_to_email: targetUser.email,
+      previous_assignee: item.assignedTo,
+    },
+  });
+
+  logger.info('Checklist item assigned', {
+    itemId,
+    assignedTo,
+    assignedToEmail: targetUser.email,
+    actorId,
+  });
+
+  return updatedItem;
+}
+
+/**
+ * Valid status transitions state machine
+ * Prevents illegal transitions server-side
+ */
+const VALID_STATUS_TRANSITIONS = {
+  pending: ['in_progress', 'blocked'],
+  in_progress: ['completed', 'blocked', 'pending'],
+  completed: ['pending'], // Allow reopening
+  blocked: ['pending', 'in_progress'],
+  issue_raised: ['pending', 'in_progress'], // Can be unblocked after issue resolution
+};
+
+/**
+ * Validate status transition
+ * @param {string} currentStatus - Current item status
+ * @param {string} newStatus - Requested new status
+ * @throws {BadRequestError} If transition is invalid
+ */
+function validateStatusTransition(currentStatus, newStatus) {
+  // Same status is always allowed (no-op)
+  if (currentStatus === newStatus) {
+    return;
+  }
+
+  const allowedTransitions = VALID_STATUS_TRANSITIONS[currentStatus] || [];
+  if (!allowedTransitions.includes(newStatus)) {
+    throw new BadRequestError(
+      `Invalid status transition from '${currentStatus}' to '${newStatus}'. Allowed transitions: ${allowedTransitions.join(', ')}`
+    );
+  }
+}
+
+/**
+ * Update checklist item status with state validation
+ * Enforces business_user can only update their own items
+ * Rejects direct writes of issue_raised status
+ * Cancels reminder in Redis if status becomes completed/blocked
+ * 
+ * @param {string} itemId - Checklist item UUID
+ * @param {Object} updateData - { status, comment?, evidence_url? }
+ * @param {Object} user - Authenticated user (from req.user)
+ * @returns {Promise<Object>} Updated checklist item
+ */
+async function updateChecklistItemStatus(itemId, updateData, user) {
+  const redisService = require('./redisService');
+  const { status, comment, evidence_url } = updateData;
+
+  // Fetch the checklist item
+  const item = await checklistModel.findChecklistItemById(itemId);
+  if (!item) {
+    throw new NotFoundError(`Checklist item with ID '${itemId}' not found`, 'ChecklistItem');
+  }
+
+  // Reject direct writes of issue_raised status
+  if (status === 'issue_raised') {
+    throw new BadRequestError(
+      `Cannot set status to 'issue_raised' directly. This status is set automatically by the issue creation flow.`
+    );
+  }
+
+  // Authorization check: business_user can only update their own items
+  if (user.role === 'business_user') {
+    if (!item.assignedTo || item.assignedTo !== user.id) {
+      throw new BadRequestError(
+        'Business users can only update checklist items assigned to them'
+      );
+    }
+  }
+  // pm_ba and admin can update any item (override capability)
+
+  // Validate status transition
+  validateStatusTransition(item.status, status);
+
+  // Prepare update fields
+  const updateFields = { status };
+  if (comment !== undefined) updateFields.comment = comment;
+  if (evidence_url !== undefined) updateFields.evidenceUrl = evidence_url;
+
+  // Set completed_at timestamp if status is completed
+  if (status === 'completed') {
+    updateFields.completedAt = new Date();
+  }
+
+  // Clear completed_at if reopening from completed state
+  if (item.status === 'completed' && status !== 'completed') {
+    updateFields.completedAt = null;
+  }
+
+  // Update the item
+  const updatedItem = await checklistModel.updateChecklistItem(itemId, updateFields);
+
+  // Cancel reminder in Redis if item is completed or blocked
+  if (['completed', 'blocked', 'issue_raised'].includes(status)) {
+    await redisService.cancelReminder(itemId);
+    logger.debug('Cancelled reminder for item', {
+      itemId,
+      status,
+    });
+  }
+
+  // Audit log with before/after status
+  await auditLogModel.createAuditLog({
+    actorId: user.id,
+    action: 'checklist_item.status_changed',
+    entityType: 'checklist_item',
+    entityId: itemId,
+    metadata: {
+      old_status: item.status,
+      new_status: status,
+      comment: comment || null,
+      evidence_url: evidence_url || null,
+    },
+  });
+
+  logger.info('Checklist item status updated', {
+    itemId,
+    oldStatus: item.status,
+    newStatus: status,
+    actorId: user.id,
+  });
+
+  return updatedItem;
+}
+
+/**
+ * Get checklist progress statistics
+ * Returns aggregate counts by status and percentage complete
+ * 
+ * @param {string} checklistId - Checklist UUID
+ * @returns {Promise<Object>} Progress statistics
+ */
+async function getChecklistProgress(checklistId) {
+  // Verify checklist exists
+  const checklist = await checklistModel.findChecklistById(checklistId);
+  if (!checklist) {
+    throw new NotFoundError(`Checklist with ID '${checklistId}' not found`, 'Checklist');
+  }
+
+  const progress = await checklistModel.getChecklistProgress(checklistId);
+
+  logger.debug('Checklist progress retrieved', {
+    checklistId,
+    total: progress.total,
+    completed: progress.completed,
+    percentComplete: progress.percentComplete,
+  });
+
+  return {
+    checklistId,
+    releaseName: checklist.releaseName,
+    progress,
+  };
+}
+
+module.exports = {
+  generateChecklistFromBrd,
+  getChecklistWithItems,
+  updateChecklistStatus,
+  updateChecklistItem,
+  deleteChecklistItem,
+  assignChecklistItem,
+  updateChecklistItemStatus,
+  getChecklistProgress,
+};
