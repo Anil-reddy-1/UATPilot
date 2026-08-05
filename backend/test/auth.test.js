@@ -23,11 +23,11 @@ console.log('✓ extractBearerToken tests passed');
 // 2. formatReqUser edge cases
 const mockToken = {
   uid: 'user_123',
-  email: 'test@campusiq.edu',
+  email: 'test@uatpilot.app',
   email_verified: true,
   name: 'John Doe',
   picture: 'https://example.com/photo.jpg',
-  role: 'faculty',
+  role: 'pm_ba',
   auth_time: 1700000000,
   iat: 1700000000,
   exp: 1700003600,
@@ -35,16 +35,22 @@ const mockToken = {
 
 const user = formatReqUser(mockToken);
 assert.strictEqual(user.uid, 'user_123');
-assert.strictEqual(user.email, 'test@campusiq.edu');
+assert.strictEqual(user.email, 'test@uatpilot.app');
 assert.strictEqual(user.emailVerified, true);
-assert.strictEqual(user.role, 'faculty');
+assert.strictEqual(user.role, 'pm_ba');
 assert.strictEqual(user.name, 'John Doe');
+
+// Test default role fallback when no role in token
+const noRoleToken = { uid: 'u2', email: 'test@test.com', email_verified: false, iat: 0, exp: 0 };
+const noRoleUser = formatReqUser(noRoleToken);
+assert.strictEqual(noRoleUser.role, 'business_user', 'Default role should be business_user');
 
 console.log('✓ formatReqUser tests passed');
 
 // 3. requireRole middleware edge cases
 const adminOnlyGuard = requireRole('admin');
-const studentFacultyGuard = requireRole('student', 'faculty');
+const businessUserPmBaGuard = requireRole('business_user', 'pm_ba');
+const allRolesGuard = requireRole('business_user', 'pm_ba', 'business_owner', 'admin');
 
 let nextCalled = false;
 let nextErr = null;
@@ -61,7 +67,7 @@ assert.strictEqual(nextErr.statusCode, 401);
 // Test forbidden role
 nextCalled = false;
 nextErr = null;
-adminOnlyGuard({ user: { uid: 'u1', role: 'student' } }, {}, mockNext);
+adminOnlyGuard({ user: { uid: 'u1', role: 'business_user' } }, {}, mockNext);
 assert.strictEqual(nextCalled, true);
 assert.strictEqual(nextErr.statusCode, 403);
 assert.strictEqual(nextErr.code, 'INSUFFICIENT_PERMISSIONS');
@@ -73,12 +79,35 @@ adminOnlyGuard({ user: { uid: 'u1', role: 'ADMIN' } }, {}, mockNext);
 assert.strictEqual(nextCalled, true);
 assert.strictEqual(nextErr, null);
 
-// Test array roles
+// Test multi-role guard with pm_ba
 nextCalled = false;
 nextErr = null;
-studentFacultyGuard({ user: { uid: 'u1', role: 'faculty' } }, {}, mockNext);
+businessUserPmBaGuard({ user: { uid: 'u1', role: 'pm_ba' } }, {}, mockNext);
 assert.strictEqual(nextCalled, true);
 assert.strictEqual(nextErr, null);
+
+// Test multi-role guard with business_user
+nextCalled = false;
+nextErr = null;
+businessUserPmBaGuard({ user: { uid: 'u1', role: 'business_user' } }, {}, mockNext);
+assert.strictEqual(nextCalled, true);
+assert.strictEqual(nextErr, null);
+
+// Test business_owner is rejected by businessUserPmBaGuard
+nextCalled = false;
+nextErr = null;
+businessUserPmBaGuard({ user: { uid: 'u1', role: 'business_owner' } }, {}, mockNext);
+assert.strictEqual(nextCalled, true);
+assert.strictEqual(nextErr.statusCode, 403);
+
+// Test all 4 roles pass allRolesGuard
+for (const role of ['business_user', 'pm_ba', 'business_owner', 'admin']) {
+  nextCalled = false;
+  nextErr = null;
+  allRolesGuard({ user: { uid: 'u1', role } }, {}, mockNext);
+  assert.strictEqual(nextCalled, true, `allRolesGuard should call next for ${role}`);
+  assert.strictEqual(nextErr, null, `allRolesGuard should not error for ${role}`);
+}
 
 console.log('✓ requireRole tests passed');
 
@@ -101,17 +130,17 @@ console.log('✓ requireEmailVerified tests passed');
 // 5. requireSelfOrAdmin edge cases
 const selfOrAdminGuard = requireSelfOrAdmin('userId');
 
-// Accessing another user's resource as student -> Forbidden 403
+// Accessing another user's resource as business_user -> Forbidden 403
 nextCalled = false;
 nextErr = null;
-selfOrAdminGuard({ params: { userId: 'user_456' }, user: { uid: 'user_123', role: 'student' } }, {}, mockNext);
+selfOrAdminGuard({ params: { userId: 'user_456' }, user: { uid: 'user_123', role: 'business_user' } }, {}, mockNext);
 assert.strictEqual(nextCalled, true);
 assert.strictEqual(nextErr.statusCode, 403);
 
 // Accessing own resource -> Allowed
 nextCalled = false;
 nextErr = null;
-selfOrAdminGuard({ params: { userId: 'user_123' }, user: { uid: 'user_123', role: 'student' } }, {}, mockNext);
+selfOrAdminGuard({ params: { userId: 'user_123' }, user: { uid: 'user_123', role: 'business_user' } }, {}, mockNext);
 assert.strictEqual(nextCalled, true);
 assert.strictEqual(nextErr, null);
 

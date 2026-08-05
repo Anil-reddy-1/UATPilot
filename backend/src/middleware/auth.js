@@ -2,11 +2,18 @@
  * Authentication & Authorization Middlewares
  * Verifies Firebase ID Tokens, populates req.user, handles token revocation/expiration,
  * and provides Role-Based Access Control (RBAC) & Email Verification guards.
+ * 
+ * Redis Integration:
+ * - Caches verified token -> user record mappings for 5 minutes
+ * - Gracefully degrades to Postgres if Redis is unavailable
+ * - Invalidates cache on role changes to prevent stale authorization
  */
 
 const { getAuth } = require('../config/firebase');
 const { UnauthorizedError, ForbiddenError } = require('../utils/error');
 const logger = require('../utils/logger');
+const redisService = require('../services/redisService');
+const userModel = require('../models/userModel');
 
 /**
  * Helper to extract Bearer token from request headers.
@@ -58,7 +65,7 @@ function formatReqUser(decodedToken) {
     emailVerified: Boolean(decodedToken.email_verified),
     name: decodedToken.name || decodedToken.display_name || null,
     picture: decodedToken.picture || null,
-    role: decodedToken.role || (decodedToken.customClaims && decodedToken.customClaims.role) || 'student',
+    role: decodedToken.role || (decodedToken.customClaims && decodedToken.customClaims.role) || 'business_user',
     claims: { ...decodedToken },
     authTime: decodedToken.auth_time,
     tokenIssuedAt: decodedToken.iat,
@@ -70,6 +77,11 @@ function formatReqUser(decodedToken) {
 /**
  * Primary Authentication Middleware:
  * Verifies Firebase ID Token and attaches req.user.
+ * 
+ * Redis Integration:
+ * - Checks Redis cache first for verified token -> user record mapping
+ * - On cache miss: verifies with Firebase, queries Postgres, caches result
+ * - If Redis unavailable: logs warning and proceeds with Firebase + Postgres
  * 
  * Edge cases handled:
  * - Missing or malformed Authorization headers
@@ -101,6 +113,24 @@ async function authenticate(req, res, next) {
       );
     }
 
+    // Step 1: Check Redis cache for verified token
+    const cachedUser = await redisService.getSession(token);
+    if (cachedUser) {
+      // Cache hit - attach user from cache and skip Firebase/Postgres
+      req.user = {
+        uid: cachedUser.firebaseUid,
+        email: cachedUser.email,
+        role: cachedUser.role,
+        id: cachedUser.id, // Postgres UUID
+        displayName: cachedUser.displayName,
+        fromCache: true,
+      };
+      req.token = token;
+      logger.debug('Auth: Cache hit, skipping Firebase verification', { userId: cachedUser.id });
+      return next();
+    }
+
+    // Step 2: Cache miss - verify with Firebase
     const firebaseAuth = getAuth();
     if (!firebaseAuth) {
       throw new UnauthorizedError('Firebase authentication is not configured.', 'FIREBASE_NOT_CONFIGURED');
@@ -109,9 +139,49 @@ async function authenticate(req, res, next) {
     // Verify token with checkRevoked = true to catch tokens revoked via logout or admin action
     const decodedToken = await firebaseAuth.verifyIdToken(token, true);
 
-    // Attach normalized user object and raw token to request
-    req.user = formatReqUser(decodedToken);
+    // Step 3: Query Postgres for user record by firebase_uid
+    let dbUser = await userModel.findUserByFirebaseUid(decodedToken.uid);
+
+    // Step 4: First-login provisioning - create user if not exists
+    if (!dbUser) {
+      logger.info('Auth: First login detected, provisioning new user', {
+        firebaseUid: decodedToken.uid,
+        email: decodedToken.email,
+      });
+      
+      dbUser = await userModel.upsertFirebaseUser({
+        firebaseUid: decodedToken.uid,
+        email: decodedToken.email || `unknown_${decodedToken.uid}@placeholder.local`,
+        displayName: decodedToken.name || decodedToken.display_name || 'User',
+        role: 'business_user', // Default role per BR-002 security requirement
+      });
+    }
+
+    // Step 5: Construct req.user with Postgres data merged with Firebase token
+    req.user = {
+      uid: decodedToken.uid,
+      email: dbUser.email,
+      emailVerified: Boolean(decodedToken.email_verified),
+      name: dbUser.displayName,
+      role: dbUser.role, // Role from Postgres (source of truth)
+      id: dbUser.id, // Postgres UUID for foreign keys
+      claims: { ...decodedToken },
+      authTime: decodedToken.auth_time,
+      tokenIssuedAt: decodedToken.iat,
+      tokenExpiresAt: decodedToken.exp,
+      firebase: decodedToken,
+      fromCache: false,
+    };
     req.token = token;
+
+    // Step 6: Cache the verified token -> user mapping
+    await redisService.cacheSession(token, {
+      id: dbUser.id,
+      role: dbUser.role,
+      firebaseUid: dbUser.firebaseUid,
+      email: dbUser.email,
+      displayName: dbUser.displayName,
+    });
 
     return next();
   } catch (error) {
@@ -208,7 +278,7 @@ function requireEmailVerified(req, res, next) {
  * Role-Based Access Control (RBAC) Guard:
  * Restricts access to users with authorized role(s).
  * 
- * @param {...string|string[]} allowedRoles - Allowed role names (e.g. 'admin', 'faculty', 'student')
+ * @param {...string|string[]} allowedRoles - Allowed role names (e.g. 'admin', 'pm_ba', 'business_user', 'business_owner')
  * @returns {import('express').RequestHandler} Express middleware
  */
 function requireRole(...allowedRoles) {
@@ -219,7 +289,7 @@ function requireRole(...allowedRoles) {
       return next(new UnauthorizedError('Authentication required.', 'UNAUTHORIZED'));
     }
 
-    const userRole = req.user.role ? String(req.user.role).toLowerCase() : 'student';
+    const userRole = req.user.role ? String(req.user.role).toLowerCase() : 'business_user';
     const isAllowed = rolesList.includes(userRole);
 
     if (!isAllowed) {

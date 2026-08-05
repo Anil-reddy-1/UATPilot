@@ -64,6 +64,12 @@ class ServiceUnavailableError extends AppError {
   }
 }
 
+class UnprocessableEntityError extends AppError {
+  constructor(message = "Unprocessable entity", code = "UNPROCESSABLE_ENTITY") {
+    super(message, 422, code);
+  }
+}
+
 module.exports = {
   AppError,
   BadRequestError,
@@ -74,4 +80,5 @@ module.exports = {
   ConflictError,
   TooManyRequestsError,
   ServiceUnavailableError,
+  UnprocessableEntityError,
 };

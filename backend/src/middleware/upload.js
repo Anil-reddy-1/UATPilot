@@ -1,0 +1,95 @@
+/**
+ * Multer Upload Middleware Configuration
+ * Handles multipart/form-data file uploads
+ */
+
+const multer = require('multer');
+const path = require('path');
+const { BadRequestError } = require('../utils/error');
+
+/**
+ * Temporary upload directory (multer temp storage before processing)
+ */
+const TEMP_UPLOAD_DIR = path.join(__dirname, '../../uploads/temp');
+
+/**
+ * Maximum file size: 10MB
+ */
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
+
+/**
+ * Allowed file extensions
+ */
+const ALLOWED_EXTENSIONS = ['.pdf', '.docx', '.txt', '.md'];
+
+/**
+ * Multer storage configuration
+ * Uses disk storage in temp directory, files are moved to permanent location in service layer
+ */
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, TEMP_UPLOAD_DIR);
+  },
+  filename: (req, file, cb) => {
+    // Generate unique temporary filename
+    const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
+    const ext = path.extname(file.originalname);
+    cb(null, `temp-${uniqueSuffix}${ext}`);
+  },
+});
+
+/**
+ * File filter: validate extension
+ */
+const fileFilter = (req, file, cb) => {
+  const ext = path.extname(file.originalname).toLowerCase();
+
+  if (!ALLOWED_EXTENSIONS.includes(ext)) {
+    const error = new BadRequestError(
+      `Invalid file type. Allowed types: PDF (.pdf), Word (.docx), Text (.txt), Markdown (.md). Got: ${ext || 'unknown'}`
+    );
+    return cb(error, false);
+  }
+
+  cb(null, true);
+};
+
+/**
+ * Multer instance for BRD uploads
+ */
+const upload = multer({
+  storage,
+  fileFilter,
+  limits: {
+    fileSize: MAX_FILE_SIZE,
+    files: 1, // Only one file per request
+  },
+});
+
+/**
+ * Error handler for multer errors
+ */
+function handleMulterError(err, req, res, next) {
+  if (err instanceof multer.MulterError) {
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return next(
+        new BadRequestError(
+          `File size exceeds maximum allowed size of 10MB`
+        )
+      );
+    }
+    if (err.code === 'LIMIT_FILE_COUNT') {
+      return next(new BadRequestError('Only one file can be uploaded at a time'));
+    }
+    if (err.code === 'LIMIT_UNEXPECTED_FILE') {
+      return next(new BadRequestError('Unexpected field name. Use "file" as the field name'));
+    }
+    return next(new BadRequestError(`File upload error: ${err.message}`));
+  }
+  next(err);
+}
+
+module.exports = {
+  upload,
+  handleMulterError,
+};
