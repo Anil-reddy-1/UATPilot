@@ -494,6 +494,96 @@ async function getGeminiResponse(brdContent) {
 }
 
 // ========================================
+// REMINDER FAILURE TRACKING
+// ========================================
+
+/**
+ * Increment failure count for a reminder
+ * Used to track repeated email send failures (Error Resilience requirement)
+ * After 5 failures, system logs 'reminder.failed_repeatedly' to audit_logs
+ * 
+ * @param {string} checklistItemId - Checklist item UUID
+ * @returns {Promise<number>} Current failure count
+ */
+async function incrementReminderFailureCount(checklistItemId) {
+  if (!isRedisAvailable()) {
+    logger.warn('Redis: Cannot increment failure count, client not connected');
+    return 0;
+  }
+
+  try {
+    const key = `reminder:failures:${checklistItemId}`;
+    const count = await redisClient.incr(key);
+    
+    // Set expiry to 7 days (failure counts should not persist indefinitely)
+    await redisClient.expire(key, 7 * 24 * 60 * 60);
+    
+    logger.debug('Redis: Incremented reminder failure count', {
+      checklistItemId,
+      count,
+    });
+    
+    return count;
+  } catch (error) {
+    logger.error('Redis: Failed to increment reminder failure count', {
+      checklistItemId,
+      error: error.message,
+    });
+    return 0;
+  }
+}
+
+/**
+ * Clear failure count for a reminder
+ * Called after successful email send
+ * 
+ * @param {string} checklistItemId - Checklist item UUID
+ */
+async function clearReminderFailureCount(checklistItemId) {
+  if (!isRedisAvailable()) {
+    return;
+  }
+
+  try {
+    const key = `reminder:failures:${checklistItemId}`;
+    await redisClient.del(key);
+    
+    logger.debug('Redis: Cleared reminder failure count', {
+      checklistItemId,
+    });
+  } catch (error) {
+    logger.error('Redis: Failed to clear reminder failure count', {
+      checklistItemId,
+      error: error.message,
+    });
+  }
+}
+
+/**
+ * Get current failure count for a reminder
+ * 
+ * @param {string} checklistItemId - Checklist item UUID
+ * @returns {Promise<number>} Current failure count
+ */
+async function getReminderFailureCount(checklistItemId) {
+  if (!isRedisAvailable()) {
+    return 0;
+  }
+
+  try {
+    const key = `reminder:failures:${checklistItemId}`;
+    const count = await redisClient.get(key);
+    return count ? parseInt(count, 10) : 0;
+  } catch (error) {
+    logger.error('Redis: Failed to get reminder failure count', {
+      checklistItemId,
+      error: error.message,
+    });
+    return 0;
+  }
+}
+
+// ========================================
 // HEALTH CHECK
 // ========================================
 
@@ -550,6 +640,9 @@ module.exports = {
   cancelReminder,
   getDueReminders,
   getReminderCount,
+  incrementReminderFailureCount,
+  clearReminderFailureCount,
+  getReminderFailureCount,
 
   // Gemini Response Cache (Use-case 3)
   cacheGeminiResponse,
