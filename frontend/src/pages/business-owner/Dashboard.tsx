@@ -58,11 +58,36 @@ export function BusinessOwnerDashboard() {
   const fetchActiveChecklists = async () => {
     try {
       setLoading(true);
-      await api.getBrds({ status: "processed", limit: 50 });
-      setChecklists([]);
-      setError("Full integration pending. Showing placeholder for read-only progress view.");
+      setError("");
+      
+      // Fetch all active checklists with progress data
+      const checklistsResponse = await api.getChecklists({ status: "active", limit: 50 });
+      const activeChecklists = checklistsResponse.data || [];
+      
+      // For each checklist, fetch its progress
+      const checklistsData: ChecklistProgress[] = [];
+      
+      for (const checklist of activeChecklists) {
+        try {
+          const progressResponse = await api.getChecklistProgress(checklist.id);
+          checklistsData.push({
+            checklist: {
+              id: checklist.id,
+              releaseName: checklist.releaseName,
+              status: checklist.status,
+              createdAt: checklist.createdAt,
+            },
+            progress: progressResponse.data.progress,
+          });
+        } catch (err) {
+          console.error(`Failed to fetch progress for checklist ${checklist.id}:`, err);
+        }
+      }
+      
+      setChecklists(checklistsData);
     } catch (error: any) {
       setError(error.message || "Failed to load checklists");
+      setChecklists([]);
     } finally {
       setLoading(false);
     }

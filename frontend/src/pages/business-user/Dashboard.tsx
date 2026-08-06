@@ -92,10 +92,12 @@ export function BusinessUserDashboard() {
   const fetchMyItems = async () => {
     try {
       setLoading(true);
-      setItems([]);
-      setError("API endpoint /my-items not yet implemented. Showing placeholder.");
+      setError("");
+      const response = await api.getMyItems();
+      setItems(response.data || []);
     } catch (error: any) {
       setError(error.message || "Failed to load checklist items");
+      setItems([]);
     } finally {
       setLoading(false);
     }
