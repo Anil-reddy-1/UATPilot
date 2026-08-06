@@ -12,8 +12,15 @@ import { PmBaDashboard } from "./pages/pm-ba/Dashboard";
 import { ChecklistReview } from "./pages/pm-ba/ChecklistReview";
 import { SignoffReview as PmBaSignoffReview } from "./pages/pm-ba/SignoffReview";
 import { BusinessOwnerDashboard } from "./pages/business-owner/Dashboard";
+import { SignoffsList } from "./pages/business-owner/SignoffsList";
 import { SignoffReview as BusinessOwnerSignoffReview } from "./pages/business-owner/SignoffReview";
 import { AdminDashboard } from "./pages/admin/Dashboard";
+import { UserManagement } from "./pages/admin/UserManagement";
+import { AuditLog } from "./pages/admin/AuditLog";
+import { Integrations } from "./pages/admin/Integrations";
+import { ChecklistsList } from "./pages/pm-ba/ChecklistsList";
+import { ProgressMonitoring } from "./pages/pm-ba/ProgressMonitoring";
+import { SignoffsTracking } from "./pages/pm-ba/SignoffsTracking";
 
 function PublicOnlyRoute({ children }: { children: React.ReactNode }) {
   const { firebaseUser, loading } = useAuth();
@@ -68,16 +75,48 @@ function App() {
             <Route
               path="/dashboard/pm-ba"
               element={
-                <ProtectedRoute allowedRoles={["pm_ba"]}>
+                <ProtectedRoute allowedRoles={["pm_ba", "admin"]}>
                   <PmBaDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/dashboard/pm-ba/checklists"
+              element={
+                <ProtectedRoute allowedRoles={["pm_ba", "admin"]}>
+                  <ChecklistsList />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/dashboard/pm-ba/progress"
+              element={
+                <ProtectedRoute allowedRoles={["pm_ba", "admin"]}>
+                  <ProgressMonitoring />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/dashboard/pm-ba/signoffs"
+              element={
+                <ProtectedRoute allowedRoles={["pm_ba", "admin"]}>
+                  <SignoffsTracking />
                 </ProtectedRoute>
               }
             />
             <Route
               path="/dashboard/business-owner"
               element={
-                <ProtectedRoute allowedRoles={["business_owner"]}>
+                <ProtectedRoute allowedRoles={["business_owner", "admin"]}>
                   <BusinessOwnerDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/dashboard/business-owner/signoffs"
+              element={
+                <ProtectedRoute allowedRoles={["business_owner", "admin"]}>
+                  <SignoffsList />
                 </ProtectedRoute>
               }
             />
@@ -86,6 +125,30 @@ function App() {
               element={
                 <ProtectedRoute allowedRoles={["admin"]}>
                   <AdminDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/dashboard/admin/users"
+              element={
+                <ProtectedRoute allowedRoles={["admin"]}>
+                  <UserManagement />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/dashboard/admin/audit-log"
+              element={
+                <ProtectedRoute allowedRoles={["admin"]}>
+                  <AuditLog />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/dashboard/admin/integrations"
+              element={
+                <ProtectedRoute allowedRoles={["admin"]}>
+                  <Integrations />
                 </ProtectedRoute>
               }
             />

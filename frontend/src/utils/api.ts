@@ -106,6 +106,15 @@ export const api = {
     }),
   getChecklistProgress: (id: string) => fetchWithAuth(`/api/v1/checklists/${id}/progress`),
   
+  // My Items endpoint for business users
+  getMyItems: (params?: { status?: string; checklistId?: string }) => {
+    const query = new URLSearchParams();
+    if (params?.status) query.set("status", params.status);
+    if (params?.checklistId) query.set("checklistId", params.checklistId);
+    const queryString = query.toString();
+    return fetchWithAuth(`/api/v1/my-items${queryString ? `?${queryString}` : ""}`);
+  },
+  
   // User management endpoints
   getUsers: (params?: { page?: number; limit?: number; role?: string }) => {
     const query = new URLSearchParams();
@@ -114,6 +123,28 @@ export const api = {
     if (params?.role) query.set("role", params.role);
     const queryString = query.toString();
     return fetchWithAuth(`/api/users${queryString ? `?${queryString}` : ""}`);
+  },
+
+  // Checklists list endpoint
+  getChecklists: (params?: { page?: number; limit?: number; status?: string; release_name?: string }) => {
+    const query = new URLSearchParams();
+    if (params?.page) query.set("page", params.page.toString());
+    if (params?.limit) query.set("limit", params.limit.toString());
+    if (params?.status) query.set("status", params.status);
+    if (params?.release_name) query.set("release_name", params.release_name);
+    const queryString = query.toString();
+    return fetchWithAuth(`/api/v1/checklists${queryString ? `?${queryString}` : ""}`);
+  },
+
+  // Signoffs list endpoint
+  getSignoffs: (params?: { page?: number; limit?: number; status?: string; checklistId?: string }) => {
+    const query = new URLSearchParams();
+    if (params?.page) query.set("page", params.page.toString());
+    if (params?.limit) query.set("limit", params.limit.toString());
+    if (params?.status) query.set("status", params.status);
+    if (params?.checklistId) query.set("checklistId", params.checklistId);
+    const queryString = query.toString();
+    return fetchWithAuth(`/api/v1/signoffs${queryString ? `?${queryString}` : ""}`);
   },
 
   // Issue endpoints (FR-006, FR-007)

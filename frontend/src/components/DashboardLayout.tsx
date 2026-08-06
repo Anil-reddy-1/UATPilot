@@ -50,21 +50,22 @@ const navByRole: Record<string, NavItem[]> = {
   ],
   pm_ba: [
     { label: "Dashboard",  icon: LayoutDashboard, href: "/dashboard/pm-ba" },
+    { label: "Checklists", icon: ClipboardList,   href: "/dashboard/pm-ba/checklists" },
+    { label: "Progress",   icon: BarChart3,        href: "/dashboard/pm-ba/progress" },
+    { label: "Sign-offs",  icon: CheckSquare,      href: "/dashboard/pm-ba/signoffs" },
     { label: "BRDs",       icon: FileText,         href: "/dashboard/pm-ba" },
     { label: "Issues",     icon: Bug,              href: "/dashboard/pm-ba" },
   ],
   business_owner: [
     { label: "Dashboard",        icon: LayoutDashboard, href: "/dashboard/business-owner" },
     { label: "Progress Overview",icon: BarChart3,        href: "/dashboard/business-owner" },
-    { label: "Sign-offs",        icon: CheckSquare,      href: "/dashboard/business-owner" },
+    { label: "Sign-offs",        icon: CheckSquare,      href: "/dashboard/business-owner/signoffs" },
   ],
   admin: [
     { label: "Dashboard",         icon: LayoutDashboard, href: "/dashboard/admin" },
-    { label: "User Management",   icon: Users,           href: "/dashboard/admin" },
-    { label: "Roles & Permissions", icon: ShieldCheck,   href: "/dashboard/admin" },
-    { label: "Integrations",      icon: Plug,            href: "/dashboard/admin" },
-    { label: "Audit Log",         icon: ScrollText,      href: "/dashboard/admin" },
-    { label: "Settings",          icon: Settings,        href: "/dashboard/admin" },
+    { label: "User Management",   icon: Users,           href: "/dashboard/admin/users" },
+    { label: "Audit Log",         icon: ScrollText,      href: "/dashboard/admin/audit-log" },
+    { label: "Integrations",      icon: Plug,            href: "/dashboard/admin/integrations" },
   ],
 };
 
