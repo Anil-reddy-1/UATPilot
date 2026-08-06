@@ -11,6 +11,8 @@
 const express = require('express');
 const signoffController = require('../controller/signoffController');
 const { authenticate, requireRole } = require('../middleware/auth');
+const { geminiEndpointLimiter, signoffDecisionLimiter } = require('../middleware/rateLimiter');
+const { validateSignoffDecision } = require('../middleware/signoffValidation');
 
 const router = express.Router();
 
@@ -18,6 +20,7 @@ const router = express.Router();
  * POST /api/v1/checklists/:id/generate-signoff
  * Generate AI sign-off summary for completed checklist
  * Role: pm_ba, admin
+ * Rate limit: 10 requests per hour per user (expensive AI operation)
  * 
  * BR-001 is enforced in the service layer (all items complete, no open issues)
  */
@@ -25,6 +28,7 @@ router.post(
   '/checklists/:id/generate-signoff',
   authenticate,
   requireRole('pm_ba', 'admin'),
+  geminiEndpointLimiter, // Strict rate limit to prevent runaway Gemini API costs
   signoffController.generateSignoff
 );
 
@@ -44,6 +48,7 @@ router.get(
  * PATCH /api/v1/signoffs/:id/decision
  * Business owner approves or rejects a sign-off
  * Role: business_owner ONLY
+ * Rate limit: 10 decisions per hour per user (critical approval gate)
  * 
  * ⚠️ CRITICAL BR-002 ENFORCEMENT ⚠️
  * NO admin override is permitted on this endpoint.
@@ -59,6 +64,8 @@ router.patch(
   '/signoffs/:id/decision',
   authenticate,
   requireRole('business_owner'), // ONLY business_owner - NO other roles
+  signoffDecisionLimiter, // Strict rate limit to prevent accidental rapid-fire approvals
+  validateSignoffDecision, // Validate decision format and rejection reason requirement
   signoffController.decideSignoff
 );
 
