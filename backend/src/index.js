@@ -66,28 +66,102 @@ app.get("/api/v1/health", async (req, res) => {
     services: {},
   };
 
-  // Check Postgres
+  // Check Database (Postgres)
   try {
     const start = Date.now();
     await pool.query("SELECT 1");
-    health.services.postgres = {
+    health.services.database = {
       status: "healthy",
+      message: "Database connected and operational",
       latency: Date.now() - start,
     };
   } catch (error) {
     health.status = "degraded";
-    health.services.postgres = {
+    health.services.database = {
       status: "error",
-      error: error.message,
+      message: error.message,
     };
   }
 
-  // Check Redis
+  // Check Redis Cache
   const redisHealth = await redisService.healthCheck();
-  health.services.redis = redisHealth;
+  health.services.redis = {
+    status: redisHealth.status === "connected" ? "healthy" : 
+            redisHealth.status === "error" ? "error" : "disconnected",
+    message: redisHealth.status === "connected" ? "Cache service active" :
+             redisHealth.message || "Cache not available",
+  };
   
   if (redisHealth.status === "disconnected" || redisHealth.status === "error") {
     health.status = "degraded";
+  }
+
+  // Check Firebase Authentication
+  try {
+    const admin = require("firebase-admin");
+    if (admin.apps.length > 0) {
+      health.services.auth = {
+        status: "healthy",
+        message: "Authentication service active",
+      };
+    } else {
+      health.services.auth = {
+        status: "disconnected",
+        message: "Firebase not initialized",
+      };
+    }
+  } catch (error) {
+    health.services.auth = {
+      status: "error",
+      message: error.message,
+    };
+  }
+
+  // Check Gemini AI
+  const geminiApiKey = process.env.GEMINI_API_KEY;
+  if (geminiApiKey && geminiApiKey.trim()) {
+    health.services.ai = {
+      status: "healthy",
+      message: "AI service ready for checklist generation",
+    };
+  } else {
+    health.services.ai = {
+      status: "disconnected",
+      message: "API key not configured",
+    };
+  }
+
+  // Check Jira Integration
+  const jiraBaseUrl = process.env.JIRA_BASE_URL;
+  const jiraEmail = process.env.JIRA_EMAIL;
+  const jiraToken = process.env.JIRA_API_TOKEN;
+  
+  if (jiraBaseUrl && jiraEmail && jiraToken) {
+    health.services.jira = {
+      status: "healthy",
+      message: "Issue tracking integration configured",
+    };
+  } else {
+    health.services.jira = {
+      status: "disconnected",
+      message: "Jira credentials not configured (optional)",
+    };
+  }
+
+  // Check Brevo Email Service
+  const brevoApiKey = process.env.BREVO_API_KEY;
+  const brevoSender = process.env.BREVO_SENDER_EMAIL;
+  
+  if (brevoApiKey && brevoSender) {
+    health.services.brevo = {
+      status: "healthy",
+      message: "Email notifications enabled",
+    };
+  } else {
+    health.services.brevo = {
+      status: "disconnected",
+      message: "Email service not configured (optional)",
+    };
   }
 
   const statusCode = health.status === "healthy" ? 200 : 503;

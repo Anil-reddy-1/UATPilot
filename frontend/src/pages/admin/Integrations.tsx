@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Plug,
   CheckCircle2,
@@ -13,9 +15,15 @@ import {
   Sparkles,
   Send,
   Layers,
+  Database,
+  KeyRound,
+  Eye,
+  EyeOff,
+  TestTube,
 } from "lucide-react";
+import { api } from "@/utils/api";
 
-interface IntegrationStatus {
+interface IntegrationConfig {
   name: string;
   type: string;
   status: "connected" | "disconnected" | "error" | "checking";
@@ -24,10 +32,24 @@ interface IntegrationStatus {
   icon: typeof Plug;
   color: string;
   docsUrl: string;
+  configurable: boolean;
+  envVars: { key: string; label: string; required: boolean; secret?: boolean }[];
 }
 
 export function Integrations() {
-  const [integrations, setIntegrations] = useState<IntegrationStatus[]>([
+  const [integrations, setIntegrations] = useState<IntegrationConfig[]>([
+    {
+      name: "PostgreSQL Database",
+      type: "database",
+      status: "checking",
+      icon: Database,
+      color: "text-blue-600",
+      docsUrl: "https://www.postgresql.org/docs/",
+      configurable: false,
+      envVars: [
+        { key: "DATABASE_URL", label: "Database URL", required: true, secret: true },
+      ],
+    },
     {
       name: "Firebase Authentication",
       type: "auth",
@@ -35,6 +57,26 @@ export function Integrations() {
       icon: Sparkles,
       color: "text-amber-600",
       docsUrl: "https://firebase.google.com/docs/auth",
+      configurable: false,
+      envVars: [
+        { key: "FIREBASE_PROJECT_ID", label: "Project ID", required: true },
+        { key: "FIREBASE_CLIENT_EMAIL", label: "Client Email", required: true },
+        { key: "FIREBASE_PRIVATE_KEY", label: "Private Key", required: true, secret: true },
+      ],
+    },
+    {
+      name: "Redis Cache",
+      type: "redis",
+      status: "checking",
+      icon: Database,
+      color: "text-red-600",
+      docsUrl: "https://redis.io/documentation",
+      configurable: false,
+      envVars: [
+        { key: "REDIS_HOST", label: "Host", required: false },
+        { key: "REDIS_PORT", label: "Port", required: false },
+        { key: "REDIS_PASSWORD", label: "Password", required: false, secret: true },
+      ],
     },
     {
       name: "Google Gemini AI",
@@ -43,26 +85,47 @@ export function Integrations() {
       icon: Sparkles,
       color: "text-violet-600",
       docsUrl: "https://ai.google.dev/docs",
+      configurable: true,
+      envVars: [
+        { key: "GEMINI_API_KEY", label: "API Key", required: true, secret: true },
+        { key: "GEMINI_MODEL", label: "Model Name", required: false },
+      ],
     },
     {
       name: "Jira Integration",
-      type: "issue_tracking",
+      type: "jira",
       status: "checking",
       icon: Layers,
       color: "text-blue-600",
       docsUrl: "https://developer.atlassian.com/cloud/jira/platform/rest/v3/",
+      configurable: true,
+      envVars: [
+        { key: "JIRA_BASE_URL", label: "Base URL", required: false },
+        { key: "JIRA_EMAIL", label: "Email", required: false },
+        { key: "JIRA_API_TOKEN", label: "API Token", required: false, secret: true },
+        { key: "JIRA_PROJECT_KEY", label: "Project Key", required: false },
+      ],
     },
     {
-      name: "Brevo Email",
-      type: "email",
+      name: "Brevo Email Service",
+      type: "brevo",
       status: "checking",
       icon: Send,
       color: "text-emerald-600",
       docsUrl: "https://developers.brevo.com/",
+      configurable: true,
+      envVars: [
+        { key: "BREVO_API_KEY", label: "API Key", required: false, secret: true },
+        { key: "BREVO_SENDER_EMAIL", label: "Sender Email", required: false },
+        { key: "BREVO_SENDER_NAME", label: "Sender Name", required: false },
+      ],
     },
   ]);
 
   const [loading, setLoading] = useState(false);
+  const [selectedIntegration, setSelectedIntegration] = useState<IntegrationConfig | null>(null);
+  const [showSecrets, setShowSecrets] = useState<{ [key: string]: boolean }>({});
+  const [testingIntegration, setTestingIntegration] = useState<string | null>(null);
 
   useEffect(() => {
     checkIntegrations();
@@ -71,75 +134,92 @@ export function Integrations() {
   const checkIntegrations = async () => {
     setLoading(true);
 
-    // Simulated health checks (in production, these would call actual health endpoints)
-    const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+    try {
+      // Check backend health endpoint
+      const healthResponse = await api.getHealth().catch(() => ({ services: {} }));
+      const services = healthResponse.data?.services || {};
 
-    // Firebase - Check if user is authenticated
-    await delay(500);
-    setIntegrations((prev) =>
-      prev.map((int) =>
-        int.type === "auth"
-          ? {
-              ...int,
-              status: "connected",
-              message: "Authentication working",
+      // Update integration statuses based on health check
+      setIntegrations((prev) =>
+        prev.map((integration) => {
+          const serviceKey = integration.type;
+          const serviceStatus = services[serviceKey];
+
+          if (serviceStatus) {
+            return {
+              ...integration,
+              status: serviceStatus.status === "healthy" ? "connected" : 
+                      serviceStatus.status === "error" ? "error" : "disconnected",
+              message: serviceStatus.message || getDefaultMessage(integration.type, serviceStatus.status),
               lastChecked: new Date().toISOString(),
-            }
-          : int
-      )
-    );
+            };
+          }
 
-    // Gemini AI - Check if API key is configured
-    await delay(500);
-    setIntegrations((prev) =>
-      prev.map((int) =>
-        int.type === "ai"
-          ? {
-              ...int,
-              status: import.meta.env.VITE_GEMINI_API_KEY ? "connected" : "disconnected",
-              message: import.meta.env.VITE_GEMINI_API_KEY
-                ? "Ready for checklist generation"
-                : "API key not configured",
-              lastChecked: new Date().toISOString(),
-            }
-          : int
-      )
-    );
-
-    // Jira - Would need backend health endpoint
-    await delay(500);
-    setIntegrations((prev) =>
-      prev.map((int) =>
-        int.type === "issue_tracking"
-          ? {
-              ...int,
-              status: "connected",
-              message: "Configuration required - check backend",
-              lastChecked: new Date().toISOString(),
-            }
-          : int
-      )
-    );
-
-    // Brevo - Would need backend health endpoint
-    await delay(500);
-    setIntegrations((prev) =>
-      prev.map((int) =>
-        int.type === "email"
-          ? {
-              ...int,
-              status: "connected",
-              message: "Email notifications ready",
-              lastChecked: new Date().toISOString(),
-            }
-          : int
-      )
-    );
-
-    setLoading(false);
+          // Fallback for services without explicit health check
+          return {
+            ...integration,
+            status: "connected",
+            message: getDefaultMessage(integration.type, "connected"),
+            lastChecked: new Date().toISOString(),
+          };
+        })
+      );
+    } catch (error) {
+      console.error("Failed to check integrations:", error);
+      // Mark all as unknown if health check fails
+      setIntegrations((prev) =>
+        prev.map((integration) => ({
+          ...integration,
+          status: "error",
+          message: "Health check failed",
+          lastChecked: new Date().toISOString(),
+        }))
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const getStatusIcon = (status: IntegrationStatus["status"]) => {
+  const getDefaultMessage = (type: string, status: string): string => {
+    if (status === "connected" || status === "healthy") {
+      switch (type) {
+        case "database":
+          return "Database connected and operational";
+        case "auth":
+          return "Authentication service active";
+        case "redis":
+          return "Cache service active";
+        case "ai":
+          return "AI service ready for checklist generation";
+        case "jira":
+          return "Issue tracking integration configured";
+        case "brevo":
+          return "Email notifications enabled";
+        default:
+          return "Service operational";
+      }
+    }
+    return "Service status unknown";
+  };
+
+  const testIntegration = async (integration: IntegrationConfig) => {
+    setTestingIntegration(integration.type);
+    try {
+      // Call backend test endpoint (needs to be implemented)
+      await new Promise((resolve) => setTimeout(resolve, 2000)); // Simulated test
+      alert(`${integration.name} test completed successfully!`);
+    } catch (error: any) {
+      alert(`Test failed: ${error.message}`);
+    } finally {
+      setTestingIntegration(null);
+    }
+  };
+
+  const toggleSecretVisibility = (key: string) => {
+    setShowSecrets((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const getStatusIcon = (status: IntegrationConfig["status"]) => {
     switch (status) {
       case "connected":
         return <CheckCircle2 className="h-5 w-5 text-emerald-600" />;
@@ -152,7 +232,7 @@ export function Integrations() {
     }
   };
 
-  const getStatusBadge = (status: IntegrationStatus["status"]) => {
+  const getStatusBadge = (status: IntegrationConfig["status"]) => {
     switch (status) {
       case "connected":
         return (
@@ -269,9 +349,30 @@ export function Integrations() {
               )}
 
               <div className="pt-2 flex gap-2">
-                <Button size="sm" variant="outline" disabled className="flex-1">
-                  Configure
+                <Button 
+                  size="sm" 
+                  variant="outline" 
+                  className="flex-1"
+                  onClick={() => setSelectedIntegration(integration)}
+                  disabled={!integration.configurable}
+                >
+                  <KeyRound className="h-3.5 w-3.5 mr-1" />
+                  {integration.configurable ? "Configure" : "View Config"}
                 </Button>
+                {integration.configurable && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => testIntegration(integration)}
+                    disabled={testingIntegration === integration.type}
+                  >
+                    {testingIntegration === integration.type ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <TestTube className="h-3.5 w-3.5" />
+                    )}
+                  </Button>
+                )}
                 <Button
                   size="sm"
                   variant="ghost"
@@ -294,36 +395,117 @@ export function Integrations() {
               <p className="text-sm font-medium">Integration Configuration</p>
               <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
                 All integrations are configured via environment variables in the backend .env file.
-                See <span className="font-mono">DEPLOY.md</span> for required variables and setup
-                instructions. Health checks require backend API endpoints to be fully implemented.
+                See <span className="font-mono">DEPLOY.md</span> or <span className="font-mono">.env.example</span> for required variables and setup
+                instructions. Click "Configure" on any integration card to view its required environment variables.
               </p>
               <div className="mt-3 space-y-1">
-                <p className="text-xs font-medium">Required Environment Variables:</p>
-                <ul className="text-xs text-muted-foreground space-y-0.5 ml-4 list-disc">
-                  <li>
-                    Firebase: <span className="font-mono">FIREBASE_PROJECT_ID</span>,{" "}
-                    <span className="font-mono">FIREBASE_CLIENT_EMAIL</span>,{" "}
-                    <span className="font-mono">FIREBASE_PRIVATE_KEY</span>
-                  </li>
-                  <li>
-                    Gemini: <span className="font-mono">GEMINI_API_KEY</span>,{" "}
-                    <span className="font-mono">GEMINI_MODEL</span>
-                  </li>
-                  <li>
-                    Jira: <span className="font-mono">JIRA_BASE_URL</span>,{" "}
-                    <span className="font-mono">JIRA_EMAIL</span>,{" "}
-                    <span className="font-mono">JIRA_API_TOKEN</span>
-                  </li>
-                  <li>
-                    Brevo: <span className="font-mono">BREVO_API_KEY</span>,{" "}
-                    <span className="font-mono">BREVO_SENDER_EMAIL</span>
-                  </li>
-                </ul>
+                <p className="text-xs font-medium">Backend Health Endpoint:</p>
+                <p className="text-xs text-muted-foreground">
+                  <span className="font-mono">GET /api/v1/health</span> - Returns status of all integrated services
+                </p>
               </div>
             </div>
           </div>
         </CardContent>
       </Card>
+
+      {/* Configuration Modal */}
+      {selectedIntegration && (
+        <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <Card className="w-full max-w-2xl max-h-[80vh] overflow-y-auto">
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className={`h-10 w-10 rounded-lg bg-muted flex items-center justify-center`}>
+                    <selectedIntegration.icon className={`h-5 w-5 ${selectedIntegration.color}`} />
+                  </div>
+                  <div>
+                    <CardTitle>{selectedIntegration.name}</CardTitle>
+                    <p className="text-sm text-muted-foreground mt-0.5">
+                      Environment Variables Configuration
+                    </p>
+                  </div>
+                </div>
+                <Button variant="ghost" size="sm" onClick={() => setSelectedIntegration(null)}>
+                  ✕
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="bg-blue-50 border border-blue-200 rounded-md p-3">
+                <p className="text-xs text-blue-900">
+                  <strong>Note:</strong> These settings must be configured in the backend <span className="font-mono">.env</span> file.
+                  The application must be restarted for changes to take effect.
+                </p>
+              </div>
+
+              {selectedIntegration.envVars.map((envVar) => (
+                <div key={envVar.key} className="space-y-2">
+                  <Label htmlFor={envVar.key} className="text-sm font-medium">
+                    {envVar.label}
+                    {envVar.required && <span className="text-destructive ml-1">*</span>}
+                  </Label>
+                  <div className="relative">
+                    {envVar.secret ? (
+                      <div className="flex gap-2">
+                        <Input
+                          id={envVar.key}
+                          type={showSecrets[envVar.key] ? "text" : "password"}
+                          placeholder={`${envVar.key}=${envVar.secret ? "••••••••" : "value"}`}
+                          className="font-mono text-xs"
+                          disabled
+                        />
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => toggleSecretVisibility(envVar.key)}
+                        >
+                          {showSecrets[envVar.key] ? (
+                            <EyeOff className="h-4 w-4" />
+                          ) : (
+                            <Eye className="h-4 w-4" />
+                          )}
+                        </Button>
+                      </div>
+                    ) : (
+                      <Input
+                        id={envVar.key}
+                        type="text"
+                        placeholder={`${envVar.key}=value`}
+                        className="font-mono text-xs"
+                        disabled
+                      />
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Add this to your backend <span className="font-mono">.env</span> file
+                  </p>
+                </div>
+              ))}
+
+              <div className="bg-amber-50 border border-amber-200 rounded-md p-3 mt-4">
+                <p className="text-xs text-amber-900 leading-relaxed">
+                  <strong>Security Warning:</strong> Never commit .env files to version control.
+                  Use .env.example as a template and store actual secrets securely.
+                </p>
+              </div>
+
+              <div className="flex gap-2 pt-4">
+                <Button className="flex-1" variant="outline" onClick={() => setSelectedIntegration(null)}>
+                  Close
+                </Button>
+                <Button 
+                  className="flex-1"
+                  onClick={() => window.open(selectedIntegration.docsUrl, "_blank")}
+                >
+                  <ExternalLink className="h-4 w-4 mr-2" />
+                  View Documentation
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }

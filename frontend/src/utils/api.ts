@@ -202,4 +202,7 @@ export const api = {
     actions: fetchWithAuth("/api/v1/audit-logs/filters/actions"),
     entityTypes: fetchWithAuth("/api/v1/audit-logs/filters/entity-types"),
   }),
+
+  // Health check endpoint
+  getHealth: () => fetchWithAuth("/api/v1/health"),
 };
