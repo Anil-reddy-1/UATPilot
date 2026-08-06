@@ -1,0 +1,12 @@
+# Ignore TLS certificates and private keys (NEVER commit these to git)
+certs/*.pem
+certs/*.key
+certs/*.crt
+certs/*.cert
+
+# Ignore nginx logs
+logs/*.log
+
+# Keep directory structure
+!certs/.gitkeep
+!logs/.gitkeep
