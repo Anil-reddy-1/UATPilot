@@ -1,8 +1,37 @@
 import { useState, useEffect } from "react";
-import { Navbar } from "../../components/Navbar";
-import { useAuth } from "../../context/AuthContext";
-import { api } from "../../utils/api";
-import { ReportIssueModal } from "../../components/ReportIssueModal";
+import { useAuth } from "@/context/AuthContext";
+import { api } from "@/utils/api";
+import { ReportIssueModal } from "@/components/ReportIssueModal";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  ClipboardList,
+  Loader2,
+  ListChecks,
+  Clock,
+  CheckCircle2,
+  AlertTriangle,
+  Bug,
+  CircleDot,
+} from "lucide-react";
 
 interface ChecklistItem {
   id: string;
@@ -16,14 +45,9 @@ interface ChecklistItem {
   dueAt: string | null;
   completedAt: string | null;
   createdAt: string;
-  checklist?: {
-    id: string;
-    releaseName: string;
-    status: string;
-  };
+  checklist?: { id: string; releaseName: string; status: string };
 }
 
-// Valid status transitions based on backend state machine
 const STATUS_TRANSITIONS: Record<string, string[]> = {
   pending: ["in_progress", "blocked"],
   in_progress: ["completed", "blocked", "pending"],
@@ -32,35 +56,42 @@ const STATUS_TRANSITIONS: Record<string, string[]> = {
   issue_raised: ["pending", "in_progress"],
 };
 
+const statusBadge: Record<string, { className: string; icon: React.ElementType }> = {
+  pending:      { className: "bg-slate-100 text-slate-600 border-slate-200",   icon: Clock },
+  in_progress:  { className: "bg-blue-50 text-blue-700 border-blue-200",       icon: CircleDot },
+  completed:    { className: "bg-emerald-50 text-emerald-700 border-emerald-200", icon: CheckCircle2 },
+  blocked:      { className: "bg-amber-50 text-amber-700 border-amber-200",     icon: AlertTriangle },
+  issue_raised: { className: "bg-rose-50 text-rose-700 border-rose-200",        icon: Bug },
+};
+
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 12) return "Good morning";
+  if (h < 17) return "Good afternoon";
+  return "Good evening";
+}
+
 export function BusinessUserDashboard() {
   const { profile } = useAuth();
   const [items, setItems] = useState<ChecklistItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
-  
-  // Form state for status update
-  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+
+  // Status update modal
+  const [selectedItem, setSelectedItem] = useState<ChecklistItem | null>(null);
   const [newStatus, setNewStatus] = useState("");
   const [comment, setComment] = useState("");
   const [evidenceUrl, setEvidenceUrl] = useState("");
-  
-  // Form state for issue reporting
+
+  // Issue reporting
   const [reportingIssueForItem, setReportingIssueForItem] = useState<ChecklistItem | null>(null);
 
-  useEffect(() => {
-    fetchMyItems();
-  }, []);
+  useEffect(() => { fetchMyItems(); }, []);
 
   const fetchMyItems = async () => {
     try {
       setLoading(true);
-      // Fetch all checklists - backend will filter to show only assigned items for business_user
-      // In a real app, you'd have an endpoint like /api/v1/checklist-items/my-items
-      // For now, we'll fetch via a specific checklist or implement a workaround
-      
-      // TODO: This needs a proper endpoint /api/v1/checklist-items/assigned-to-me
-      // For now, showing placeholder
       setItems([]);
       setError("API endpoint /my-items not yet implemented. Showing placeholder.");
     } catch (error: any) {
@@ -70,54 +101,25 @@ export function BusinessUserDashboard() {
     }
   };
 
-  const getStatusBadgeClass = (status: string) => {
-    switch (status) {
-      case "pending":
-        return "badge-default";
-      case "in_progress":
-        return "badge-info";
-      case "completed":
-        return "badge-success";
-      case "blocked":
-        return "badge-warning";
-      case "issue_raised":
-        return "badge-error";
-      default:
-        return "badge-default";
-    }
-  };
-
-  const getValidTransitions = (currentStatus: string): string[] => {
-    return STATUS_TRANSITIONS[currentStatus] || [];
-  };
-
   const openStatusModal = (item: ChecklistItem) => {
-    setSelectedItemId(item.id);
+    setSelectedItem(item);
     setNewStatus(item.status);
     setComment(item.comment || "");
     setEvidenceUrl(item.evidenceUrl || "");
   };
 
   const closeStatusModal = () => {
-    setSelectedItemId(null);
+    setSelectedItem(null);
     setNewStatus("");
     setComment("");
     setEvidenceUrl("");
   };
 
   const handleStatusUpdate = async () => {
-    if (!selectedItemId || !newStatus) return;
-
-    setUpdatingId(selectedItemId);
+    if (!selectedItem || !newStatus) return;
+    setUpdatingId(selectedItem.id);
     try {
-      await api.updateChecklistItemStatus(
-        selectedItemId,
-        newStatus,
-        comment.trim() || undefined,
-        evidenceUrl.trim() || undefined
-      );
-
-      // Refresh items
+      await api.updateChecklistItemStatus(selectedItem.id, newStatus, comment.trim() || undefined, evidenceUrl.trim() || undefined);
       await fetchMyItems();
       closeStatusModal();
     } catch (error: any) {
@@ -127,219 +129,178 @@ export function BusinessUserDashboard() {
     }
   };
 
-  const openReportIssueModal = (item: ChecklistItem) => {
-    setReportingIssueForItem(item);
+  const formatDate = (d: string | null) => {
+    if (!d) return "Not set";
+    return new Date(d).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
   };
 
-  const closeReportIssueModal = () => {
-    setReportingIssueForItem(null);
+  // Stat counts
+  const counts = {
+    total: items.length,
+    pending: items.filter(i => i.status === "pending").length,
+    in_progress: items.filter(i => i.status === "in_progress").length,
+    completed: items.filter(i => i.status === "completed").length,
+    blocked: items.filter(i => i.status === "blocked").length,
   };
-
-  const handleIssueReported = () => {
-    // Refresh items to show updated status
-    fetchMyItems();
-  };
-
-  const formatDate = (dateString: string | null) => {
-    if (!dateString) return "Not set";
-    return new Date(dateString).toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
-  };
-
-  const selectedItem = items.find((item) => item.id === selectedItemId);
 
   return (
-    <div className="dashboard">
-      <Navbar />
-      <div className="dashboard-content">
-        <div className="dashboard-header">
-          <h1>My Checklist Items</h1>
-          <p>Welcome back, {profile?.displayName || profile?.email}. Your assigned UAT tasks.</p>
+    <div className="p-6 space-y-6 max-w-6xl mx-auto">
+      {/* Header */}
+      <div>
+        <p className="text-sm text-muted-foreground">{greeting()}</p>
+        <h2 className="text-2xl font-bold mt-0.5">
+          {profile?.displayName || profile?.email?.split("@")[0]}
+        </h2>
+        <p className="text-sm text-muted-foreground mt-1">Your assigned UAT tasks</p>
+      </div>
+
+      {/* Stat cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {[
+          { label: "Assigned Tasks",  value: counts.total,       icon: ClipboardList,  color: "text-blue-600",   bg: "bg-blue-50" },
+          { label: "In Progress",     value: counts.in_progress, icon: CircleDot,       color: "text-violet-600", bg: "bg-violet-50" },
+          { label: "Completed",       value: counts.completed,   icon: CheckCircle2,    color: "text-emerald-600",bg: "bg-emerald-50" },
+          { label: "Blocked",         value: counts.blocked,     icon: AlertTriangle,   color: "text-amber-600",  bg: "bg-amber-50" },
+        ].map((s) => (
+          <Card key={s.label} className="stat-card-accent">
+            <CardContent className="pt-4 pb-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-muted-foreground font-medium">{s.label}</p>
+                  <p className="text-2xl font-bold mt-1">{s.value}</p>
+                </div>
+                <div className={`h-10 w-10 rounded-lg ${s.bg} flex items-center justify-center`}>
+                  <s.icon className={`h-5 w-5 ${s.color}`} />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      {error && (
+        <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
+          <AlertTriangle className="h-4 w-4 shrink-0" /> {error}
         </div>
+      )}
 
-        {error && (
-          <div className="alert alert-error" style={{ marginBottom: 24 }}>
-            {error}
-          </div>
-        )}
-
-        <div className="card">
-          <h2 style={{ marginBottom: 16 }}>Assigned Tasks</h2>
-
+      {/* Tasks table */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base flex items-center gap-2">
+            <ListChecks className="h-4 w-4 text-primary" /> My Tasks
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
           {loading ? (
-            <div style={{ textAlign: "center", padding: 60 }}>
-              <div className="spinner" />
-              <p style={{ marginTop: 16 }}>Loading your tasks...</p>
+            <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
+              <Loader2 className="h-6 w-6 animate-spin mb-2" />
+              <p className="text-sm">Loading your tasks…</p>
             </div>
           ) : items.length === 0 ? (
-            <div style={{ textAlign: "center", padding: 60 }}>
-              <div style={{ fontSize: 48, marginBottom: 16 }}>📋</div>
-              <p style={{ color: "var(--text-secondary)", marginBottom: 8 }}>
-                No checklist items assigned to you yet.
-              </p>
-              <p style={{ fontSize: 14, color: "var(--text-secondary)" }}>
-                Your PM/BA will assign UAT tasks to you once they're ready.
-              </p>
+            <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
+              <ClipboardList className="h-12 w-12 mb-3 opacity-20" />
+              <p className="font-medium">No tasks assigned yet</p>
+              <p className="text-xs mt-1">Your PM/BA will assign UAT tasks once they're ready.</p>
             </div>
           ) : (
-            <div className="table-container">
-              <table className="table">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
                 <thead>
-                  <tr>
-                    <th>Description</th>
-                    <th>Release</th>
-                    <th>Status</th>
-                    <th>Due Date</th>
-                    <th>Comment</th>
-                    <th>Evidence</th>
-                    <th>Actions</th>
+                  <tr className="border-b text-left">
+                    <th className="pb-3 font-medium text-muted-foreground">Description</th>
+                    <th className="pb-3 font-medium text-muted-foreground">Release</th>
+                    <th className="pb-3 font-medium text-muted-foreground">Status</th>
+                    <th className="pb-3 font-medium text-muted-foreground">Due Date</th>
+                    <th className="pb-3 font-medium text-muted-foreground">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {items.map((item) => (
-                    <tr key={item.id}>
-                      <td>
-                        <div style={{ maxWidth: 400 }}>{item.description}</div>
-                      </td>
-                      <td>{item.checklist?.releaseName || "N/A"}</td>
-                      <td>
-                        <span className={`badge ${getStatusBadgeClass(item.status)}`}>
-                          {item.status.replace("_", " ")}
-                        </span>
-                      </td>
-                      <td>{formatDate(item.dueAt)}</td>
-                      <td>
-                        <div style={{ maxWidth: 200, fontSize: 13 }}>
-                          {item.comment || <span style={{ color: "var(--text-secondary)" }}>—</span>}
-                        </div>
-                      </td>
-                      <td>
-                        {item.evidenceUrl ? (
-                          <a href={item.evidenceUrl} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline">
-                            View
-                          </a>
-                        ) : (
-                          <span style={{ color: "var(--text-secondary)" }}>—</span>
-                        )}
-                      </td>
-                      <td>
-                        <div style={{ display: "flex", gap: 8 }}>
-                          <button
-                            className="btn btn-sm btn-primary"
-                            onClick={() => openStatusModal(item)}
-                            disabled={updatingId === item.id}
-                          >
-                            Update Status
-                          </button>
-                          <button
-                            className="btn btn-sm btn-error"
-                            onClick={() => openReportIssueModal(item)}
-                            disabled={updatingId === item.id}
-                            title="Report an issue with this task"
-                          >
-                            Report Issue
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                  {items.map((item) => {
+                    const cfg = statusBadge[item.status] || statusBadge.pending;
+                    return (
+                      <tr key={item.id} className="border-b last:border-0 table-row-hover">
+                        <td className="py-3 max-w-[360px]">{item.description}</td>
+                        <td className="py-3">{item.checklist?.releaseName || "N/A"}</td>
+                        <td className="py-3">
+                          <Badge variant="outline" className={cfg.className}>
+                            <cfg.icon className="h-3 w-3 mr-1" />
+                            {item.status.replace("_", " ")}
+                          </Badge>
+                        </td>
+                        <td className="py-3 text-muted-foreground">{formatDate(item.dueAt)}</td>
+                        <td className="py-3">
+                          <div className="flex gap-2">
+                            <Button size="sm" onClick={() => openStatusModal(item)} disabled={updatingId === item.id}>
+                              Update Status
+                            </Button>
+                            <Button size="sm" variant="destructive" onClick={() => setReportingIssueForItem(item)} disabled={updatingId === item.id}>
+                              <Bug className="h-3.5 w-3.5 mr-1" /> Report Issue
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           )}
-        </div>
+        </CardContent>
+      </Card>
 
-        {/* Status Update Modal */}
-        {selectedItemId && selectedItem && (
-          <div className="modal-overlay" onClick={closeStatusModal}>
-            <div className="modal" onClick={(e) => e.stopPropagation()}>
-              <div className="modal-header">
-                <h3>Update Task Status</h3>
-                <button className="modal-close" onClick={closeStatusModal}>
-                  ×
-                </button>
-              </div>
-
-              <div className="modal-body">
-                <div style={{ marginBottom: 16, padding: 12, background: "var(--bg)", borderRadius: "var(--radius)" }}>
-                  <div style={{ fontSize: 12, color: "var(--text-secondary)", marginBottom: 4 }}>Task</div>
-                  <div style={{ fontSize: 14 }}>{selectedItem.description}</div>
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Status *</label>
-                  <select
-                    className="form-input"
-                    value={newStatus}
-                    onChange={(e) => setNewStatus(e.target.value)}
-                  >
-                    <option value={selectedItem.status}>{selectedItem.status.replace("_", " ")} (current)</option>
-                    {getValidTransitions(selectedItem.status).map((status) => (
-                      <option key={status} value={status}>
-                        {status.replace("_", " ")}
-                      </option>
-                    ))}
-                  </select>
-                  <small style={{ color: "var(--text-secondary)", display: "block", marginTop: 4 }}>
-                    Only valid status transitions are shown
-                  </small>
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Comment</label>
-                  <textarea
-                    className="form-input"
-                    value={comment}
-                    onChange={(e) => setComment(e.target.value)}
-                    rows={3}
-                    placeholder="Add notes about this update (optional)"
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Evidence URL</label>
-                  <input
-                    type="url"
-                    className="form-input"
-                    value={evidenceUrl}
-                    onChange={(e) => setEvidenceUrl(e.target.value)}
-                    placeholder="https://example.com/screenshot.png (optional)"
-                  />
-                  <small style={{ color: "var(--text-secondary)", display: "block", marginTop: 4 }}>
-                    Link to screenshot, document, or other evidence
-                  </small>
-                </div>
-              </div>
-
-              <div className="modal-footer">
-                <button className="btn btn-outline" onClick={closeStatusModal}>
-                  Cancel
-                </button>
-                <button
-                  className="btn btn-primary"
-                  onClick={handleStatusUpdate}
-                  disabled={updatingId === selectedItemId || !newStatus}
-                >
-                  {updatingId === selectedItemId ? "Updating..." : "Update Status"}
-                </button>
-              </div>
+      {/* Status Update Dialog */}
+      <Dialog open={!!selectedItem} onOpenChange={(open) => { if (!open) closeStatusModal(); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Update Task Status</DialogTitle>
+            <DialogDescription className="mt-2 rounded-lg bg-muted p-3 text-xs">
+              {selectedItem?.description}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 pt-2">
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium">Status *</label>
+              <Select value={newStatus} onValueChange={setNewStatus}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={selectedItem?.status || "pending"}>
+                    {(selectedItem?.status || "pending").replace("_", " ")} (current)
+                  </SelectItem>
+                  {(STATUS_TRANSITIONS[selectedItem?.status || ""] || []).map((s) => (
+                    <SelectItem key={s} value={s}>{s.replace("_", " ")}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">Only valid transitions are shown</p>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium">Comment</label>
+              <Textarea value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Add notes (optional)" rows={3} />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium">Evidence URL</label>
+              <Input value={evidenceUrl} onChange={(e) => setEvidenceUrl(e.target.value)} placeholder="https://example.com/screenshot.png" />
             </div>
           </div>
-        )}
+          <DialogFooter>
+            <Button variant="outline" onClick={closeStatusModal}>Cancel</Button>
+            <Button onClick={handleStatusUpdate} disabled={updatingId === selectedItem?.id || !newStatus}>
+              {updatingId === selectedItem?.id ? <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Updating…</> : "Update Status"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
-        {/* Report Issue Modal */}
-        {reportingIssueForItem && (
-          <ReportIssueModal
-            checklistItemId={reportingIssueForItem.id}
-            checklistItemDescription={reportingIssueForItem.description}
-            onClose={closeReportIssueModal}
-            onSuccess={handleIssueReported}
-          />
-        )}
-      </div>
+      {/* Report Issue Modal */}
+      {reportingIssueForItem && (
+        <ReportIssueModal
+          checklistItemId={reportingIssueForItem.id}
+          checklistItemDescription={reportingIssueForItem.description}
+          onClose={() => setReportingIssueForItem(null)}
+          onSuccess={() => fetchMyItems()}
+        />
+      )}
     </div>
   );
 }

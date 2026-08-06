@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { Navbar } from "../../components/Navbar";
-import { useAuth } from "../../context/AuthContext";
-import { api } from "../../utils/api";
+
+import { api } from "@/utils/api";
+import { Loader2 } from "lucide-react";
 
 interface ChecklistItem {
   id: string;
@@ -54,7 +54,7 @@ interface Progress {
 export function ChecklistReview() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { profile } = useAuth();
+
   
   const [checklist, setChecklist] = useState<Checklist | null>(null);
   const [items, setItems] = useState<ChecklistItem[]>([]);
@@ -259,7 +259,7 @@ export function ChecklistReview() {
       return { ready: false, reason: "Checklist has no items" };
     }
     
-    if (progress.notCompleted > 0) {
+    if ((progress.notCompleted ?? 0) > 0) {
       return {
         ready: false,
         reason: `${progress.notCompleted} item(s) not completed (pending: ${progress.pending}, in_progress: ${progress.in_progress}, blocked: ${progress.blocked}, issue_raised: ${progress.issue_raised})`,
@@ -276,28 +276,20 @@ export function ChecklistReview() {
 
   if (loading) {
     return (
-      <div className="dashboard">
-        <Navbar />
-        <div className="dashboard-content">
-          <div style={{ textAlign: "center", padding: 60 }}>
-            <div className="spinner" />
-            <p style={{ marginTop: 16 }}>Loading checklist...</p>
-          </div>
-        </div>
+      <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
+        <Loader2 className="h-6 w-6 animate-spin mb-2" />
+        <p className="text-sm">Loading checklist…</p>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="dashboard">
-        <Navbar />
-        <div className="dashboard-content">
-          <div className="alert alert-error">{error}</div>
-          <button className="btn btn-outline" onClick={() => navigate("/dashboard/pm-ba")}>
-            Back to Dashboard
-          </button>
-        </div>
+      <div className="p-6 max-w-6xl mx-auto space-y-4">
+        <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">{error}</div>
+        <button className="text-sm underline text-muted-foreground" onClick={() => navigate("/dashboard/pm-ba")}>
+          ← Back to Dashboard
+        </button>
       </div>
     );
   }
@@ -307,9 +299,7 @@ export function ChecklistReview() {
   }
 
   return (
-    <div className="dashboard">
-      <Navbar />
-      <div className="dashboard-content">
+    <div className="p-6 max-w-6xl mx-auto space-y-6">
         <div className="dashboard-header">
           <div>
             <h1>{checklist?.status === "draft" ? "Review Generated Checklist" : "Manage Checklist"}</h1>
@@ -619,7 +609,6 @@ export function ChecklistReview() {
             </p>
           </div>
         )}
-      </div>
     </div>
   );
 }

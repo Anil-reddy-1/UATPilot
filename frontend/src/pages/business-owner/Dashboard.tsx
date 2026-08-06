@@ -1,7 +1,20 @@
 import { useState, useEffect } from "react";
-import { Navbar } from "../../components/Navbar";
-import { useAuth } from "../../context/AuthContext";
-import { api } from "../../utils/api";
+import { useAuth } from "@/context/AuthContext";
+import { api } from "@/utils/api";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import {
+  BarChart3,
+  CheckSquare,
+  Loader2,
+  Eye,
+  TrendingUp,
+  AlertTriangle,
+  Bug,
+  CheckCircle2,
+  Clock,
+} from "lucide-react";
 
 interface Checklist {
   id: string;
@@ -10,7 +23,7 @@ interface Checklist {
   createdAt: string;
 }
 
-interface Progress {
+interface ProgressData {
   pending: number;
   in_progress: number;
   completed: number;
@@ -22,7 +35,14 @@ interface Progress {
 
 interface ChecklistProgress {
   checklist: Checklist;
-  progress: Progress;
+  progress: ProgressData;
+}
+
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 12) return "Good morning";
+  if (h < 17) return "Good afternoon";
+  return "Good evening";
 }
 
 export function BusinessOwnerDashboard() {
@@ -38,14 +58,7 @@ export function BusinessOwnerDashboard() {
   const fetchActiveChecklists = async () => {
     try {
       setLoading(true);
-      // Fetch active checklists
-      const checklistsResponse = await api.getBrds({ status: "processed", limit: 50 });
-      
-      // For each BRD, try to fetch its checklist and progress
-      // Note: This is a simplified approach. In production, you'd have a dedicated endpoint
-      // like /api/v1/checklists?status=active with embedded progress
-      
-      // For now, showing placeholder
+      await api.getBrds({ status: "processed", limit: 50 });
       setChecklists([]);
       setError("Full integration pending. Showing placeholder for read-only progress view.");
     } catch (error: any) {
@@ -55,154 +68,130 @@ export function BusinessOwnerDashboard() {
     }
   };
 
-  const getStatusBadgeClass = (status: string) => {
-    switch (status) {
-      case "active":
-        return "badge-success";
-      case "draft":
-        return "badge-default";
-      case "archived":
-        return "badge-secondary";
-      default:
-        return "badge-default";
-    }
-  };
-
   return (
-    <div className="dashboard">
-      <Navbar />
-      <div className="dashboard-content">
-        <div className="dashboard-header">
-          <h1>Business Owner Dashboard</h1>
-          <p>Welcome back, {profile?.displayName || profile?.email}. Oversee UAT progress and readiness.</p>
+    <div className="p-6 space-y-6 max-w-6xl mx-auto">
+      {/* Header */}
+      <div>
+        <p className="text-sm text-muted-foreground">{greeting()}</p>
+        <h2 className="text-2xl font-bold mt-0.5">
+          {profile?.displayName || profile?.email?.split("@")[0]}
+        </h2>
+        <p className="text-sm text-muted-foreground mt-1">Oversee UAT progress and sign-off readiness</p>
+      </div>
+
+      {/* Stat cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {[
+          { label: "Active Releases",   value: checklists.length, icon: BarChart3,     color: "text-blue-600",   bg: "bg-blue-50" },
+          { label: "Avg. Completion",    value: "—%",              icon: TrendingUp,    color: "text-violet-600", bg: "bg-violet-50" },
+          { label: "Pending Approvals",  value: 0,                 icon: CheckSquare,   color: "text-emerald-600",bg: "bg-emerald-50" },
+          { label: "Open Issues",        value: 0,                 icon: Bug,            color: "text-rose-600",   bg: "bg-rose-50" },
+        ].map((s) => (
+          <Card key={s.label} className="stat-card-accent">
+            <CardContent className="pt-4 pb-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-muted-foreground font-medium">{s.label}</p>
+                  <p className="text-2xl font-bold mt-1">{s.value}</p>
+                </div>
+                <div className={`h-10 w-10 rounded-lg ${s.bg} flex items-center justify-center`}>
+                  <s.icon className={`h-5 w-5 ${s.color}`} />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      {error && (
+        <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
+          <AlertTriangle className="h-4 w-4 shrink-0" /> {error}
         </div>
+      )}
 
-        {error && (
-          <div className="alert alert-info" style={{ marginBottom: 24 }}>
-            {error}
-          </div>
-        )}
-
-        <div className="card">
-          <h2 style={{ marginBottom: 16 }}>Active Checklists - Progress Overview</h2>
-          <p style={{ fontSize: 14, color: "var(--text-secondary)", marginBottom: 24 }}>
-            Read-only view of UAT progress across all active releases. No edit controls - your role is sign-off and approval.
+      {/* Progress overview */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base flex items-center gap-2">
+            <Eye className="h-4 w-4 text-primary" /> Active Checklists — Progress Overview
+          </CardTitle>
+          <p className="text-xs text-muted-foreground mt-1">
+            Read-only view. Your role focuses on final sign-off and approval.
           </p>
-
+        </CardHeader>
+        <CardContent>
           {loading ? (
-            <div style={{ textAlign: "center", padding: 60 }}>
-              <div className="spinner" />
-              <p style={{ marginTop: 16 }}>Loading progress data...</p>
+            <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
+              <Loader2 className="h-6 w-6 animate-spin mb-2" />
+              <p className="text-sm">Loading progress…</p>
             </div>
           ) : checklists.length === 0 ? (
-            <div style={{ textAlign: "center", padding: 60 }}>
-              <div style={{ fontSize: 48, marginBottom: 16 }}>📊</div>
-              <p style={{ color: "var(--text-secondary)", marginBottom: 8 }}>
-                No active UAT checklists at this time.
-              </p>
-              <p style={{ fontSize: 14, color: "var(--text-secondary)" }}>
-                Progress tracking will appear here once PM/BA finalizes checklists.
-              </p>
+            <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
+              <BarChart3 className="h-12 w-12 mb-3 opacity-20" />
+              <p className="font-medium">No active UAT checklists</p>
+              <p className="text-xs mt-1">Progress tracking will appear once PM/BA finalizes checklists.</p>
             </div>
           ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+            <div className="space-y-5">
               {checklists.map((item) => (
-                <div
-                  key={item.checklist.id}
-                  style={{
-                    border: "1px solid var(--border)",
-                    borderRadius: "var(--radius)",
-                    padding: 20,
-                    background: "var(--bg-card)",
-                  }}
-                >
-                  {/* Checklist Header */}
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+                <div key={item.checklist.id} className="rounded-lg border p-5 space-y-4">
+                  <div className="flex items-center justify-between">
                     <div>
-                      <h3 style={{ margin: 0, marginBottom: 4 }}>{item.checklist.releaseName}</h3>
-                      <div style={{ fontSize: 13, color: "var(--text-secondary)" }}>
+                      <h4 className="font-semibold">{item.checklist.releaseName}</h4>
+                      <p className="text-xs text-muted-foreground mt-0.5">
                         Created {new Date(item.checklist.createdAt).toLocaleDateString()}
-                      </div>
+                      </p>
                     </div>
-                    <span className={`badge ${getStatusBadgeClass(item.checklist.status)}`}>
+                    <Badge variant="secondary" className="bg-emerald-50 text-emerald-700 border-emerald-200">
                       {item.checklist.status}
-                    </span>
+                    </Badge>
                   </div>
 
-                  {/* Progress Bar */}
-                  <div style={{ marginBottom: 16 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
-                      <span style={{ fontSize: 14, fontWeight: 500 }}>Completion Progress</span>
-                      <span style={{ fontSize: 16, fontWeight: 600, color: "var(--primary)" }}>
-                        {item.progress.percentComplete}%
-                      </span>
+                  <div className="space-y-2">
+                    <div className="flex justify-between text-sm">
+                      <span className="font-medium">Completion</span>
+                      <span className="font-bold text-primary">{item.progress.percentComplete}%</span>
                     </div>
-                    <div style={{ 
-                      width: "100%", 
-                      height: 14, 
-                      background: "var(--border)", 
-                      borderRadius: 7, 
-                      overflow: "hidden" 
-                    }}>
-                      <div style={{ 
-                        width: `${item.progress.percentComplete}%`, 
-                        height: "100%", 
-                        background: item.progress.percentComplete === 100 
-                          ? "var(--success)" 
-                          : "linear-gradient(90deg, var(--info) 0%, var(--primary) 100%)",
-                        transition: "width 0.3s ease",
-                      }} />
-                    </div>
+                    <Progress value={item.progress.percentComplete} className="h-2.5" />
                   </div>
 
-                  {/* Status Grid */}
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(100px, 1fr))", gap: 12 }}>
-                    <div style={{ textAlign: "center", padding: 12, background: "var(--bg)", borderRadius: "var(--radius)" }}>
-                      <div style={{ fontSize: 20, fontWeight: 600, color: "var(--success)" }}>{item.progress.completed}</div>
-                      <div style={{ fontSize: 11, color: "var(--text-secondary)", marginTop: 4 }}>Completed</div>
-                    </div>
-                    <div style={{ textAlign: "center", padding: 12, background: "var(--bg)", borderRadius: "var(--radius)" }}>
-                      <div style={{ fontSize: 20, fontWeight: 600, color: "var(--info)" }}>{item.progress.in_progress}</div>
-                      <div style={{ fontSize: 11, color: "var(--text-secondary)", marginTop: 4 }}>In Progress</div>
-                    </div>
-                    <div style={{ textAlign: "center", padding: 12, background: "var(--bg)", borderRadius: "var(--radius)" }}>
-                      <div style={{ fontSize: 20, fontWeight: 600 }}>{item.progress.pending}</div>
-                      <div style={{ fontSize: 11, color: "var(--text-secondary)", marginTop: 4 }}>Pending</div>
-                    </div>
-                    <div style={{ textAlign: "center", padding: 12, background: "var(--bg)", borderRadius: "var(--radius)" }}>
-                      <div style={{ fontSize: 20, fontWeight: 600, color: "var(--warning)" }}>{item.progress.blocked}</div>
-                      <div style={{ fontSize: 11, color: "var(--text-secondary)", marginTop: 4 }}>Blocked</div>
-                    </div>
-                    <div style={{ textAlign: "center", padding: 12, background: "var(--bg)", borderRadius: "var(--radius)" }}>
-                      <div style={{ fontSize: 20, fontWeight: 600, color: "var(--danger)" }}>{item.progress.issue_raised}</div>
-                      <div style={{ fontSize: 11, color: "var(--text-secondary)", marginTop: 4 }}>Issues</div>
-                    </div>
-                  </div>
-
-                  {/* Summary */}
-                  <div style={{ marginTop: 16, padding: 12, background: "var(--bg)", borderRadius: "var(--radius)", fontSize: 13 }}>
-                    <strong>{item.progress.completed}</strong> of <strong>{item.progress.total}</strong> items completed
-                    {item.progress.blocked > 0 && (
-                      <span style={{ color: "var(--warning)", marginLeft: 12 }}>
-                        • {item.progress.blocked} blocked {item.progress.blocked === 1 ? "item" : "items"} need attention
-                      </span>
-                    )}
+                  <div className="grid grid-cols-5 gap-3">
+                    {[
+                      { label: "Completed",  value: item.progress.completed,    icon: CheckCircle2, color: "text-emerald-600" },
+                      { label: "In Progress", value: item.progress.in_progress,  icon: Clock,        color: "text-blue-600" },
+                      { label: "Pending",     value: item.progress.pending,      icon: Clock,        color: "text-slate-500" },
+                      { label: "Blocked",     value: item.progress.blocked,      icon: AlertTriangle,color: "text-amber-600" },
+                      { label: "Issues",      value: item.progress.issue_raised, icon: Bug,          color: "text-rose-600" },
+                    ].map((s) => (
+                      <div key={s.label} className="text-center rounded-lg bg-muted/50 p-2.5">
+                        <s.icon className={`h-4 w-4 mx-auto mb-1 ${s.color}`} />
+                        <p className="text-lg font-bold">{s.value}</p>
+                        <p className="text-[10px] text-muted-foreground">{s.label}</p>
+                      </div>
+                    ))}
                   </div>
                 </div>
               ))}
             </div>
           )}
-        </div>
+        </CardContent>
+      </Card>
 
-        {/* Info Card */}
-        <div className="card" style={{ marginTop: 24, background: "var(--bg)" }}>
-          <h4 style={{ marginBottom: 8 }}>👁️ Read-Only View</h4>
-          <p style={{ fontSize: 14, color: "var(--text-secondary)", lineHeight: 1.6, margin: 0 }}>
-            As a Business Owner, you have visibility into UAT progress but cannot modify checklist items. 
-            Your role focuses on final sign-off and approval decisions once testing is complete.
-          </p>
-        </div>
-      </div>
+      {/* Info */}
+      <Card className="bg-muted/30 border-dashed">
+        <CardContent className="py-4">
+          <div className="flex items-start gap-3">
+            <Eye className="h-5 w-5 text-muted-foreground mt-0.5 shrink-0" />
+            <div>
+              <p className="text-sm font-medium">Read-Only View</p>
+              <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
+                As a Business Owner, you can view progress but cannot modify checklist items. 
+                Your role focuses on final sign-off and approval decisions once testing is complete.
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

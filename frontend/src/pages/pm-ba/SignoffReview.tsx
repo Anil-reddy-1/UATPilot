@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { Navbar } from "../../components/Navbar";
-import { useAuth } from "../../context/AuthContext";
-import { api } from "../../utils/api";
+import { useAuth } from "@/context/AuthContext";
+import { api } from "@/utils/api";
+import { Loader2 } from "lucide-react";
 
 interface Signoff {
   id: string;
@@ -119,28 +119,20 @@ export function SignoffReview() {
 
   if (loading) {
     return (
-      <div className="dashboard">
-        <Navbar />
-        <div className="dashboard-content">
-          <div style={{ textAlign: "center", padding: 60 }}>
-            <div className="spinner" />
-            <p style={{ marginTop: 16 }}>Loading sign-off...</p>
-          </div>
-        </div>
+      <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
+        <Loader2 className="h-6 w-6 animate-spin mb-2" />
+        <p className="text-sm">Loading sign-off…</p>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="dashboard">
-        <Navbar />
-        <div className="dashboard-content">
-          <div className="alert alert-error">{error}</div>
-          <button className="btn btn-outline" onClick={() => navigate(-1)}>
-            Go Back
-          </button>
-        </div>
+      <div className="p-6 max-w-6xl mx-auto space-y-4">
+        <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">{error}</div>
+        <button className="text-sm underline text-muted-foreground" onClick={() => navigate(-1)}>
+          ← Go Back
+        </button>
       </div>
     );
   }
@@ -158,9 +150,7 @@ export function SignoffReview() {
   }[signoff.status] || "default";
 
   return (
-    <div className="dashboard">
-      <Navbar />
-      <div className="dashboard-content">
+    <div className="p-6 max-w-6xl mx-auto space-y-6">
         <div className="dashboard-header">
           <div>
             <h1>UAT Sign-Off Review</h1>
@@ -474,7 +464,6 @@ export function SignoffReview() {
             </div>
           </div>
         )}
-      </div>
     </div>
   );
 }

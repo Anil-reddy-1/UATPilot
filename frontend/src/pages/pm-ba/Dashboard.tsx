@@ -1,9 +1,24 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Navbar } from "../../components/Navbar";
-import { useAuth } from "../../context/AuthContext";
-import { api } from "../../utils/api";
-import { IssuesTab } from "../../components/IssuesTab";
+import { useAuth } from "@/context/AuthContext";
+import { api } from "@/utils/api";
+import { IssuesTab } from "@/components/IssuesTab";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  FileText,
+  Upload,
+  Bug,
+  ClipboardList,
+  Sparkles,
+  Loader2,
+  FileUp,
+  CheckCircle2,
+  AlertCircle,
+} from "lucide-react";
 
 interface BRD {
   id: string;
@@ -18,6 +33,20 @@ interface BRD {
   };
 }
 
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 12) return "Good morning";
+  if (h < 17) return "Good afternoon";
+  return "Good evening";
+}
+
+const statusConfig: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline"; className: string }> = {
+  uploaded:   { label: "Uploaded",   variant: "secondary", className: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  processing: { label: "Processing", variant: "secondary", className: "bg-blue-50 text-blue-700 border-blue-200" },
+  processed:  { label: "Processed",  variant: "secondary", className: "bg-violet-50 text-violet-700 border-violet-200" },
+  failed:     { label: "Failed",     variant: "destructive", className: "" },
+};
+
 export function PmBaDashboard() {
   const { profile } = useAuth();
   const navigate = useNavigate();
@@ -27,16 +56,10 @@ export function PmBaDashboard() {
   const [uploadError, setUploadError] = useState("");
   const [uploadSuccess, setUploadSuccess] = useState("");
   const [generatingId, setGeneratingId] = useState<string | null>(null);
-  
-  // Tab state
-  const [activeTab, setActiveTab] = useState<"brds" | "issues">("brds");
-  
-  // Form state
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
   const [releaseName, setReleaseName] = useState("");
 
-  // Fetch BRDs on mount
   useEffect(() => {
     fetchBrds();
   }, []);
@@ -56,23 +79,18 @@ export function PmBaDashboard() {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      // Validate file type
       const allowedExtensions = [".pdf", ".docx", ".txt", ".md"];
       const ext = file.name.substring(file.name.lastIndexOf(".")).toLowerCase();
-      
       if (!allowedExtensions.includes(ext)) {
-        setUploadError(`Invalid file type. Allowed: PDF, DOCX, TXT, MD. Got: ${ext}`);
+        setUploadError(`Invalid file type. Allowed: PDF, DOCX, TXT, MD.`);
         setSelectedFile(null);
         return;
       }
-
-      // Validate file size (10MB)
       if (file.size > 10 * 1024 * 1024) {
-        setUploadError(`File size exceeds 10MB. Got: ${(file.size / 1024 / 1024).toFixed(2)}MB`);
+        setUploadError(`File exceeds 10 MB limit.`);
         setSelectedFile(null);
         return;
       }
-
       setSelectedFile(file);
       setUploadError("");
     }
@@ -80,37 +98,26 @@ export function PmBaDashboard() {
 
   const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault();
-    
     if (!selectedFile || !title.trim() || !releaseName.trim()) {
       setUploadError("Please fill in all fields and select a file");
       return;
     }
-
     setUploading(true);
     setUploadError("");
     setUploadSuccess("");
-
     try {
       const formData = new FormData();
       formData.append("file", selectedFile);
       formData.append("title", title.trim());
       formData.append("release_name", releaseName.trim());
-
       await api.uploadBrd(formData);
-      
       setUploadSuccess("BRD uploaded successfully!");
       setSelectedFile(null);
       setTitle("");
       setReleaseName("");
-      
-      // Reset file input
       const fileInput = document.getElementById("file-input") as HTMLInputElement;
       if (fileInput) fileInput.value = "";
-      
-      // Refresh BRD list
       fetchBrds();
-      
-      // Clear success message after 3 seconds
       setTimeout(() => setUploadSuccess(""), 3000);
     } catch (error: any) {
       setUploadError(error.message || "Failed to upload BRD");
@@ -124,8 +131,6 @@ export function PmBaDashboard() {
     try {
       const response = await api.generateChecklist(brdId);
       const checklistId = response.data.checklist.id;
-      
-      // Navigate to checklist review screen
       navigate(`/checklist/${checklistId}/review`);
     } catch (error: any) {
       alert(`Failed to generate checklist: ${error.message}`);
@@ -134,234 +139,174 @@ export function PmBaDashboard() {
     }
   };
 
-  const getStatusBadgeClass = (status: string) => {
-    switch (status) {
-      case "uploaded":
-        return "badge-success";
-      case "processing":
-        return "badge-info";
-      case "processed":
-        return "badge-success";
-      case "failed":
-        return "badge-error";
-      default:
-        return "badge-default";
-    }
-  };
-
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
-  };
-
-  const canGenerateChecklist = (brd: BRD) => {
-    return brd.status === "uploaded";
-  };
+  const formatDate = (dateString: string) =>
+    new Date(dateString).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
 
   return (
-    <div className="dashboard">
-      <Navbar />
-      <div className="dashboard-content">
-        <div className="dashboard-header">
-          <h1>PM / BA Dashboard</h1>
-          <p>Welcome back, {profile?.displayName || profile?.email}. Manage BRDs and UAT cycles.</p>
-        </div>
-
-        {/* Tab Navigation */}
-        <div style={{ marginBottom: 24, borderBottom: "2px solid var(--border)" }}>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button
-              className={`tab-button ${activeTab === "brds" ? "active" : ""}`}
-              onClick={() => setActiveTab("brds")}
-              style={{
-                padding: "12px 24px",
-                border: "none",
-                background: "transparent",
-                cursor: "pointer",
-                fontSize: 15,
-                fontWeight: 500,
-                color: activeTab === "brds" ? "var(--primary)" : "var(--text-secondary)",
-                borderBottom: activeTab === "brds" ? "2px solid var(--primary)" : "2px solid transparent",
-                marginBottom: -2,
-                transition: "all 0.2s",
-              }}
-            >
-              📄 BRDs & Checklists
-            </button>
-            <button
-              className={`tab-button ${activeTab === "issues" ? "active" : ""}`}
-              onClick={() => setActiveTab("issues")}
-              style={{
-                padding: "12px 24px",
-                border: "none",
-                background: "transparent",
-                cursor: "pointer",
-                fontSize: 15,
-                fontWeight: 500,
-                color: activeTab === "issues" ? "var(--primary)" : "var(--text-secondary)",
-                borderBottom: activeTab === "issues" ? "2px solid var(--primary)" : "2px solid transparent",
-                marginBottom: -2,
-                transition: "all 0.2s",
-              }}
-            >
-              🐛 Issues
-            </button>
-          </div>
-        </div>
-
-        {/* BRDs Tab Content */}
-        {activeTab === "brds" && (
-          <>
-            {/* BRD Upload Form */}
-            <div className="card" style={{ marginBottom: 24 }}>
-              <h2 style={{ marginBottom: 16 }}>Upload Business Requirements Document</h2>
-          
-          {uploadSuccess && (
-            <div className="alert alert-success" style={{ marginBottom: 16 }}>
-              {uploadSuccess}
-            </div>
-          )}
-          
-          {uploadError && (
-            <div className="alert alert-error" style={{ marginBottom: 16 }}>
-              {uploadError}
-            </div>
-          )}
-
-          <form onSubmit={handleUpload}>
-            <div className="form-group">
-              <label className="form-label" htmlFor="title">
-                BRD Title <span style={{ color: "var(--danger)" }}>*</span>
-              </label>
-              <input
-                id="title"
-                type="text"
-                className="form-input"
-                placeholder="e.g., User Authentication Module Requirements"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label" htmlFor="release-name">
-                Release Name <span style={{ color: "var(--danger)" }}>*</span>
-              </label>
-              <input
-                id="release-name"
-                type="text"
-                className="form-input"
-                placeholder="e.g., Sprint 23, Release 2.5.0"
-                value={releaseName}
-                onChange={(e) => setReleaseName(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label" htmlFor="file-input">
-                BRD File <span style={{ color: "var(--danger)" }}>*</span>
-              </label>
-              <input
-                id="file-input"
-                type="file"
-                className="form-input"
-                accept=".pdf,.docx,.txt,.md"
-                onChange={handleFileChange}
-                required
-              />
-              <small style={{ color: "var(--text-secondary)", display: "block", marginTop: 4 }}>
-                Accepted formats: PDF, Word (.docx), Text (.txt), Markdown (.md). Max size: 10MB
-              </small>
-              {selectedFile && (
-                <small style={{ color: "var(--success)", display: "block", marginTop: 4 }}>
-                  Selected: {selectedFile.name} ({(selectedFile.size / 1024).toFixed(1)} KB)
-                </small>
-              )}
-            </div>
-
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={uploading || !selectedFile || !title.trim() || !releaseName.trim()}
-            >
-              {uploading ? "Uploading..." : "Upload BRD"}
-            </button>
-          </form>
-        </div>
-
-        {/* BRD List */}
-        <div className="card">
-          <h2 style={{ marginBottom: 16 }}>Uploaded BRDs</h2>
-          
-          {loading ? (
-            <div style={{ textAlign: "center", padding: 40 }}>
-              <div className="spinner" />
-              <p style={{ marginTop: 16 }}>Loading BRDs...</p>
-            </div>
-          ) : brds.length === 0 ? (
-            <div style={{ textAlign: "center", padding: 40 }}>
-              <p style={{ color: "var(--text-secondary)" }}>
-                No BRDs uploaded yet. Upload your first BRD above to get started.
-              </p>
-            </div>
-          ) : (
-            <div className="table-container">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Title</th>
-                    <th>Release</th>
-                    <th>File</th>
-                    <th>Status</th>
-                    <th>Uploaded</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {brds.map((brd) => (
-                    <tr key={brd.id}>
-                      <td>
-                        <strong>{brd.title}</strong>
-                      </td>
-                      <td>{brd.releaseName}</td>
-                      <td>
-                        <small style={{ color: "var(--text-secondary)" }}>
-                          {brd.originalFilename}
-                        </small>
-                      </td>
-                      <td>
-                        <span className={`badge ${getStatusBadgeClass(brd.status)}`}>
-                          {brd.status}
-                        </span>
-                      </td>
-                      <td>{formatDate(brd.createdAt)}</td>
-                      <td>
-                        <button
-                          className="btn btn-sm btn-primary"
-                          onClick={() => handleGenerateChecklist(brd.id)}
-                          disabled={!canGenerateChecklist(brd) || generatingId === brd.id}
-                        >
-                          {generatingId === brd.id ? "Generating..." : "Generate Checklist"}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-          </>
-        )}
-
-        {/* Issues Tab Content */}
-        {activeTab === "issues" && <IssuesTab />}
+    <div className="p-6 space-y-6 max-w-6xl mx-auto">
+      {/* Header */}
+      <div>
+        <p className="text-sm text-muted-foreground">{greeting()}</p>
+        <h2 className="text-2xl font-bold mt-0.5">
+          {profile?.displayName || profile?.email?.split("@")[0]}
+        </h2>
+        <p className="text-sm text-muted-foreground mt-1">
+          Manage BRDs, checklists, and UAT cycles
+        </p>
       </div>
+
+      {/* Stat cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {[
+          { label: "Total BRDs",        value: brds.length, icon: FileText,     color: "text-blue-600",   bg: "bg-blue-50" },
+          { label: "Ready for Checklist",value: brds.filter(b => b.status === "uploaded").length, icon: ClipboardList, color: "text-violet-600", bg: "bg-violet-50" },
+          { label: "Processed",          value: brds.filter(b => b.status === "processed").length, icon: CheckCircle2,  color: "text-emerald-600",bg: "bg-emerald-50" },
+          { label: "Failed",             value: brds.filter(b => b.status === "failed").length, icon: AlertCircle,   color: "text-rose-600",   bg: "bg-rose-50" },
+        ].map((s) => (
+          <Card key={s.label} className="stat-card-accent">
+            <CardContent className="pt-4 pb-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-muted-foreground font-medium">{s.label}</p>
+                  <p className="text-2xl font-bold mt-1">{s.value}</p>
+                </div>
+                <div className={`h-10 w-10 rounded-lg ${s.bg} flex items-center justify-center`}>
+                  <s.icon className={`h-5 w-5 ${s.color}`} />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      {/* Tabs */}
+      <Tabs defaultValue="brds" className="space-y-4">
+        <TabsList>
+          <TabsTrigger value="brds" className="gap-1.5">
+            <FileText className="h-3.5 w-3.5" /> BRDs & Checklists
+          </TabsTrigger>
+          <TabsTrigger value="issues" className="gap-1.5">
+            <Bug className="h-3.5 w-3.5" /> Issues
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="brds" className="space-y-4">
+          {/* Upload form */}
+          <Card>
+            <CardHeader className="pb-4">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Upload className="h-4 w-4 text-primary" />
+                Upload Business Requirements Document
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {uploadSuccess && (
+                <div className="mb-4 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+                  <CheckCircle2 className="h-4 w-4" /> {uploadSuccess}
+                </div>
+              )}
+              {uploadError && (
+                <div className="mb-4 flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+                  <AlertCircle className="h-4 w-4" /> {uploadError}
+                </div>
+              )}
+              <form onSubmit={handleUpload} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label htmlFor="title" className="text-sm font-medium">BRD Title <span className="text-destructive">*</span></label>
+                    <Input id="title" placeholder="e.g., User Auth Module Requirements" value={title} onChange={(e) => setTitle(e.target.value)} required />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label htmlFor="release-name" className="text-sm font-medium">Release Name <span className="text-destructive">*</span></label>
+                    <Input id="release-name" placeholder="e.g., Sprint 23, Release 2.5.0" value={releaseName} onChange={(e) => setReleaseName(e.target.value)} required />
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="file-input" className="text-sm font-medium">BRD File <span className="text-destructive">*</span></label>
+                  <Input id="file-input" type="file" accept=".pdf,.docx,.txt,.md" onChange={handleFileChange} required className="file:mr-3 file:rounded-md file:border-0 file:bg-primary/10 file:px-3 file:py-1 file:text-sm file:font-medium file:text-primary hover:file:bg-primary/20" />
+                  <p className="text-xs text-muted-foreground">PDF, DOCX, TXT, or MD — max 10 MB</p>
+                  {selectedFile && (
+                    <p className="text-xs text-emerald-600 flex items-center gap-1">
+                      <FileUp className="h-3 w-3" /> {selectedFile.name} ({(selectedFile.size / 1024).toFixed(1)} KB)
+                    </p>
+                  )}
+                </div>
+                <Button type="submit" disabled={uploading || !selectedFile || !title.trim() || !releaseName.trim()}>
+                  {uploading ? <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Uploading…</> : <><Upload className="h-4 w-4 mr-2" /> Upload BRD</>}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+
+          {/* BRD list */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">Uploaded BRDs</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {loading ? (
+                <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
+                  <Loader2 className="h-6 w-6 animate-spin mb-2" />
+                  <p className="text-sm">Loading BRDs…</p>
+                </div>
+              ) : brds.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
+                  <FileText className="h-10 w-10 mb-3 opacity-30" />
+                  <p className="text-sm">No BRDs uploaded yet. Upload your first BRD above.</p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b text-left">
+                        <th className="pb-3 font-medium text-muted-foreground">Title</th>
+                        <th className="pb-3 font-medium text-muted-foreground">Release</th>
+                        <th className="pb-3 font-medium text-muted-foreground">File</th>
+                        <th className="pb-3 font-medium text-muted-foreground">Status</th>
+                        <th className="pb-3 font-medium text-muted-foreground">Uploaded</th>
+                        <th className="pb-3 font-medium text-muted-foreground">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {brds.map((brd) => {
+                        const cfg = statusConfig[brd.status] || statusConfig.uploaded;
+                        return (
+                          <tr key={brd.id} className="border-b last:border-0 table-row-hover">
+                            <td className="py-3 font-medium">{brd.title}</td>
+                            <td className="py-3">{brd.releaseName}</td>
+                            <td className="py-3 text-muted-foreground text-xs">{brd.originalFilename}</td>
+                            <td className="py-3">
+                              <Badge variant={cfg.variant} className={cfg.className}>{cfg.label}</Badge>
+                            </td>
+                            <td className="py-3 text-muted-foreground">{formatDate(brd.createdAt)}</td>
+                            <td className="py-3">
+                              <Button
+                                size="sm"
+                                onClick={() => handleGenerateChecklist(brd.id)}
+                                disabled={brd.status !== "uploaded" || generatingId === brd.id}
+                              >
+                                {generatingId === brd.id ? (
+                                  <><Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> Generating…</>
+                                ) : (
+                                  <><Sparkles className="h-3.5 w-3.5 mr-1.5" /> Generate Checklist</>
+                                )}
+                              </Button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="issues">
+          <IssuesTab />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
