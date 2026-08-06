@@ -183,9 +183,54 @@ async function getChecklistItemIssues(req, res, next) {
   }
 }
 
+/**
+ * POST /api/v1/issues/:id/retry-jira-sync
+ * Manually retry Jira sync for a failed issue
+ * Role: admin only (manual recovery endpoint)
+ * Part of error handling & resilience hardening
+ */
+async function retryJiraSync(req, res, next) {
+  try {
+    const issueId = req.params.id;
+    const actorId = req.user.uid;
+
+    logger.info('Manual Jira sync retry requested', {
+      issueId,
+      actorId,
+      actorRole: req.user.role,
+    });
+
+    const result = await issueService.retryJiraSyncForIssue(issueId, actorId);
+
+    // Return appropriate status based on result
+    if (result.retryResult === 'success') {
+      return successResponse(res, {
+        issue: result,
+        jiraIssueKey: result.jiraIssueKey,
+      }, 'Jira sync retry successful');
+    } else if (result.retryResult === 'already_synced') {
+      return successResponse(res, {
+        issue: result,
+      }, result.message);
+    } else {
+      // Sync failed again
+      return res.status(502).json({
+        error: {
+          code: 'JIRA_SYNC_FAILED',
+          message: `Jira sync retry failed: ${result.syncError}`,
+        },
+        data: result,
+      });
+    }
+  } catch (error) {
+    next(error);
+  }
+}
+
 module.exports = {
   reportIssue,
   listIssues,
   getIssue,
   getChecklistItemIssues,
+  retryJiraSync,
 };

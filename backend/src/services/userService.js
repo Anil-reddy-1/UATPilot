@@ -1,4 +1,5 @@
 const userModel = require('../models/userModel');
+const auditLogModel = require('../models/auditLogModel');
 const { NotFoundError, ConflictError, BadRequestError, ForbiddenError } = require('../utils/error');
 const redisService = require('./redisService');
 const logger = require('../utils/logger');
@@ -69,6 +70,19 @@ async function getOrCreateFirebaseUser(reqUser) {
       displayName: reqUser.name || 'UATPilot User',
       role: reqUser.role || 'business_user',
     });
+
+    // Audit log entry for auto-registration (FR-011: user lifecycle tracking)
+    await auditLogModel.createAuditLog({
+      actorId: user.id,
+      action: 'user.registered',
+      entityType: 'user',
+      entityId: user.id,
+      metadata: {
+        email: user.email,
+        role: user.role,
+        source: 'firebase_auto_sync',
+      },
+    });
   }
 
   return user;
@@ -96,12 +110,27 @@ async function registerUser(userData) {
     throw new ConflictError(`User with Firebase UID '${firebaseUid}' already exists.`);
   }
 
-  return userModel.createUser({
+  const user = await userModel.createUser({
     firebaseUid,
     email,
     displayName,
     role: role || 'business_user',
   });
+
+  // Audit log entry for explicit registration (FR-011: user lifecycle tracking)
+  await auditLogModel.createAuditLog({
+    actorId: user.id,
+    action: 'user.registered',
+    entityType: 'user',
+    entityId: user.id,
+    metadata: {
+      email: user.email,
+      role: user.role,
+      source: 'explicit_registration',
+    },
+  });
+
+  return user;
 }
 
 /**
@@ -140,14 +169,43 @@ async function updateUserProfile(id, updateData, currentUser) {
 
   const updatedUser = await userModel.updateUser(targetUser.id, sanitizedUpdates);
 
-  // Invalidate all cached sessions for this user if role changed
+  // Audit log entries (FR-011: timestamps + approval authority tracking)
   if (isRoleChanging) {
+    // Critical: role changes affect approval authority
+    await auditLogModel.createAuditLog({
+      actorId: currentUser?.uid || currentUser?.id || null,
+      action: 'user.role_changed',
+      entityType: 'user',
+      entityId: updatedUser.id,
+      metadata: {
+        targetUserId: updatedUser.id,
+        targetUserEmail: updatedUser.email,
+        oldRole: targetUser.role,
+        newRole: updatedUser.role,
+        changedBy: currentUser?.email || 'system',
+      },
+    });
+
     logger.info('User role changed, invalidating session cache', {
       userId: updatedUser.id,
       oldRole: targetUser.role,
       newRole: updatedUser.role,
     });
     await redisService.invalidateSessionsByUserId(updatedUser.id);
+  } else {
+    // General profile update
+    await auditLogModel.createAuditLog({
+      actorId: currentUser?.uid || currentUser?.id || null,
+      action: 'user.profile_updated',
+      entityType: 'user',
+      entityId: updatedUser.id,
+      metadata: {
+        targetUserId: updatedUser.id,
+        targetUserEmail: updatedUser.email,
+        updatedFields: Object.keys(sanitizedUpdates),
+        isSelfUpdate: isSelf,
+      },
+    });
   }
 
   return updatedUser;
@@ -164,7 +222,23 @@ async function deleteUserProfile(id, currentUser) {
     throw new BadRequestError('Admin user cannot delete their own account via API.');
   }
 
-  return userModel.deleteUser(targetUser.id);
+  const result = await userModel.deleteUser(targetUser.id);
+
+  // Audit log entry for user deletion (FR-011: audit trail)
+  await auditLogModel.createAuditLog({
+    actorId: currentUser?.uid || currentUser?.id || null,
+    action: 'user.deleted',
+    entityType: 'user',
+    entityId: targetUser.id,
+    metadata: {
+      deletedUserId: targetUser.id,
+      deletedUserEmail: targetUser.email,
+      deletedUserRole: targetUser.role,
+      deletedBy: currentUser?.email || 'system',
+    },
+  });
+
+  return result;
 }
 
 module.exports = {

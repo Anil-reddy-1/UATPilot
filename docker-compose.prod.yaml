@@ -1,0 +1,178 @@
+# Production Docker Compose Configuration
+# Includes nginx reverse proxy for TLS termination
+#
+# Usage:
+#   docker compose -f docker-compose.prod.yaml up -d
+#
+# BEFORE DEPLOYMENT:
+# 1. Generate real TLS certificates (not self-signed):
+#    - Recommended: Use Let's Encrypt with Certbot
+#    - Alternative: Purchase certificates from a trusted CA
+# 2. Place certificates in ./nginx/certs/ directory:
+#    - cert.pem (or fullchain.pem for Let's Encrypt)
+#    - key.pem (or privkey.pem for Let's Encrypt)
+# 3. Update nginx.conf server_name directive with your actual domain
+# 4. Review and adjust all environment variables in .env files
+# 5. Ensure firewall rules allow ports 80 (HTTP redirect) and 443 (HTTPS)
+
+services:
+  # Nginx reverse proxy - TLS termination point
+  nginx:
+    image: nginx:1.25-alpine
+    restart: always
+    ports:
+      - "80:80"    # HTTP (redirects to HTTPS)
+      - "443:443"  # HTTPS
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      # Mount directory for TLS certificates
+      # ⚠️ PRODUCTION: Replace placeholder certs with real certificates
+      # Option 1: Mount pre-generated certificates
+      - ./nginx/certs:/etc/nginx/certs:ro
+      # Option 2: Mount Let's Encrypt certificates (uncomment if using Certbot)
+      # - /etc/letsencrypt:/etc/letsencrypt:ro
+      # - /var/www/certbot:/var/www/certbot:ro
+      # Logs
+      - ./nginx/logs:/var/log/nginx
+    depends_on:
+      - web
+      - api
+    networks:
+      - uatpilot-network
+
+  # Frontend (not directly exposed, accessed via nginx)
+  web:
+    build:
+      context: ./frontend
+      dockerfile: DockerFile
+      args:
+        NODE_ENV: production
+    env_file:
+      - ./frontend/.env
+    environment:
+      NODE_ENV: production
+      VITE_FIREBASE_API_KEY: ${VITE_FIREBASE_API_KEY}
+      VITE_FIREBASE_AUTH_DOMAIN: ${VITE_FIREBASE_AUTH_DOMAIN}
+      VITE_FIREBASE_PROJECT_ID: ${VITE_FIREBASE_PROJECT_ID}
+      VITE_FIREBASE_STORAGE_BUCKET: ${VITE_FIREBASE_STORAGE_BUCKET}
+      VITE_FIREBASE_MESSAGING_SENDER_ID: ${VITE_FIREBASE_MESSAGING_SENDER_ID}
+      VITE_FIREBASE_APP_ID: ${VITE_FIREBASE_APP_ID}
+      VITE_FIREBASE_MEASUREMENT_ID: ${VITE_FIREBASE_MEASUREMENT_ID}
+      # Backend URL points to nginx internal network (not external URL)
+      VITE_BACKEND_URL: http://api:5000
+    expose:
+      - "5173"
+    restart: always
+    networks:
+      - uatpilot-network
+
+  # Backend API (not directly exposed, accessed via nginx)
+  api:
+    build:
+      context: ./backend
+      dockerfile: DockerFile
+      args:
+        NODE_ENV: production
+    env_file:
+      - ./backend/.env
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      DATABASE_URL: postgresql://${DB_USER_NAME:-postgres}:${DB_PASS}@db:5432/${DATABASE_NAME:-uatpilot}
+      REDIS_URI: redis://:${REDIS_PASSWORD}@redis:6379
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID}
+      FIREBASE_CLIENT_EMAIL: ${FIREBASE_CLIENT_EMAIL}
+      FIREBASE_PRIVATE_KEY: ${FIREBASE_PRIVATE_KEY}
+      CLIENT_URL: https://${DOMAIN:-localhost}  # Update with your actual domain
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-1.5-flash}
+      JIRA_BASE_URL: ${JIRA_BASE_URL}
+      JIRA_EMAIL: ${JIRA_EMAIL}
+      JIRA_API_TOKEN: ${JIRA_API_TOKEN}
+      JIRA_PROJECT_KEY: ${JIRA_PROJECT_KEY}
+      JIRA_UAT_LABEL: ${JIRA_UAT_LABEL:-uat}
+      BREVO_API_KEY: ${BREVO_API_KEY}
+      BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL}
+      BREVO_SENDER_NAME: ${BREVO_SENDER_NAME:-UAT Pilot}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    expose:
+      - "5000"
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      # Persist uploaded BRD files
+      - brd-uploads:/app/uploads
+    networks:
+      - uatpilot-network
+
+  # PostgreSQL database
+  db:
+    image: postgres:15-alpine
+    restart: always
+    environment:
+      POSTGRES_DB: ${DATABASE_NAME:-uatpilot}
+      POSTGRES_USER: ${DB_USER_NAME:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASS}
+      # Performance tuning for production
+      POSTGRES_MAX_CONNECTIONS: 100
+      POSTGRES_SHARED_BUFFERS: 256MB
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER_NAME:-postgres} -d ${DATABASE_NAME:-uatpilot}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      # Optional: mount backup directory
+      # - ./backups/db:/backups
+    # Only expose on localhost for admin access (optional)
+    # ports:
+    #   - "127.0.0.1:5432:5432"
+    networks:
+      - uatpilot-network
+
+  # Redis cache
+  redis:
+    image: redis:7-alpine
+    restart: always
+    command: >
+      redis-server
+      --requirepass ${REDIS_PASSWORD}
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+      --appendonly yes
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    volumes:
+      - redis-data:/data
+      # Optional: mount backup directory
+      # - ./backups/redis:/backups
+    healthcheck:
+      test: ["CMD", "redis-cli", "--pass", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    # Only expose on localhost for admin access (optional)
+    # ports:
+    #   - "127.0.0.1:6379:6379"
+    networks:
+      - uatpilot-network
+
+# Persistent volumes
+volumes:
+  db-data:
+    driver: local
+  redis-data:
+    driver: local
+  brd-uploads:
+    driver: local
+
+# Internal network for service communication
+networks:
+  uatpilot-network:
+    driver: bridge

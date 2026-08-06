@@ -118,7 +118,7 @@ async function reportIssue({ checklistItemId, reportedBy, description, severity 
     checklistItemId,
   });
 
-  // 5. Create audit log entry
+  // 5. Create audit log entry for issue reporting
   await auditLogModel.createAuditLog({
     actorId: reportedBy,
     action: 'issue.reported',
@@ -131,6 +131,23 @@ async function reportIssue({ checklistItemId, reportedBy, description, severity 
       jiraSyncStatus,
     },
   });
+
+  // 6. Create audit log entry for Jira issue creation (FR-011: traceability to external system)
+  if (jiraSyncStatus === 'success' && jiraIssueKey) {
+    await auditLogModel.createAuditLog({
+      actorId: null, // System action
+      action: 'issue.jira_created',
+      entityType: 'issue',
+      entityId: issue.id,
+      metadata: {
+        jiraIssueKey,
+        checklistItemId,
+        severity,
+        brdTitle: checklist.brd.title,
+        releaseName: checklist.releaseName,
+      },
+    });
+  }
 
   // Return issue with full context
   return issueModel.findIssueById(issue.id);
@@ -363,6 +380,149 @@ async function retryFailedJiraSyncs() {
   return results;
 }
 
+/**
+ * Manually retry Jira sync for a specific failed issue
+ * Admin-only recovery endpoint for issues where initial Jira sync failed
+ * Part of error handling & resilience hardening
+ * 
+ * @param {string} issueId - Issue UUID
+ * @param {string} actorId - Admin user ID performing the retry
+ * @returns {Promise<Object>} Updated issue with sync result
+ */
+async function retryJiraSyncForIssue(issueId, actorId) {
+  // 1. Fetch the issue
+  const issue = await issueModel.findIssueById(issueId);
+  if (!issue) {
+    throw new AppError('Issue not found', 404);
+  }
+
+  // 2. Check if issue already has a Jira ticket
+  if (issue.jiraIssueKey && issue.jiraSyncStatus === 'success') {
+    logger.info('Jira sync retry skipped - issue already synced', {
+      issueId,
+      jiraIssueKey: issue.jiraIssueKey,
+    });
+    return {
+      ...issue,
+      retryResult: 'already_synced',
+      message: 'Issue is already successfully synced to Jira',
+    };
+  }
+
+  // 3. Get context data for Jira (checklist, BRD, reporter)
+  const checklistItem = await checklistModel.findChecklistItemById(issue.checklistItemId);
+  if (!checklistItem) {
+    throw new AppError('Associated checklist item not found', 404);
+  }
+
+  const checklist = await checklistModel.findChecklistById(checklistItem.checklistId);
+  if (!checklist || !checklist.brd) {
+    throw new AppError('Associated checklist or BRD not found', 404);
+  }
+
+  const pool = require('../config/db');
+  const userResult = await pool.query('SELECT email, display_name FROM users WHERE id = $1', [issue.reportedBy]);
+  if (userResult.rows.length === 0) {
+    throw new AppError('Reporter user not found', 404);
+  }
+  const reporter = userResult.rows[0];
+
+  logger.info('Manually retrying Jira sync', {
+    issueId,
+    actorId,
+    previousSyncStatus: issue.jiraSyncStatus,
+    previousJiraKey: issue.jiraIssueKey,
+  });
+
+  // 4. Attempt Jira sync
+  let jiraIssueKey = issue.jiraIssueKey; // Preserve existing key if it exists
+  let jiraStatus = issue.jiraStatus;
+  let jiraSyncStatus = issue.jiraSyncStatus;
+  let syncError = null;
+
+  try {
+    const jiraResult = await jiraService.createJiraIssue({
+      description: issue.description,
+      severity: issue.severity,
+      checklistItemId: issue.checklistItemId,
+      brdTitle: checklist.brd.title,
+      releaseName: checklist.releaseName,
+      reporterEmail: reporter.email,
+    });
+
+    jiraIssueKey = jiraResult.issueKey;
+    jiraStatus = 'Open'; // Initial Jira status
+    jiraSyncStatus = 'success';
+
+    logger.info('Manual Jira sync retry successful', {
+      issueId,
+      jiraIssueKey,
+      actorId,
+    });
+  } catch (jiraError) {
+    syncError = jiraError.message;
+    jiraSyncStatus = 'failed';
+
+    logger.error('Manual Jira sync retry failed', {
+      issueId,
+      error: jiraError.message,
+      actorId,
+    });
+  }
+
+  // 5. Update issue with new sync status
+  const updatedIssue = await issueModel.updateIssue(issueId, {
+    jiraIssueKey,
+    jiraStatus,
+    jiraSyncStatus,
+  });
+
+  // 6. Create audit log entries
+  await auditLogModel.createAuditLog({
+    actorId,
+    action: 'issue.jira_sync_retried',
+    entityType: 'issue',
+    entityId: issueId,
+    metadata: {
+      previous_sync_status: issue.jiraSyncStatus,
+      new_sync_status: jiraSyncStatus,
+      jiraIssueKey: jiraIssueKey || null,
+      sync_error: syncError,
+      checklistItemId: issue.checklistItemId,
+    },
+  });
+
+  // Create jira_created audit entry if successful
+  if (jiraSyncStatus === 'success' && jiraIssueKey) {
+    await auditLogModel.createAuditLog({
+      actorId: null, // System action (triggered by admin)
+      action: 'issue.jira_created',
+      entityType: 'issue',
+      entityId: issueId,
+      metadata: {
+        jiraIssueKey,
+        checklistItemId: issue.checklistItemId,
+        severity: issue.severity,
+        brdTitle: checklist.brd.title,
+        releaseName: checklist.releaseName,
+        manual_retry: true,
+      },
+    });
+  }
+
+  logger.info('Manual Jira sync retry completed', {
+    issueId,
+    jiraSyncStatus,
+    jiraIssueKey,
+  });
+
+  return {
+    ...updatedIssue,
+    retryResult: jiraSyncStatus,
+    syncError,
+  };
+}
+
 module.exports = {
   reportIssue,
   listIssues,
@@ -370,4 +530,5 @@ module.exports = {
   syncIssueStatusFromJira,
   handleIssueResolution,
   retryFailedJiraSyncs,
+  retryJiraSyncForIssue,
 };

@@ -7,6 +7,8 @@
 const express = require('express');
 const issueController = require('../controller/issueController');
 const { authenticate, requireRole } = require('../middleware/auth');
+const { issueReportLimiter } = require('../middleware/rateLimiter');
+const { validateReportIssue, validateQueryIssues } = require('../middleware/issueValidation');
 
 const router = express.Router();
 
@@ -14,6 +16,7 @@ const router = express.Router();
  * POST /api/v1/checklist-items/:id/issues
  * Report an issue for a checklist item
  * Role: business_user (only for items assigned to them), pm_ba, admin (override)
+ * Rate limit: 30 requests per hour per user (prevent spam/abuse)
  * 
  * Body:
  * {
@@ -25,6 +28,8 @@ router.post(
   '/checklist-items/:id/issues',
   authenticate,
   requireRole('business_user', 'pm_ba', 'admin'),
+  issueReportLimiter, // Moderate rate limit to prevent issue spam (triggers Jira sync)
+  validateReportIssue,
   issueController.reportIssue
 );
 
@@ -54,6 +59,7 @@ router.get(
   '/issues',
   authenticate,
   requireRole('pm_ba', 'business_owner', 'admin'),
+  validateQueryIssues,
   issueController.listIssues
 );
 
@@ -70,3 +76,11 @@ router.get(
 );
 
 module.exports = router;
+
+// POST /api/v1/issues/:id/retry-jira-sync - Manually retry Jira sync (admin only)
+router.post(
+  '/issues/:id/retry-jira-sync',
+  authenticate,
+  requireRole('admin'),
+  issueController.retryJiraSync
+);
