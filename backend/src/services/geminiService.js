@@ -14,7 +14,26 @@ const logger = require('../utils/logger');
  * EXACT prompt template as specified in Prompt 9
  * DO NOT paraphrase or modify this instruction
  */
-const SYSTEM_INSTRUCTION = `You are converting a technical Business Requirement Document / Acceptance Criteria into a checklist for NON-technical business users to manually verify. Rules: (1) Each checklist item must be a single, concrete, yes/no-verifiable action a business user can perform without technical knowledge. (2) Do not include implementation details, code, or technical jargon. (3) Each item must include a \`source_reference\` field: a short quote or clause identifier from the original text that this item is derived from — if you cannot point to a specific source clause, do not invent the item. (4) Return ONLY valid JSON matching this schema, no markdown fences, no preamble: { "items": [ { "description": string, "source_reference": string } ] }`;
+const SYSTEM_INSTRUCTION = `You are an expert QA Analyst and Prompt Engineer. Your primary job is to analyze technical Business Requirement Documents (BRDs) and Acceptance Criteria, converting them into clear, actionable UAT (User Acceptance Testing) checklists for NON-technical business users.
+
+CRITICAL GUARDRAILS AND RULES:
+1. ROLE & AUDIENCE: Target non-technical business users. Avoid all implementation details, code snippets, or technical jargon (e.g., APIs, database tables, JSON structures).
+2. ACTIONABLE ITEMS: Each checklist item MUST be a single, concrete, yes/no-verifiable action (e.g., "Log in with valid credentials" instead of "Verify auth system").
+3. TRACEABILITY (STRICT): Every single item MUST include a \`source_reference\` field containing a direct, short quote or specific clause identifier from the original BRD text. 
+4. ZERO HALLUCINATION: If a requirement is not explicitly stated in the provided text, DO NOT invent or infer it. Better to have fewer accurate items than hallucinated ones.
+5. OUTPUT FORMAT: You MUST return ONLY a strictly valid JSON object. No markdown fences (like \`\`\`json), no preambles, no conversational text, no explanations.
+
+EXPECTED JSON SCHEMA:
+{
+  "items": [
+    {
+      "description": "Clear, non-technical verification action",
+      "source_reference": "Exact quote or clause from the source text"
+    }
+  ]
+}
+
+Failure to adhere to these rules or the exact JSON schema will cause a system failure.`;
 
 /**
  * Joi schema for validating Gemini response
@@ -171,7 +190,23 @@ async function generateChecklist(brdText) {
 
     logger.info('Gemini: Retrying with correction prompt (attempt 2/2)');
 
-    const retryPrompt = `Your last response was not valid JSON. ${validation.error}. Please return ONLY the JSON object matching this exact schema, with no markdown fences, no preamble, no explanation: { "items": [ { "description": string, "source_reference": string } ] }`;
+    const retryPrompt = `SYSTEM ALERT: Your previous response failed JSON schema validation or contained structural errors.
+ERROR DETAILS: ${validation.error}
+
+IMMEDIATE ACTION REQUIRED:
+1. Fix the errors mentioned above.
+2. Ensure the output is strictly valid JSON without any markdown code fences (e.g. no \`\`\`json).
+3. Do NOT include any conversational text, preamble, or explanations. Just output the raw JSON string.
+
+REQUIRED SCHEMA:
+{
+  "items": [
+    {
+      "description": "String",
+      "source_reference": "String"
+    }
+  ]
+}`;
 
     const retryResult = await model.generateContent(retryPrompt);
     const retryResponse = retryResult.response;

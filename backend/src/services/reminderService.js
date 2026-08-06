@@ -149,6 +149,9 @@ async function processReminder(reminder) {
       checklistUrl,
     });
 
+    // Clear failure count on successful send
+    await redisService.clearReminderFailureCount(checklistItemId);
+
     // Update reminded_at timestamp in Postgres
     const updateQuery = `
       UPDATE checklist_items
@@ -179,14 +182,51 @@ async function processReminder(reminder) {
 
     return { success: true, action: 'sent' };
   } catch (error) {
-    // Log error but don't crash worker - leave item in queue to retry next cycle
+    // Error handling with max-retry tracking
     logger.error('Reminder: Failed to process', {
       checklistItemId,
       error: error.message,
       stack: error.stack,
     });
 
-    return { success: false, action: 'error', error: error.message };
+    // Increment failure count in Redis
+    const failureCount = await redisService.incrementReminderFailureCount(checklistItemId);
+
+    // After 5 consecutive failures, log audit entry for admin visibility
+    if (failureCount >= 5) {
+      logger.error('Reminder: Maximum retry attempts reached', {
+        checklistItemId,
+        failureCount,
+      });
+
+      // Create audit log entry for repeated failures (FR-011 + error resilience)
+      try {
+        await auditLogModel.createAuditLog({
+          actorId: null, // System action
+          action: 'reminder.failed_repeatedly',
+          entityType: 'checklist_item',
+          entityId: checklistItemId,
+          metadata: {
+            failure_count: failureCount,
+            last_error: error.message,
+            assignee_email: item?.assignee_email || 'unknown',
+            release_name: item?.release_name || 'unknown',
+          },
+        });
+
+        logger.warn('Reminder: Audit log created for repeated failures', {
+          checklistItemId,
+          failureCount,
+        });
+      } catch (auditError) {
+        logger.error('Reminder: Failed to create audit log for repeated failures', {
+          checklistItemId,
+          error: auditError.message,
+        });
+      }
+    }
+
+    return { success: false, action: 'error', error: error.message, failureCount };
   }
 }
 

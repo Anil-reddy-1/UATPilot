@@ -6,6 +6,12 @@
 const express = require('express');
 const checklistController = require('../controller/checklistController');
 const { authenticate, requireRole } = require('../middleware/auth');
+const {
+  validateUpdateChecklist,
+  validateUpdateChecklistItem,
+  validateAssignChecklistItem,
+  validateUpdateChecklistItemStatus,
+} = require('../middleware/checklistValidation');
 
 const router = express.Router();
 
@@ -43,6 +49,7 @@ router.patch(
   '/checklists/:id',
   authenticate,
   requireRole('pm_ba', 'admin'),
+  validateUpdateChecklist,
   checklistController.updateChecklist
 );
 
@@ -55,6 +62,7 @@ router.patch(
   '/checklist-items/:id',
   authenticate,
   requireRole('pm_ba', 'business_user', 'admin'),
+  validateUpdateChecklistItem,
   checklistController.updateChecklistItem
 );
 
@@ -79,6 +87,7 @@ router.patch(
   '/checklist-items/:id/assign',
   authenticate,
   requireRole('pm_ba', 'admin'),
+  validateAssignChecklistItem,
   checklistController.assignChecklistItem
 );
 
@@ -91,6 +100,7 @@ router.patch(
   '/checklist-items/:id/status',
   authenticate,
   requireRole('business_user', 'pm_ba', 'admin'),
+  validateUpdateChecklistItemStatus,
   checklistController.updateChecklistItemStatus
 );
 

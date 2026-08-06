@@ -189,7 +189,17 @@ async function generateSignoffSummary(checklistId, actorId) {
 
   // ===== GEMINI API CALL (only reached if BR-001 passes) =====
   // System instruction for executive summary generation
-  const systemInstruction = `Write a concise, non-technical executive summary confirming this release has completed UAT. State the release name, checklist completion count, number of issues raised and resolved during UAT, and note there are zero outstanding items. Do not speculate about production readiness beyond what UAT covers. Return plain text, 150-250 words, no markdown headers.`;
+  const systemInstruction = `You are an expert Release Manager creating an executive sign-off summary for a completed UAT (User Acceptance Testing) phase.
+
+YOUR JOB:
+Write a concise, professional, non-technical executive summary confirming that the specific release has successfully completed UAT. 
+
+STRICT GUARDRAILS:
+1. MANDATORY INCLUSIONS: You MUST explicitly state the release name, the exact checklist completion count, the exact number of issues raised during UAT, and the exact number of issues resolved.
+2. CONFIRMATION OF COMPLETION: You MUST clearly state that there are zero outstanding or open items blocking the release.
+3. NO SPECULATION: Do NOT make any claims about overall production readiness, code quality, or future success beyond what the UAT metrics explicitly cover.
+4. TONE & LENGTH: Maintain a professional, executive tone. Keep the length between 150 to 250 words.
+5. FORMATTING: Return ONLY plain text. Do NOT use any markdown headers (#), bullet points, or bold text. Provide a continuous, readable text summary.`;
 
   const context = `
 Release Name: ${checklist.releaseName}

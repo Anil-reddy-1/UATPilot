@@ -58,7 +58,19 @@ async function checkCache(brdContent) {
   return redisService.getGeminiResponse(brdContent);
 }
 
+/**
+ * Cache Gemini response in Redis
+ * 
+ * @param {string} brdContent - Full BRD text content
+ * @param {Object} checklist - Generated checklist data
+ * @returns {Promise<void>}
+ */
+async function cacheGeminiResponse(brdContent, checklist) {
+  return redisService.cacheGeminiResponse(brdContent, checklist);
+}
+
 module.exports = {
   generateWithCache,
   checkCache,
+  cacheGeminiResponse,
 };
