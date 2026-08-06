@@ -84,7 +84,8 @@ async function getBrd(req, res, next) {
 async function deleteBrd(req, res, next) {
   try {
     const { id } = req.params;
-    await brdService.deleteBrd(id);
+    const actorId = req.user.id; // For audit logging
+    await brdService.deleteBrd(id, actorId);
 
     return response.success(res, {
       data: null,

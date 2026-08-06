@@ -12,6 +12,7 @@ const brdRoutes = require("./routes/brd.routes.js");
 const checklistRoutes = require("./routes/checklist.routes.js");
 const issueRoutes = require("./routes/issue.routes.js");
 const signoffRoutes = require("./routes/signoff.routes.js");
+const auditLogRoutes = require("./routes/auditLog.routes.js");
 const logger = require("./utils/logger");
 
 dotenv.config();
@@ -26,12 +27,17 @@ app.use(cors());
 const requestLogger = require("./middleware/requestLogger");
 app.use(requestLogger);
 
+// Rate limiting middleware - applied to all API routes
+const { generalApiLimiter } = require("./middleware/rateLimiter");
+app.use("/api/v1", generalApiLimiter); // General rate limit: 300 req/15min per IP
+
 // Routes
 app.use("/api/users", userRoutes);
 app.use("/api/v1/brds", brdRoutes);
 app.use("/api/v1", checklistRoutes);
 app.use("/api/v1", issueRoutes);
 app.use("/api/v1", signoffRoutes);
+app.use("/api/v1/audit-logs", auditLogRoutes);
 
 // Root Health / DB Connection Test
 app.get("/", async (req, res) => {

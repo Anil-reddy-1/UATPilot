@@ -9,6 +9,7 @@ const checklistController = require('../controller/checklistController');
 const { authenticate, requireRole } = require('../middleware/auth');
 const { validateUploadBrd, validateQueryBrds } = require('../middleware/brdValidation');
 const { upload, handleMulterError } = require('../middleware/upload');
+const { geminiEndpointLimiter } = require('../middleware/rateLimiter');
 
 const router = express.Router();
 
@@ -33,11 +34,13 @@ router.post(
  * POST /api/v1/brds/:id/generate-checklist
  * Generate UAT checklist from BRD using Gemini AI
  * Role: pm_ba, admin
+ * Rate limit: 10 requests per hour per user (expensive AI operation)
  */
 router.post(
   '/:id/generate-checklist',
   authenticate,
   requireRole('pm_ba', 'admin'),
+  geminiEndpointLimiter, // Strict rate limit to prevent runaway Gemini API costs
   checklistController.generateChecklist
 );
 

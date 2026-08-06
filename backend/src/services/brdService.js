@@ -6,6 +6,7 @@
 const path = require('path');
 const fs = require('fs').promises;
 const brdModel = require('../models/brdModel');
+const auditLogModel = require('../models/auditLogModel');
 const fileExtractionService = require('./fileExtractionService');
 const { NotFoundError, BadRequestError, UnprocessableEntityError } = require('../utils/error');
 const logger = require('../utils/logger');
@@ -113,6 +114,23 @@ async function uploadBrd({ file, title, releaseName, uploadedBy }) {
       status,
     });
 
+    // Audit log entry for BRD upload (FR-011: document trails)
+    await auditLogModel.createAuditLog({
+      actorId: uploadedBy,
+      action: 'brd.uploaded',
+      entityType: 'brd',
+      entityId: brd.id,
+      metadata: {
+        title: brd.title,
+        releaseName: brd.releaseName,
+        originalFilename: file.originalname,
+        fileSize: file.size,
+        status: brd.status,
+        extractionSuccess: status === 'uploaded',
+        extractionError: extractionError || null,
+      },
+    });
+
     // If extraction failed, throw error with BRD ID for reference
     if (status === 'failed') {
       throw new UnprocessableEntityError(
@@ -186,8 +204,10 @@ async function updateBrdStatus(id, status) {
 
 /**
  * Delete BRD and associated file
+ * @param {string} id - BRD UUID
+ * @param {string} actorId - User ID performing deletion (for audit)
  */
-async function deleteBrd(id) {
+async function deleteBrd(id, actorId) {
   const brd = await getBrdById(id);
 
   // Delete file from storage
@@ -203,6 +223,21 @@ async function deleteBrd(id) {
 
   // Delete database record
   await brdModel.deleteBrd(id);
+
+  // Audit log entry for BRD deletion (FR-011: document trails)
+  await auditLogModel.createAuditLog({
+    actorId: actorId || null,
+    action: 'brd.deleted',
+    entityType: 'brd',
+    entityId: id,
+    metadata: {
+      title: brd.title,
+      releaseName: brd.releaseName,
+      originalFilename: brd.originalFilename,
+      uploadedBy: brd.uploadedBy,
+    },
+  });
+
   return brd;
 }
 
