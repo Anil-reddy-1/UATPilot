@@ -2,6 +2,11 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { sendPasswordResetEmail } from "firebase/auth";
 import { auth } from "../firebase";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { Loader2 } from "lucide-react";
 
 export function ForgotPassword() {
   const [email, setEmail] = useState("");
@@ -27,36 +32,49 @@ export function ForgotPassword() {
   };
 
   return (
-    <div className="auth-page">
-      <div className="auth-card card">
-        <h1>Reset password</h1>
-        <p className="subtitle">Enter your email and we'll send you a reset link</p>
-
-        {error && <div className="alert alert-error">{error}</div>}
-        {message && <div className="alert alert-success">{message}</div>}
-
-        <form onSubmit={handleReset} className="auth-form">
-          <div className="form-group">
-            <label className="form-label" htmlFor="email">Email</label>
-            <input
-              id="email"
-              className="form-input"
-              type="email"
-              placeholder="you@university.edu"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-          </div>
-          <button type="submit" className="btn btn-primary btn-block" disabled={loading}>
-            {loading ? "Sending..." : "Send reset link"}
-          </button>
-        </form>
-
-        <div className="auth-footer">
-          <Link to="/login">← Back to sign in</Link>
-        </div>
-      </div>
+    <div className="min-h-screen flex items-center justify-center bg-muted/30 p-4">
+      <Card className="w-full max-w-md shadow-xl border-muted/50">
+        <CardHeader className="space-y-1 text-center">
+          <CardTitle className="text-2xl font-bold tracking-tight">Reset password</CardTitle>
+          <CardDescription>Enter your email and we'll send you a reset link</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {error && (
+            <div className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+              {error}
+            </div>
+          )}
+          {message && (
+            <div className="mb-4 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-600">
+              {message}
+            </div>
+          )}
+          
+          <form onSubmit={handleReset} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                placeholder="you@company.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </div>
+            
+            <Button type="submit" className="w-full" disabled={loading}>
+              {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {loading ? "Sending..." : "Send reset link"}
+            </Button>
+          </form>
+        </CardContent>
+        <CardFooter className="flex justify-center border-t p-4 text-sm text-muted-foreground">
+          <Link to="/login" className="text-primary hover:underline font-medium flex items-center">
+            ← Back to sign in
+          </Link>
+        </CardFooter>
+      </Card>
     </div>
   );
 }

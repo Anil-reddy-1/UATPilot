@@ -1,22 +1,27 @@
-import { Navbar } from "../components/Navbar";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { ShieldAlert } from "lucide-react";
 
 export function Unauthorized() {
   return (
-    <div className="dashboard">
-      <Navbar />
-      <div className="dashboard-content">
-        <div className="auth-page" style={{ minHeight: "auto", padding: "60px 20px" }}>
-          <div className="card" style={{ textAlign: "center", maxWidth: 420 }}>
-            <div style={{ fontSize: 48, marginBottom: 16 }}>🚫</div>
-            <h2 style={{ fontSize: 20, fontWeight: 600, marginBottom: 8 }}>Access Denied</h2>
-            <p style={{ color: "var(--text-secondary)", fontSize: 14, marginBottom: 20 }}>
-              You do not have the required permissions to access this page.
+    <div className="flex items-center justify-center p-12">
+      <Card className="max-w-sm w-full text-center">
+        <CardContent className="pt-8 pb-8 space-y-4">
+          <div className="h-14 w-14 rounded-full bg-destructive/10 flex items-center justify-center mx-auto">
+            <ShieldAlert className="h-7 w-7 text-destructive" />
+          </div>
+          <div>
+            <h2 className="text-lg font-semibold">Access Denied</h2>
+            <p className="text-sm text-muted-foreground mt-1">
+              You don't have the required permissions to view this page.
               Contact your administrator if you believe this is an error.
             </p>
-            <a href="/" className="btn btn-primary">Go to Dashboard</a>
           </div>
-        </div>
-      </div>
+          <Button asChild>
+            <a href="/">Go to Dashboard</a>
+          </Button>
+        </CardContent>
+      </Card>
     </div>
   );
 }
