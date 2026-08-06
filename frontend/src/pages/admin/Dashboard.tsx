@@ -1,4 +1,5 @@
 import { useAuth } from "../../context/AuthContext";
+import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -27,6 +28,7 @@ const quickActions = [
     icon: Users,
     color: "text-blue-600",
     bg: "bg-blue-50",
+    href: "/dashboard/admin/users",
   },
   {
     title: "Roles & Permissions",
@@ -34,6 +36,7 @@ const quickActions = [
     icon: ShieldCheck,
     color: "text-violet-600",
     bg: "bg-violet-50",
+    href: "/dashboard/admin/users", // Placeholder - same as user management for now
   },
   {
     title: "Platform Analytics",
@@ -41,6 +44,7 @@ const quickActions = [
     icon: BarChart3,
     color: "text-emerald-600",
     bg: "bg-emerald-50",
+    href: "/dashboard/admin", // Placeholder - stays on dashboard
   },
   {
     title: "Integrations",
@@ -48,6 +52,7 @@ const quickActions = [
     icon: Plug,
     color: "text-amber-600",
     bg: "bg-amber-50",
+    href: "/dashboard/admin/integrations",
   },
   {
     title: "Audit Log",
@@ -55,6 +60,7 @@ const quickActions = [
     icon: ScrollText,
     color: "text-rose-600",
     bg: "bg-rose-50",
+    href: "/dashboard/admin/audit-log",
   },
   {
     title: "System Settings",
@@ -62,6 +68,7 @@ const quickActions = [
     icon: Settings,
     color: "text-slate-600",
     bg: "bg-slate-50",
+    href: "/dashboard/admin/integrations", // Placeholder - goes to integrations
   },
 ];
 
@@ -74,6 +81,7 @@ const stats = [
 
 export function AdminDashboard() {
   const { profile } = useAuth();
+  const navigate = useNavigate();
 
   return (
     <div className="p-6 space-y-6 max-w-6xl mx-auto">
@@ -117,6 +125,7 @@ export function AdminDashboard() {
             <Card
               key={action.title}
               className="group cursor-pointer hover:shadow-md transition-all duration-200 hover:-translate-y-0.5"
+              onClick={() => navigate(action.href)}
             >
               <CardContent className="pt-5 pb-5">
                 <div className="flex items-start gap-4">
