@@ -92,8 +92,41 @@ async function decideSignoff(req, res, next) {
   }
 }
 
+/**
+ * GET /api/v1/signoffs
+ * Get all signoffs with pagination and filtering
+ * Query params: page, limit, status, checklistId
+ * Role: pm_ba, business_owner, admin
+ */
+async function getAllSignoffs(req, res, next) {
+  try {
+    const { page = 1, limit = 20, status, checklistId } = req.query;
+
+    const filters = {};
+    if (status) filters.status = status;
+    if (checklistId) filters.checklistId = checklistId;
+
+    const result = await signoffService.getAllSignoffs({
+      page: parseInt(page),
+      limit: parseInt(limit),
+      filters,
+    });
+
+    return response.paginated(res, {
+      data: result.signoffs,
+      page: result.pagination.currentPage,
+      limit: result.pagination.limit,
+      total: result.pagination.totalCount,
+      message: 'Signoffs retrieved successfully',
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 module.exports = {
   generateSignoff,
   getSignoff,
   decideSignoff,
+  getAllSignoffs,
 };

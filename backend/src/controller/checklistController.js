@@ -191,6 +191,63 @@ async function getChecklistProgress(req, res, next) {
   }
 }
 
+/**
+ * GET /api/v1/my-items
+ * Get all checklist items assigned to current user (business_user)
+ * Query params: status (optional), checklistId (optional)
+ */
+async function getMyItems(req, res, next) {
+  try {
+    const userId = req.user.id;
+    const { status, checklistId } = req.query;
+
+    const filters = {};
+    if (status) filters.status = status;
+    if (checklistId) filters.checklistId = checklistId;
+
+    const items = await checklistService.getMyChecklistItems(userId, filters);
+
+    return response.success(res, {
+      data: items,
+      message: 'User checklist items retrieved successfully',
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+/**
+ * GET /api/v1/checklists
+ * Get all checklists with pagination and filtering
+ * Query params: page, limit, status, release_name
+ * Role: pm_ba, business_owner, admin
+ */
+async function getAllChecklists(req, res, next) {
+  try {
+    const { page = 1, limit = 20, status, release_name } = req.query;
+
+    const filters = {};
+    if (status) filters.status = status;
+    if (release_name) filters.releaseName = release_name;
+
+    const result = await checklistService.getAllChecklists({
+      page: parseInt(page),
+      limit: parseInt(limit),
+      filters,
+    });
+
+    return response.paginated(res, {
+      data: result.checklists,
+      page: result.pagination.currentPage,
+      limit: result.pagination.limit,
+      total: result.pagination.totalCount,
+      message: 'Checklists retrieved successfully',
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 module.exports = {
   generateChecklist,
   getChecklist,
@@ -200,4 +257,6 @@ module.exports = {
   assignChecklistItem,
   updateChecklistItemStatus,
   getChecklistProgress,
+  getMyItems,
+  getAllChecklists,
 };

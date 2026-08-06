@@ -417,9 +417,43 @@ async function approveOrRejectSignoff(signoffId, { decision, rejectionReason }, 
   return updatedSignoff;
 }
 
+/**
+ * Get all signoffs with pagination and filtering
+ * 
+ * @param {Object} options
+ * @param {number} options.page - Page number
+ * @param {number} options.limit - Items per page
+ * @param {Object} options.filters - Filter object (status, checklistId)
+ * @returns {Promise<Object>} Paginated signoffs
+ */
+async function getAllSignoffs({ page = 1, limit = 20, filters = {} }) {
+  const signoffs = await signoffModel.findAllSignoffs({ page, limit, filters });
+  const totalCount = await signoffModel.countSignoffs(filters);
+
+  const totalPages = Math.ceil(totalCount / limit);
+
+  logger.debug('All signoffs retrieved', {
+    page,
+    limit,
+    totalCount,
+    filters,
+  });
+
+  return {
+    signoffs,
+    pagination: {
+      currentPage: page,
+      totalPages,
+      totalCount,
+      limit,
+    },
+  };
+}
+
 module.exports = {
   generateSignoffSummary,
   getSignoffById,
   approveOrRejectSignoff,
   validateChecklistReadyForSignoff, // Exported for testing
+  getAllSignoffs,
 };

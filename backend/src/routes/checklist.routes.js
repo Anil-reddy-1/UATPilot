@@ -116,4 +116,30 @@ router.get(
   checklistController.getChecklistProgress
 );
 
+/**
+ * GET /api/v1/my-items
+ * Get all checklist items assigned to current user
+ * Query params: ?status=<status>&checklistId=<uuid>
+ * Role: business_user
+ */
+router.get(
+  '/my-items',
+  authenticate,
+  requireRole('business_user', 'admin'),
+  checklistController.getMyItems
+);
+
+/**
+ * GET /api/v1/checklists
+ * Get all checklists with pagination and filtering
+ * Query params: ?page=1&limit=20&status=<status>&release_name=<name>
+ * Role: pm_ba, business_owner, admin
+ */
+router.get(
+  '/checklists',
+  authenticate,
+  requireRole('pm_ba', 'business_owner', 'admin'),
+  checklistController.getAllChecklists
+);
+
 module.exports = router;

@@ -509,6 +509,60 @@ async function getChecklistProgress(checklistId) {
   };
 }
 
+/**
+ * Get all checklist items assigned to a specific user
+ * Used by business_user dashboard to display all their assigned tasks
+ * 
+ * @param {string} userId - User ID (UUID)
+ * @param {Object} filters - Optional filters: status, checklistId
+ * @returns {Promise<Array>} Array of checklist items with checklist and BRD details
+ */
+async function getMyChecklistItems(userId, filters = {}) {
+  const items = await checklistModel.findMyChecklistItems(userId, filters);
+
+  logger.debug('User checklist items retrieved', {
+    userId,
+    itemCount: items.length,
+    filters,
+  });
+
+  return items;
+}
+
+/**
+ * Get all checklists with pagination and filtering
+ * Used by PM/BA to view all checklists
+ * 
+ * @param {Object} options
+ * @param {number} options.page - Page number
+ * @param {number} options.limit - Items per page
+ * @param {Object} options.filters - Filter object (status, releaseName)
+ * @returns {Promise<Object>} Paginated checklists with item counts
+ */
+async function getAllChecklists({ page = 1, limit = 20, filters = {} }) {
+  const checklists = await checklistModel.findAllChecklists({ page, limit, filters });
+  const totalCount = await checklistModel.countChecklists(filters);
+
+  const totalPages = Math.ceil(totalCount / limit);
+
+  logger.debug('All checklists retrieved', {
+    page,
+    limit,
+    totalCount,
+    filters,
+  });
+
+  return {
+    checklists,
+    pagination: {
+      currentPage: page,
+      totalPages,
+      totalCount,
+      limit,
+    },
+  };
+}
+
 module.exports = {
   generateChecklistFromBrd,
   getChecklistWithItems,
@@ -518,4 +572,6 @@ module.exports = {
   assignChecklistItem,
   updateChecklistItemStatus,
   getChecklistProgress,
+  getMyChecklistItems,
+  getAllChecklists,
 };

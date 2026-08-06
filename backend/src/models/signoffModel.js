@@ -163,3 +163,97 @@ module.exports = {
   findSignoffsByChecklistId,
   updateSignoff,
 };
+
+
+/**
+ * Find all signoffs with pagination and filtering
+ * Returns signoffs with checklist and decider info
+ */
+async function findAllSignoffs({ page = 1, limit = 20, filters = {} }) {
+  const offset = (page - 1) * limit;
+  const whereClauses = [];
+  const params = [];
+
+  if (filters.status) {
+    params.push(filters.status);
+    whereClauses.push(`signoffs.status = $${params.length}`);
+  }
+
+  if (filters.checklistId) {
+    params.push(filters.checklistId);
+    whereClauses.push(`signoffs.checklist_id = $${params.length}`);
+  }
+
+  const whereClause = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
+
+  params.push(limit, offset);
+
+  const query = `
+    SELECT 
+      signoffs.*,
+      users.email as decider_email,
+      users.display_name as decider_name,
+      checklists.release_name,
+      checklists.status as checklist_status,
+      checklists.brd_id,
+      brds.title as brd_title
+    FROM signoffs
+    LEFT JOIN users ON signoffs.decided_by = users.id
+    LEFT JOIN checklists ON signoffs.checklist_id = checklists.id
+    LEFT JOIN brds ON checklists.brd_id = brds.id
+    ${whereClause}
+    ORDER BY signoffs.created_at DESC
+    LIMIT $${params.length - 1} OFFSET $${params.length};
+  `;
+
+  const result = await pool.query(query, params);
+  return result.rows.map((row) => ({
+    ...mapSignoffRow(row),
+    checklist: row.release_name
+      ? {
+          id: row.checklist_id,
+          releaseName: row.release_name,
+          status: row.checklist_status,
+          brdId: row.brd_id,
+          brd: row.brd_title
+            ? {
+                title: row.brd_title,
+              }
+            : null,
+        }
+      : null,
+  }));
+}
+
+/**
+ * Count total signoffs matching filters
+ */
+async function countSignoffs(filters = {}) {
+  const whereClauses = [];
+  const params = [];
+
+  if (filters.status) {
+    params.push(filters.status);
+    whereClauses.push(`status = $${params.length}`);
+  }
+
+  if (filters.checklistId) {
+    params.push(filters.checklistId);
+    whereClauses.push(`checklist_id = $${params.length}`);
+  }
+
+  const whereClause = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
+
+  const query = `SELECT COUNT(*) as total FROM signoffs ${whereClause};`;
+  const result = await pool.query(query, params);
+  return parseInt(result.rows[0].total) || 0;
+}
+
+module.exports = {
+  createSignoff,
+  findSignoffById,
+  findSignoffsByChecklistId,
+  updateSignoff,
+  findAllSignoffs,
+  countSignoffs,
+};

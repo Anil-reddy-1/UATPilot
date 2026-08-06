@@ -308,6 +308,68 @@ async function getChecklistProgress(checklistId) {
   return progress;
 }
 
+/**
+ * Find all checklist items assigned to a specific user
+ * Returns items with checklist and BRD details for business user dashboard
+ * @param {string} userId - User ID (UUID)
+ * @param {object} filters - Optional filters: status, checklistId
+ */
+async function findMyChecklistItems(userId, filters = {}) {
+  let query = `
+    SELECT 
+      checklist_items.*,
+      users.email as assignee_email,
+      users.display_name as assignee_name,
+      checklists.release_name as checklist_release_name,
+      checklists.status as checklist_status,
+      brds.title as brd_title,
+      brds.id as brd_id
+    FROM checklist_items
+    LEFT JOIN users ON checklist_items.assigned_to = users.id
+    LEFT JOIN checklists ON checklist_items.checklist_id = checklists.id
+    LEFT JOIN brds ON checklists.brd_id = brds.id
+    WHERE checklist_items.assigned_to = $1
+  `;
+  const params = [userId];
+
+  // Optional status filter
+  if (filters.status) {
+    params.push(filters.status);
+    query += ` AND checklist_items.status = $${params.length}`;
+  }
+
+  // Optional checklist filter
+  if (filters.checklistId) {
+    params.push(filters.checklistId);
+    query += ` AND checklist_items.checklist_id = $${params.length}`;
+  }
+
+  // Order by: incomplete items first (due date, then created date), then completed
+  query += `
+    ORDER BY 
+      CASE WHEN checklist_items.status = 'completed' THEN 1 ELSE 0 END,
+      checklist_items.due_at ASC NULLS LAST,
+      checklist_items.created_at ASC;
+  `;
+
+  const result = await pool.query(query, params);
+  
+  return result.rows.map((row) => ({
+    ...mapChecklistItemRow(row),
+    checklist: {
+      id: row.checklist_id,
+      releaseName: row.checklist_release_name,
+      status: row.checklist_status,
+    },
+    brd: row.brd_title
+      ? {
+          id: row.brd_id,
+          title: row.brd_title,
+        }
+      : null,
+  }));
+}
+
 module.exports = {
   createChecklist,
   createChecklistItem,
@@ -319,4 +381,97 @@ module.exports = {
   findChecklistsByBrdId,
   findChecklistItemById,
   getChecklistProgress,
+  findMyChecklistItems,
+};
+
+
+/**
+ * Find all checklists with pagination and filtering
+ * Returns checklists with BRD and item count info
+ */
+async function findAllChecklists({ page = 1, limit = 20, filters = {} }) {
+  const offset = (page - 1) * limit;
+  const whereClauses = [];
+  const params = [];
+
+  if (filters.status) {
+    params.push(filters.status);
+    whereClauses.push(`checklists.status = $${params.length}`);
+  }
+
+  if (filters.releaseName) {
+    params.push(`%${filters.releaseName}%`);
+    whereClauses.push(`checklists.release_name ILIKE $${params.length}`);
+  }
+
+  const whereClause = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
+
+  params.push(limit, offset);
+
+  const query = `
+    SELECT 
+      checklists.*,
+      brds.title as brd_title,
+      brds.original_filename as brd_filename,
+      COUNT(checklist_items.id) as item_count
+    FROM checklists
+    LEFT JOIN brds ON checklists.brd_id = brds.id
+    LEFT JOIN checklist_items ON checklists.id = checklist_items.checklist_id
+    ${whereClause}
+    GROUP BY checklists.id, brds.title, brds.original_filename
+    ORDER BY checklists.created_at DESC
+    LIMIT $${params.length - 1} OFFSET $${params.length};
+  `;
+
+  const result = await pool.query(query, params);
+  return result.rows.map((row) => ({
+    ...mapChecklistRow(row),
+    brd: row.brd_title
+      ? {
+          title: row.brd_title,
+          filename: row.brd_filename,
+        }
+      : null,
+    itemCount: parseInt(row.item_count) || 0,
+  }));
+}
+
+/**
+ * Count total checklists matching filters
+ */
+async function countChecklists(filters = {}) {
+  const whereClauses = [];
+  const params = [];
+
+  if (filters.status) {
+    params.push(filters.status);
+    whereClauses.push(`status = $${params.length}`);
+  }
+
+  if (filters.releaseName) {
+    params.push(`%${filters.releaseName}%`);
+    whereClauses.push(`release_name ILIKE $${params.length}`);
+  }
+
+  const whereClause = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
+
+  const query = `SELECT COUNT(*) as total FROM checklists ${whereClause};`;
+  const result = await pool.query(query, params);
+  return parseInt(result.rows[0].total) || 0;
+}
+
+module.exports = {
+  createChecklist,
+  findChecklistById,
+  findChecklistsByBrdId,
+  updateChecklist,
+  createChecklistItem,
+  findChecklistItems,
+  findChecklistItemById,
+  updateChecklistItem,
+  deleteChecklistItem,
+  getChecklistProgress,
+  findMyChecklistItems,
+  findAllChecklists,
+  countChecklists,
 };

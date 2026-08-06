@@ -69,4 +69,17 @@ router.patch(
   signoffController.decideSignoff
 );
 
+/**
+ * GET /api/v1/signoffs
+ * Get all signoffs with pagination and filtering
+ * Query params: ?page=1&limit=20&status=<status>&checklistId=<uuid>
+ * Role: pm_ba, business_owner, admin
+ */
+router.get(
+  '/signoffs',
+  authenticate,
+  requireRole('pm_ba', 'business_owner', 'admin'),
+  signoffController.getAllSignoffs
+);
+
 module.exports = router;
