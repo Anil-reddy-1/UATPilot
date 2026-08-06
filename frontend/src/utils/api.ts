@@ -143,4 +143,32 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ decision, rejection_reason }),
     }),
+
+  // Audit log endpoints (FR-011)
+  getAuditLogs: (params?: {
+    entity_type?: string;
+    entity_id?: string;
+    action?: string;
+    actor_id?: string;
+    start_date?: string;
+    end_date?: string;
+    page?: number;
+    limit?: number;
+  }) => {
+    const query = new URLSearchParams();
+    if (params?.entity_type) query.set("entity_type", params.entity_type);
+    if (params?.entity_id) query.set("entity_id", params.entity_id);
+    if (params?.action) query.set("action", params.action);
+    if (params?.actor_id) query.set("actor_id", params.actor_id);
+    if (params?.start_date) query.set("start_date", params.start_date);
+    if (params?.end_date) query.set("end_date", params.end_date);
+    if (params?.page) query.set("page", params.page.toString());
+    if (params?.limit) query.set("limit", params.limit.toString());
+    const queryString = query.toString();
+    return fetchWithAuth(`/api/v1/audit-logs${queryString ? `?${queryString}` : ""}`);
+  },
+  getAuditLogFilters: () => ({
+    actions: fetchWithAuth("/api/v1/audit-logs/filters/actions"),
+    entityTypes: fetchWithAuth("/api/v1/audit-logs/filters/entity-types"),
+  }),
 };
