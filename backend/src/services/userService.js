@@ -173,7 +173,7 @@ async function updateUserProfile(id, updateData, currentUser) {
   if (isRoleChanging) {
     // Critical: role changes affect approval authority
     await auditLogModel.createAuditLog({
-      actorId: currentUser?.uid || currentUser?.id || null,
+      actorId: currentUser?.id || null,
       action: 'user.role_changed',
       entityType: 'user',
       entityId: updatedUser.id,
@@ -195,7 +195,7 @@ async function updateUserProfile(id, updateData, currentUser) {
   } else {
     // General profile update
     await auditLogModel.createAuditLog({
-      actorId: currentUser?.uid || currentUser?.id || null,
+      actorId: currentUser?.id || null,
       action: 'user.profile_updated',
       entityType: 'user',
       entityId: updatedUser.id,
@@ -226,7 +226,7 @@ async function deleteUserProfile(id, currentUser) {
 
   // Audit log entry for user deletion (FR-011: audit trail)
   await auditLogModel.createAuditLog({
-    actorId: currentUser?.uid || currentUser?.id || null,
+    actorId: currentUser?.id || null,
     action: 'user.deleted',
     entityType: 'user',
     entityId: targetUser.id,
@@ -260,7 +260,7 @@ async function updateUserRole(id, role, currentUser) {
 
   // Audit log entry for role update
   await auditLogModel.createAuditLog({
-    actorId: currentUser?.uid || currentUser?.id || null,
+    actorId: currentUser?.id || null,
     action: 'user.role_updated',
     entityType: 'user',
     entityId: targetUser.id,

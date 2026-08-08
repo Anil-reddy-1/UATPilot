@@ -396,7 +396,7 @@ async function findAllChecklists({ page = 1, limit = 20, filters = {} }) {
 
   if (filters.status) {
     params.push(filters.status);
-    whereClauses.push(`checklists.status = $${params.length}`);
+    whereClauses.push(`checklists.status = $${params.length}::checklist_status`);
   }
 
   if (filters.releaseName) {
@@ -445,7 +445,7 @@ async function countChecklists(filters = {}) {
 
   if (filters.status) {
     params.push(filters.status);
-    whereClauses.push(`status = $${params.length}`);
+    whereClauses.push(`status = $${params.length}::checklist_status`);
   }
 
   if (filters.releaseName) {

@@ -58,13 +58,15 @@ async function getBusinessOwnerStats(req, res, next) {
     const [activeReleases, openIssues, pendingApprovals, allProgress] = await Promise.all([
       pool.query("SELECT COUNT(*) FROM checklists WHERE status = 'active'"),
       pool.query("SELECT COUNT(*) FROM issues WHERE status = 'open'"),
-      pool.query("SELECT COUNT(*) FROM signoffs WHERE status = 'pending'"),
+      pool.query("SELECT COUNT(*) FROM signoffs WHERE status = 'ready'"),
       // simple average of completed vs total items for active checklists
       pool.query(`
         SELECT 
           COUNT(*) as total_items,
-          SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as completed_items
-        FROM checklist_items
+          SUM(CASE WHEN ci.status = 'completed' THEN 1 ELSE 0 END) as completed_items
+        FROM checklist_items ci
+        JOIN checklists c ON ci.checklist_id = c.id
+        WHERE c.status = 'active'
       `)
     ]);
 
@@ -96,7 +98,7 @@ async function getBusinessUserStats(req, res, next) {
       pool.query("SELECT COUNT(*) FROM checklist_items WHERE assigned_to = $1 AND status = 'pending'", [userId]),
       pool.query("SELECT COUNT(*) FROM checklist_items WHERE assigned_to = $1 AND status = 'in_progress'", [userId]),
       pool.query("SELECT COUNT(*) FROM checklist_items WHERE assigned_to = $1 AND status = 'completed'", [userId]),
-      pool.query("SELECT COUNT(*) FROM checklist_items WHERE assigned_to = $1 AND status = 'blocked'", [userId])
+      pool.query("SELECT COUNT(*) FROM checklist_items WHERE assigned_to = $1 AND status IN ('blocked', 'issue_raised')", [userId])
     ]);
 
     return success(res, {
