@@ -24,7 +24,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Sparkles,
-  CheckCircle2,
   Clock,
   Archive,
 } from "lucide-react";

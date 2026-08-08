@@ -31,8 +31,6 @@ import {
   Bug,
   CheckSquare,
   Users,
-  ShieldCheck,
-  Settings,
   ScrollText,
   Plug,
   BarChart3,

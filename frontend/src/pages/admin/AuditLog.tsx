@@ -39,13 +39,6 @@ interface AuditLog {
   } | null;
 }
 
-interface PaginatedResponse {
-  logs: AuditLog[];
-  pagination: {
-    currentPage: number;
-    totalPages: number;
-    totalCount: number;
-    limit: number;
   };
 }
 

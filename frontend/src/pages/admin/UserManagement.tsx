@@ -33,13 +33,6 @@ interface User {
   updatedAt: string;
 }
 
-interface PaginatedResponse {
-  users: User[];
-  pagination: {
-    currentPage: number;
-    totalPages: number;
-    totalCount: number;
-    limit: number;
   };
 }
 
