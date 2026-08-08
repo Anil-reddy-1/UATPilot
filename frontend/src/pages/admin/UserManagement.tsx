@@ -33,9 +33,6 @@ interface User {
   updatedAt: string;
 }
 
-  };
-}
-
 const roleConfig: Record<string, { label: string; color: string; icon: typeof Shield }> = {
   business_user: { label: "Business User", color: "bg-emerald-100 text-emerald-700 border-emerald-200", icon: Users },
   pm_ba: { label: "PM / BA", color: "bg-blue-100 text-blue-700 border-blue-200", icon: Shield },

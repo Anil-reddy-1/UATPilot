@@ -342,10 +342,12 @@ export function IssuesTabEnhanced() {
               Issues ({filteredAndSortedIssues.length})
             </CardTitle>
             {filteredAndSortedIssues.length > 0 && (
-              <Checkbox
+              <input
+                type="checkbox"
                 checked={selectedIssues.size === filteredAndSortedIssues.length}
-                onCheckedChange={toggleAllIssues}
+                onChange={toggleAllIssues}
                 aria-label="Select all issues"
+                className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
               />
             )}
           </div>
@@ -379,10 +381,11 @@ export function IssuesTabEnhanced() {
                     }`}
                   >
                     <div className="flex items-start gap-4">
-                      <Checkbox
+                      <input
+                        type="checkbox"
                         checked={selectedIssues.has(issue.id)}
-                        onCheckedChange={() => toggleIssueSelection(issue.id)}
-                        className="mt-1"
+                        onChange={() => toggleIssueSelection(issue.id)}
+                        className="mt-1 h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
                       />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-2 flex-wrap">
