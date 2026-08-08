@@ -8,6 +8,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
+import '@testing-library/jest-dom';
 import userEvent from '@testing-library/user-event';
 
 // Component code extracted for testing (simulates the status update select logic)
@@ -51,7 +52,7 @@ function StatusTransitionSelect({ currentStatus, onStatusChange, disabled }: Sta
 }
 
 describe('Status Transition Dropdown (State Machine UI)', () => {
-  let mockOnStatusChange: ReturnType<typeof vi.fn>;
+  let mockOnStatusChange: any;
 
   beforeEach(() => {
     mockOnStatusChange = vi.fn();
@@ -355,7 +356,7 @@ describe('Status Transition Dropdown (State Machine UI)', () => {
         );
 
         const select = screen.getByTestId('status-select');
-        const options = within(select).getAllByRole('option').map(opt => opt.value);
+        const options = within(select).getAllByRole('option').map(opt => (opt as HTMLOptionElement).value);
 
         if (valid) {
           expect(options).toContain(to);
@@ -385,7 +386,7 @@ describe('Status Transition Dropdown (State Machine UI)', () => {
         );
 
         const select = screen.getByTestId('status-select');
-        const options = within(select).getAllByRole('option').map(opt => opt.value);
+        const options = within(select).getAllByRole('option').map(opt => (opt as HTMLOptionElement).value);
 
         // issue_raised should only appear as current status, never as transition option
         if (status === 'issue_raised') {
@@ -418,7 +419,7 @@ describe('Status Transition Dropdown (State Machine UI)', () => {
         const select = screen.getByTestId('status-select');
         const options = within(select).getAllByRole('option');
 
-        expect(options[0].value).toBe(status);
+        expect((options[0] as HTMLOptionElement).value).toBe(status);
         expect(options[0].textContent).toContain('(current)');
 
         unmount();
