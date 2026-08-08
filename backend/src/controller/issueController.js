@@ -237,10 +237,34 @@ async function retryJiraSync(req, res, next) {
   }
 }
 
+async function enhanceIssue(req, res, next) {
+  try {
+    const { text } = req.body;
+    
+    if (!text || text.trim() === '') {
+      return responseUtil.error(res, {
+        code: 'VALIDATION_ERROR',
+        message: 'Text is required for enhancement',
+      });
+    }
+
+    const geminiService = require('../services/geminiService');
+    const enhancedText = await geminiService.enhanceIssueDescription(text);
+
+    return responseUtil.success(res, {
+      message: 'Issue description enhanced successfully',
+      data: { enhancedText },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
 module.exports = {
   reportIssue,
   listIssues,
   getIssue,
   getChecklistItemIssues,
   retryJiraSync,
+  enhanceIssue,
 };

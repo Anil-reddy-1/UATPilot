@@ -1,3 +1,5 @@
+import { useState, useEffect } from "react";
+import { api } from "../../utils/api";
 import { useAuth } from "../../context/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -72,16 +74,49 @@ const quickActions = [
   },
 ];
 
-const stats = [
-  { label: "Total Users",       value: "—", icon: Users,    color: "text-blue-600",   bg: "bg-blue-50" },
-  { label: "Active Checklists", value: "—", icon: Activity,  color: "text-violet-600", bg: "bg-violet-50" },
-  { label: "System Health",     value: "OK",icon: Cpu,       color: "text-emerald-600",bg: "bg-emerald-50" },
-  { label: "Audit Events",      value: "—", icon: ScrollText,color: "text-amber-600",  bg: "bg-amber-50" },
-];
-
 export function AdminDashboard() {
   const { profile } = useAuth();
   const navigate = useNavigate();
+
+  const [totalUsers, setTotalUsers] = useState<string>("—");
+  const [activeChecklists, setActiveChecklists] = useState<string>("—");
+  const [auditEvents, setAuditEvents] = useState<string>("—");
+  const [healthStatus, setHealthStatus] = useState<string>("Checking...");
+
+  useEffect(() => {
+    const fetchStats = async () => {
+      try {
+        const [statsRes, healthRes] = await Promise.allSettled([
+          api.getAdminStats(),
+          api.getHealth()
+        ]);
+
+        if (statsRes.status === "fulfilled" && statsRes.value.success) {
+          const stats = statsRes.value.data;
+          setTotalUsers(stats.totalUsers.toString());
+          setActiveChecklists(stats.activeChecklists.toString());
+          setAuditEvents(stats.auditEvents.toString());
+        }
+        
+        if (healthRes.status === "fulfilled") {
+          setHealthStatus("OK");
+        } else {
+          setHealthStatus("Degraded");
+        }
+      } catch (err) {
+        console.error("Failed to fetch dashboard stats", err);
+      }
+    };
+
+    fetchStats();
+  }, []);
+
+  const stats = [
+    { label: "Total Users",       value: totalUsers, icon: Users,    color: "text-blue-600",   bg: "bg-blue-50" },
+    { label: "Active Checklists", value: activeChecklists, icon: Activity,  color: "text-violet-600", bg: "bg-violet-50" },
+    { label: "System Health",     value: healthStatus, icon: Cpu,       color: healthStatus === 'OK' ? "text-emerald-600" : "text-rose-600", bg: healthStatus === 'OK' ? "bg-emerald-50" : "bg-rose-50" },
+    { label: "Audit Events",      value: auditEvents, icon: ScrollText,color: "text-amber-600",  bg: "bg-amber-50" },
+  ];
 
   return (
     <div className="p-6 space-y-6 max-w-6xl mx-auto">

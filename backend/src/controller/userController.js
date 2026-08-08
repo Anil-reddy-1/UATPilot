@@ -112,6 +112,25 @@ async function updateUser(req, res, next) {
 }
 
 /**
+ * PATCH /api/users/:id/role
+ * Update user role
+ */
+async function updateUserRole(req, res, next) {
+  try {
+    const { id } = req.params;
+    const { role } = req.body;
+    const updatedUser = await userService.updateUserRole(id, role, req.user);
+
+    return response.success(res, {
+      data: updatedUser,
+      message: 'User role updated successfully',
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+/**
  * DELETE /api/users/:id
  * Delete user profile
  */
@@ -136,5 +155,6 @@ module.exports = {
   syncUser,
   createUser,
   updateUser,
+  updateUserRole,
   deleteUser,
 };

@@ -234,6 +234,29 @@ async function syncIssueStatusFromJira(issueId, newJiraStatus, jiraStatusCategor
     status: newInternalStatus,
   });
 
+  // If issue transitioned to resolved, update checklist and notify
+  if (newInternalStatus === 'resolved' && issue.status !== 'resolved') {
+    const checklistModel = require('../models/checklistModel');
+    const notificationService = require('./notificationService');
+    
+    // Update checklist item to in_progress
+    if (issue.checklistItemId) {
+      await checklistModel.updateChecklistItem(issue.checklistItemId, { status: 'in_progress' });
+    }
+    
+    // Notify reporter
+    if (issue.reportedBy) {
+      await notificationService.createNotification({
+        userId: issue.reportedBy,
+        title: 'Issue Resolved',
+        message: `Your issue "${issue.summary || issue.jiraIssueKey}" has been marked as Done in Jira. The checklist item is back in progress.`,
+        type: 'issue_resolved',
+        relatedEntityType: 'issue',
+        relatedEntityId: issue.id,
+      });
+    }
+  }
+
   // Create audit log entry
   await auditLogModel.createAuditLog({
     actorId: null, // System action

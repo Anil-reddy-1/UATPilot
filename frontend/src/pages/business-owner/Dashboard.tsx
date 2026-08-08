@@ -48,14 +48,15 @@ function greeting() {
 export function BusinessOwnerDashboard() {
   const { profile } = useAuth();
   const [checklists, setChecklists] = useState<ChecklistProgress[]>([]);
+  const [stats, setStats] = useState({ activeReleases: 0, avgCompletion: 0, pendingApprovals: 0, openIssues: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    fetchActiveChecklists();
+    fetchData();
   }, []);
 
-  const fetchActiveChecklists = async () => {
+  const fetchData = async () => {
     try {
       setLoading(true);
       setError("");
@@ -85,8 +86,13 @@ export function BusinessOwnerDashboard() {
       }
       
       setChecklists(checklistsData);
+      
+      const statsRes = await api.getBusinessOwnerStats();
+      if (statsRes.success) {
+        setStats(statsRes.data);
+      }
     } catch (error: any) {
-      setError(error.message || "Failed to load checklists");
+      setError(error.message || "Failed to load dashboard data");
       setChecklists([]);
     } finally {
       setLoading(false);
@@ -107,10 +113,10 @@ export function BusinessOwnerDashboard() {
       {/* Stat cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: "Active Releases",   value: checklists.length, icon: BarChart3,     color: "text-blue-600",   bg: "bg-blue-50" },
-          { label: "Avg. Completion",    value: "—%",              icon: TrendingUp,    color: "text-violet-600", bg: "bg-violet-50" },
-          { label: "Pending Approvals",  value: 0,                 icon: CheckSquare,   color: "text-emerald-600",bg: "bg-emerald-50" },
-          { label: "Open Issues",        value: 0,                 icon: Bug,            color: "text-rose-600",   bg: "bg-rose-50" },
+          { label: "Active Releases",   value: stats.activeReleases, icon: BarChart3,     color: "text-blue-600",   bg: "bg-blue-50" },
+          { label: "Avg. Completion",    value: `${stats.avgCompletion}%`, icon: TrendingUp,    color: "text-violet-600", bg: "bg-violet-50" },
+          { label: "Pending Approvals",  value: stats.pendingApprovals, icon: CheckSquare,   color: "text-emerald-600",bg: "bg-emerald-50" },
+          { label: "Open Issues",        value: stats.openIssues,       icon: Bug,            color: "text-rose-600",   bg: "bg-rose-50" },
         ].map((s) => (
           <Card key={s.label} className="stat-card-accent">
             <CardContent className="pt-4 pb-4">

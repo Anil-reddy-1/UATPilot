@@ -74,6 +74,7 @@ function greeting() {
 export function BusinessUserDashboard() {
   const { profile } = useAuth();
   const [items, setItems] = useState<ChecklistItem[]>([]);
+  const [stats, setStats] = useState({ total: 0, pending: 0, inProgress: 0, completed: 0, blocked: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -93,10 +94,16 @@ export function BusinessUserDashboard() {
     try {
       setLoading(true);
       setError("");
-      const response = await api.getMyItems();
-      setItems(response.data || []);
+      const [itemsRes, statsRes] = await Promise.all([
+        api.getMyItems(),
+        api.getBusinessUserStats()
+      ]);
+      setItems(itemsRes.data || []);
+      if (statsRes.success) {
+        setStats(statsRes.data);
+      }
     } catch (error: any) {
-      setError(error.message || "Failed to load checklist items");
+      setError(error.message || "Failed to load dashboard data");
       setItems([]);
     } finally {
       setLoading(false);
@@ -136,15 +143,6 @@ export function BusinessUserDashboard() {
     return new Date(d).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
   };
 
-  // Stat counts
-  const counts = {
-    total: items.length,
-    pending: items.filter(i => i.status === "pending").length,
-    in_progress: items.filter(i => i.status === "in_progress").length,
-    completed: items.filter(i => i.status === "completed").length,
-    blocked: items.filter(i => i.status === "blocked").length,
-  };
-
   return (
     <div className="p-6 space-y-6 max-w-6xl mx-auto">
       {/* Header */}
@@ -159,10 +157,10 @@ export function BusinessUserDashboard() {
       {/* Stat cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: "Assigned Tasks",  value: counts.total,       icon: ClipboardList,  color: "text-blue-600",   bg: "bg-blue-50" },
-          { label: "In Progress",     value: counts.in_progress, icon: CircleDot,       color: "text-violet-600", bg: "bg-violet-50" },
-          { label: "Completed",       value: counts.completed,   icon: CheckCircle2,    color: "text-emerald-600",bg: "bg-emerald-50" },
-          { label: "Blocked",         value: counts.blocked,     icon: AlertTriangle,   color: "text-amber-600",  bg: "bg-amber-50" },
+          { label: "Assigned to Me", value: stats.total, icon: ClipboardList, color: "text-blue-600", bg: "bg-blue-50" },
+          { label: "Pending",        value: stats.pending, icon: Clock, color: "text-slate-600", bg: "bg-slate-50" },
+          { label: "In Progress",    value: stats.inProgress, icon: CircleDot, color: "text-blue-600", bg: "bg-blue-50" },
+          { label: "Blocked/Issues", value: stats.blocked, icon: AlertTriangle, color: "text-amber-600", bg: "bg-amber-50" },
         ].map((s) => (
           <Card key={s.label} className="stat-card-accent">
             <CardContent className="pt-4 pb-4">

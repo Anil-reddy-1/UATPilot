@@ -28,6 +28,9 @@ router.post('/', authenticate, requireRole('admin'), validateCreateUser, userCon
 // Update user profile by ID (Self or Admin access)
 router.put('/:id', authenticate, requireSelfOrAdmin('id'), validateUpdateUser, userController.updateUser);
 
+// Update user role (Admin only)
+router.patch('/:id/role', authenticate, requireRole('admin'), userController.updateUserRole);
+
 // Delete user by ID (Admin only)
 router.delete('/:id', authenticate, requireRole('admin'), userController.deleteUser);
 

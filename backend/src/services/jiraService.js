@@ -28,7 +28,7 @@ function createJiraClient() {
   const auth = Buffer.from(`${config.jira.apiEmail}:${config.jira.apiToken}`).toString('base64');
 
   return axios.create({
-    baseURL: `${config.jira.baseUrl}/rest/api/3`,
+    baseURL: `${config.jira.baseUrl}/rest/api/2`,
     headers: {
       'Authorization': `Basic ${auth}`,
       'Content-Type': 'application/json',
@@ -150,7 +150,7 @@ async function createJiraIssue(issueData) {
       summary,
       description: formattedDescription,
       issuetype: {
-        name: 'Bug', // Standard issue type - using Bug per assumption
+        name: 'Task', // Standard issue type universally supported
       },
       priority: {
         name: priority,
@@ -288,7 +288,7 @@ async function getJiraIssueStatusBulk(issueKeys) {
       issueCount: issueKeys.length,
     });
 
-    const response = await client.get('/search', {
+    const response = await client.get('/search/jql', {
       params: {
         jql,
         fields: 'status,updated',

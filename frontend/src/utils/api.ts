@@ -63,6 +63,25 @@ export const api = {
   // User endpoints
   syncUser: () => fetchWithAuth("/api/users/sync", { method: "POST" }),
   getMe: () => fetchWithAuth("/api/users/me", { method: "GET" }),
+  updateUserRole: (id: string, role: string) => 
+    fetchWithAuth(`/api/users/${id}/role`, { 
+      method: "PATCH", 
+      body: JSON.stringify({ role }) 
+    }),
+
+  // Notification endpoints
+  getNotifications: (params?: { limit?: number; offset?: number }) => 
+    fetchWithAuth(`/api/v1/notifications${params ? `?${new URLSearchParams(params as any)}` : ''}`, { method: "GET" }),
+  markNotificationRead: (id: string) => 
+    fetchWithAuth(`/api/v1/notifications/${id}/read`, { method: "PATCH" }),
+  markAllNotificationsRead: () => 
+    fetchWithAuth("/api/v1/notifications/read-all", { method: "PATCH" }),
+  
+  // Stats endpoints
+  getAdminStats: () => fetchWithAuth("/api/v1/stats/admin", { method: "GET" }),
+  getPmBaStats: () => fetchWithAuth("/api/v1/stats/pm-ba", { method: "GET" }),
+  getBusinessOwnerStats: () => fetchWithAuth("/api/v1/stats/business-owner", { method: "GET" }),
+  getBusinessUserStats: () => fetchWithAuth("/api/v1/stats/business-user", { method: "GET" }),
 
   // BRD endpoints
   uploadBrd: (formData: FormData) => fetchWithAuthMultipart("/api/v1/brds", formData),
@@ -161,6 +180,11 @@ export const api = {
     const queryString = query.toString();
     return fetchWithAuth(`/api/v1/issues${queryString ? `?${queryString}` : ""}`);
   },
+  enhanceIssue: (text: string) => 
+    fetchWithAuth("/api/v1/issues/enhance", {
+      method: "POST",
+      body: JSON.stringify({ text })
+    }),
   getIssue: (id: string) => fetchWithAuth(`/api/v1/issues/${id}`),
   getChecklistItemIssues: (checklistItemId: string) =>
     fetchWithAuth(`/api/v1/checklist-items/${checklistItemId}/issues`),

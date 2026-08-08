@@ -8,6 +8,7 @@ import { Signup } from "./pages/Signup";
 import { ForgotPassword } from "./pages/ForgotPassword";
 import { Unauthorized } from "./pages/Unauthorized";
 import { BusinessUserDashboard } from "./pages/business-user/Dashboard";
+import { Notifications } from "./pages/business-user/Notifications";
 import { PmBaDashboard } from "./pages/pm-ba/Dashboard";
 import { ChecklistReview } from "./pages/pm-ba/ChecklistReview";
 import { SignoffReview as PmBaSignoffReview } from "./pages/pm-ba/SignoffReview";
@@ -69,6 +70,14 @@ function App() {
               element={
                 <ProtectedRoute allowedRoles={["business_user"]}>
                   <BusinessUserDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/dashboard/business-user/notifications"
+              element={
+                <ProtectedRoute allowedRoles={["business_user"]}>
+                  <Notifications />
                 </ProtectedRoute>
               }
             />

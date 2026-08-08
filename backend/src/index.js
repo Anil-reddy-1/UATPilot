@@ -9,10 +9,12 @@ const { errorHandler, notFoundHandler } = require("./middleware/errorHandler.js"
 const { success } = require("./utils/response.js");
 const userRoutes = require("./routes/user.routes.js");
 const brdRoutes = require("./routes/brd.routes.js");
+const statsRoutes = require("./routes/stats.routes.js");
 const checklistRoutes = require("./routes/checklist.routes.js");
 const issueRoutes = require("./routes/issue.routes.js");
 const signoffRoutes = require("./routes/signoff.routes.js");
 const auditLogRoutes = require("./routes/auditLog.routes.js");
+const notificationRoutes = require("./routes/notification.routes.js");
 const logger = require("./utils/logger");
 
 dotenv.config();
@@ -38,6 +40,8 @@ app.use("/api/v1", checklistRoutes);
 app.use("/api/v1", issueRoutes);
 app.use("/api/v1", signoffRoutes);
 app.use("/api/v1/audit-logs", auditLogRoutes);
+app.use("/api/v1/stats", statsRoutes);
+app.use("/api/v1/notifications", notificationRoutes);
 
 // Root Health / DB Connection Test
 app.get("/", async (req, res) => {

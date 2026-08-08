@@ -257,8 +257,55 @@ function getModelName() {
   return config.gemini.model;
 }
 
+/**
+ * Enhance issue description using Gemini 2.5 Flash
+ * @param {string} text - The raw issue description
+ * @returns {Promise<string>} - The enhanced description
+ */
+async function enhanceIssueDescription(text) {
+  if (!genAI) {
+    throw new Error('Gemini AI not initialized');
+  }
+  const startTime = Date.now();
+  logger.info('Gemini: Starting issue description enhancement', { textLength: text.length });
+
+  try {
+    // Explicitly use gemini-2.5-flash for this quick task
+    const flashModel = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
+    
+    const prompt = `You are a professional QA engineer. Your task is to enhance the following issue description reported by a business user during User Acceptance Testing (UAT).
+    
+Make the description clear, professional, and well-structured. Correct any grammar or spelling mistakes.
+If applicable, format the output with headers like "Issue Description", "Steps to Reproduce", "Expected Result", and "Actual Result" based on the provided text.
+
+OUTPUT INSTRUCTIONS:
+- Return ONLY the enhanced description.
+- DO NOT use markdown code fences (like \`\`\` or \`\`\`markdown).
+- DO NOT include any conversational preamble or postscript.
+
+Original Issue Description:
+${text}`;
+
+    const result = await flashModel.generateContent(prompt);
+    const enhancedText = result.response.text().trim();
+    
+    // Fallback cleanup in case it returns markdown fences anyway
+    const cleanedText = enhancedText
+      .replace(/^```(markdown)?\s*/i, '')
+      .replace(/\s*```$/, '')
+      .trim();
+      
+    logger.info('Gemini: Enhanced issue description', { duration: Date.now() - startTime });
+    return cleanedText;
+  } catch (error) {
+    logger.error('Gemini: Failed to enhance issue description', { error: error.message });
+    throw error;
+  }
+}
+
 module.exports = {
   generateChecklist,
+  enhanceIssueDescription,
   getModelName,
   initializeGemini,
 };

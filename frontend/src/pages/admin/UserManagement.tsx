@@ -49,6 +49,9 @@ export function UserManagement() {
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
+  const [editingUserId, setEditingUserId] = useState<string | null>(null);
+  const [newRole, setNewRole] = useState<string>("");
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
   const limit = 20;
 
   useEffect(() => {
@@ -76,6 +79,25 @@ export function UserManagement() {
       setError(error.message || "Failed to fetch users");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleEditRole = (user: User) => {
+    setEditingUserId(user.id);
+    setNewRole(user.role);
+  };
+
+  const handleSaveRole = async (userId: string) => {
+    if (!newRole) return;
+    setUpdatingId(userId);
+    try {
+      await api.updateUserRole(userId, newRole);
+      setEditingUserId(null);
+      fetchUsers();
+    } catch (err: any) {
+      alert(`Failed to update role: ${err.message}`);
+    } finally {
+      setUpdatingId(null);
     }
   };
 
@@ -267,9 +289,23 @@ export function UserManagement() {
                             </div>
                           </td>
                           <td className="py-3">
-                            <Badge variant="secondary" className={roleInfo.color}>
-                              {roleInfo.label}
-                            </Badge>
+                            {editingUserId === user.id ? (
+                              <Select value={newRole} onValueChange={setNewRole}>
+                                <SelectTrigger className="w-[160px] h-8">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="business_user">Business User</SelectItem>
+                                  <SelectItem value="pm_ba">PM / BA</SelectItem>
+                                  <SelectItem value="business_owner">Business Owner</SelectItem>
+                                  <SelectItem value="admin">Admin</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            ) : (
+                              <Badge variant="secondary" className={roleInfo.color}>
+                                {roleInfo.label}
+                              </Badge>
+                            )}
                           </td>
                           <td className="py-3">
                             <div className="flex items-center gap-1.5 text-muted-foreground">
@@ -278,9 +314,33 @@ export function UserManagement() {
                             </div>
                           </td>
                           <td className="py-3">
-                            <Button size="sm" variant="outline" disabled>
-                              Edit Role
-                            </Button>
+                            {editingUserId === user.id ? (
+                              <div className="flex gap-2">
+                                <Button 
+                                  size="sm" 
+                                  onClick={() => handleSaveRole(user.id)}
+                                  disabled={updatingId === user.id}
+                                >
+                                  {updatingId === user.id ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save"}
+                                </Button>
+                                <Button 
+                                  size="sm" 
+                                  variant="outline" 
+                                  onClick={() => setEditingUserId(null)}
+                                  disabled={updatingId === user.id}
+                                >
+                                  Cancel
+                                </Button>
+                              </div>
+                            ) : (
+                              <Button 
+                                size="sm" 
+                                variant="outline" 
+                                onClick={() => handleEditRole(user)}
+                              >
+                                Edit Role
+                              </Button>
+                            )}
                           </td>
                         </tr>
                       );

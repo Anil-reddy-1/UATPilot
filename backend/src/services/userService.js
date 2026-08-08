@@ -241,11 +241,46 @@ async function deleteUserProfile(id, currentUser) {
   return result;
 }
 
+/**
+ * Update user role (admin only)
+ */
+async function updateUserRole(id, role, currentUser) {
+  const targetUser = await getUserById(id);
+
+  if (!role || !['admin', 'pm_ba', 'business_owner', 'business_user'].includes(role)) {
+    throw new BadRequestError('Invalid role specified.');
+  }
+
+  // Prevent changing own role
+  if (currentUser && currentUser.uid === targetUser.firebaseUid) {
+    throw new BadRequestError('Cannot change your own role.');
+  }
+
+  const result = await userModel.updateUserRole(targetUser.id, role);
+
+  // Audit log entry for role update
+  await auditLogModel.createAuditLog({
+    actorId: currentUser?.uid || currentUser?.id || null,
+    action: 'user.role_updated',
+    entityType: 'user',
+    entityId: targetUser.id,
+    metadata: {
+      targetUserId: targetUser.id,
+      oldRole: targetUser.role,
+      newRole: role,
+      updatedBy: currentUser?.email || 'system',
+    },
+  });
+
+  return result;
+}
+
 module.exports = {
   getUsers,
   getUserById,
   getOrCreateFirebaseUser,
   registerUser,
   updateUserProfile,
+  updateUserRole,
   deleteUserProfile,
 };

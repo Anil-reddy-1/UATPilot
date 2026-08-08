@@ -36,6 +36,7 @@ import {
   BarChart3,
   LogOut,
   ChevronDown,
+  Bell,
 } from "lucide-react";
 
 /* ── Nav items per role ── */
@@ -45,6 +46,7 @@ const navByRole: Record<string, NavItem[]> = {
   business_user: [
     { label: "Dashboard",   icon: LayoutDashboard, href: "/dashboard/business-user" },
     { label: "My Tasks",    icon: ClipboardList,   href: "/dashboard/business-user" },
+    { label: "Notifications",icon: Bell,            href: "/dashboard/business-user/notifications" },
   ],
   pm_ba: [
     { label: "Dashboard",  icon: LayoutDashboard, href: "/dashboard/pm-ba" },

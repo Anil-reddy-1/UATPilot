@@ -63,6 +63,9 @@ router.get(
   issueController.listIssues
 );
 
+// Enhance issue description with AI
+router.post('/issues/enhance', authenticate, issueController.enhanceIssue);
+
 /**
  * GET /api/v1/issues/:id
  * Get a single issue by ID

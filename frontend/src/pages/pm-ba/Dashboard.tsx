@@ -59,18 +59,25 @@ export function PmBaDashboard() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
   const [releaseName, setReleaseName] = useState("");
+  const [stats, setStats] = useState({ totalBrds: 0, readyForChecklist: 0, processed: 0, failed: 0 });
 
   useEffect(() => {
-    fetchBrds();
+    fetchData();
   }, []);
 
-  const fetchBrds = async () => {
+  const fetchData = async () => {
     try {
       setLoading(true);
-      const response = await api.getBrds({ page: 1, limit: 50 });
-      setBrds(response.data);
+      const [brdsRes, statsRes] = await Promise.all([
+        api.getBrds({ page: 1, limit: 50 }),
+        api.getPmBaStats()
+      ]);
+      setBrds(brdsRes.data);
+      if (statsRes.success) {
+        setStats(statsRes.data);
+      }
     } catch (error: any) {
-      console.error("Failed to fetch BRDs:", error);
+      console.error("Failed to fetch dashboard data:", error);
     } finally {
       setLoading(false);
     }
@@ -117,7 +124,7 @@ export function PmBaDashboard() {
       setReleaseName("");
       const fileInput = document.getElementById("file-input") as HTMLInputElement;
       if (fileInput) fileInput.value = "";
-      fetchBrds();
+      fetchData();
       setTimeout(() => setUploadSuccess(""), 3000);
     } catch (error: any) {
       setUploadError(error.message || "Failed to upload BRD");
@@ -158,10 +165,10 @@ export function PmBaDashboard() {
       {/* Stat cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: "Total BRDs",        value: brds.length, icon: FileText,     color: "text-blue-600",   bg: "bg-blue-50" },
-          { label: "Ready for Checklist",value: brds.filter(b => b.status === "uploaded").length, icon: ClipboardList, color: "text-violet-600", bg: "bg-violet-50" },
-          { label: "Processed",          value: brds.filter(b => b.status === "processed").length, icon: CheckCircle2,  color: "text-emerald-600",bg: "bg-emerald-50" },
-          { label: "Failed",             value: brds.filter(b => b.status === "failed").length, icon: AlertCircle,   color: "text-rose-600",   bg: "bg-rose-50" },
+          { label: "Total BRDs",        value: stats.totalBrds,         icon: FileText,     color: "text-blue-600",   bg: "bg-blue-50" },
+          { label: "Ready for Checklist",value: stats.readyForChecklist, icon: ClipboardList, color: "text-violet-600", bg: "bg-violet-50" },
+          { label: "Processed",          value: stats.processed,         icon: CheckCircle2,  color: "text-emerald-600",bg: "bg-emerald-50" },
+          { label: "Failed",             value: stats.failed,            icon: AlertCircle,   color: "text-rose-600",   bg: "bg-rose-50" },
         ].map((s) => (
           <Card key={s.label} className="stat-card-accent">
             <CardContent className="pt-4 pb-4">

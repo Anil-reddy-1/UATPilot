@@ -170,6 +170,20 @@ async function deleteUser(id) {
   return mapUserRow(result.rows[0]);
 }
 
+/**
+ * Update user role
+ */
+async function updateUserRole(id, role) {
+  const query = `
+    UPDATE users 
+    SET role = $2, updated_at = CURRENT_TIMESTAMP 
+    WHERE id = $1 
+    RETURNING *;
+  `;
+  const result = await pool.query(query, [id, role.toLowerCase()]);
+  return mapUserRow(result.rows[0]);
+}
+
 module.exports = {
   createUser,
   findUserById,
@@ -177,6 +191,7 @@ module.exports = {
   findUserByEmail,
   findAllUsers,
   updateUser,
+  updateUserRole,
   upsertFirebaseUser,
   deleteUser,
 };

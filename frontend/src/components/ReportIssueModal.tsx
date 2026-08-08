@@ -6,6 +6,7 @@
 
 import { useState } from "react";
 import { api } from "../utils/api";
+import { Sparkles, Loader2 } from "lucide-react";
 
 interface ReportIssueModalProps {
   checklistItemId: string;
@@ -23,7 +24,28 @@ export function ReportIssueModal({
   const [description, setDescription] = useState("");
   const [severity, setSeverity] = useState<"low" | "medium" | "high" | "critical">("medium");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isEnhancing, setIsEnhancing] = useState(false);
   const [error, setError] = useState("");
+
+  const handleEnhance = async () => {
+    if (!description.trim()) {
+      setError("Please write some text to enhance.");
+      return;
+    }
+    
+    try {
+      setIsEnhancing(true);
+      setError("");
+      const response = await api.enhanceIssue(description);
+      if (response.success && response.data?.enhancedText) {
+        setDescription(response.data.enhancedText);
+      }
+    } catch (err: any) {
+      setError(err.message || "Failed to enhance description");
+    } finally {
+      setIsEnhancing(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -110,7 +132,32 @@ export function ReportIssueModal({
             </div>
 
             <div className="form-group">
-              <label className="form-label">Issue Description *</label>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                <label className="form-label" style={{ marginBottom: 0 }}>Issue Description *</label>
+                <button
+                  type="button"
+                  onClick={handleEnhance}
+                  disabled={isEnhancing || !description.trim() || isSubmitting}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '4px 12px',
+                    fontSize: 12,
+                    fontWeight: 500,
+                    borderRadius: 'var(--radius)',
+                    background: 'var(--primary-bg)',
+                    color: 'var(--primary)',
+                    border: '1px solid var(--primary)',
+                    cursor: (isEnhancing || !description.trim() || isSubmitting) ? 'not-allowed' : 'pointer',
+                    opacity: (isEnhancing || !description.trim() || isSubmitting) ? 0.6 : 1,
+                    transition: 'all 0.2s',
+                  }}
+                >
+                  {isEnhancing ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+                  {isEnhancing ? "Enhancing..." : "Enhance with AI"}
+                </button>
+              </div>
               <textarea
                 className="form-input"
                 value={description}
