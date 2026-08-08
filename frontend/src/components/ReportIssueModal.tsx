@@ -81,7 +81,7 @@ export function ReportIssueModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
           <div className="modal-body">
             {error && (
               <div className="alert alert-error" style={{ marginBottom: 16 }}>

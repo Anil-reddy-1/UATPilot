@@ -22,7 +22,7 @@ const logger = require('../utils/logger');
  */
 function createJiraClient() {
   if (!config.jira.baseUrl || !config.jira.apiEmail || !config.jira.apiToken) {
-    throw new Error('Jira configuration incomplete: JIRA_BASE_URL, JIRA_API_EMAIL, and JIRA_API_TOKEN are required');
+    throw new Error('Jira configuration incomplete: JIRA_BASE_URL, JIRA_EMAIL, and JIRA_API_TOKEN are required');
   }
 
   const auth = Buffer.from(`${config.jira.apiEmail}:${config.jira.apiToken}`).toString('base64');
@@ -203,7 +203,7 @@ async function createJiraIssue(issueData) {
     if (statusCode === 400) {
       throw new Error(`Jira API validation error: ${JSON.stringify(errorMessage)}`);
     } else if (statusCode === 401 || statusCode === 403) {
-      throw new Error('Jira authentication failed - check JIRA_API_EMAIL and JIRA_API_TOKEN');
+      throw new Error('Jira authentication failed - check JIRA_EMAIL and JIRA_API_TOKEN');
     } else if (statusCode === 404) {
       throw new Error(`Jira project '${config.jira.projectKey}' not found`);
     }

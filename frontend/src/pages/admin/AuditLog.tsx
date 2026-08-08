@@ -113,10 +113,10 @@ export function AuditLog() {
       if (actionFilter !== "all") params.action = actionFilter;
 
       const response = await api.getAuditLogs(params);
-      setLogs(response.data.logs || []);
-      if (response.data.pagination) {
-        setTotalPages(response.data.pagination.totalPages);
-        setTotalCount(response.data.pagination.totalCount);
+      setLogs(response.data || []);
+      if (response.meta?.pagination) {
+        setTotalPages(response.meta.pagination.totalPages);
+        setTotalCount(response.meta.pagination.total);
       }
     } catch (error: any) {
       setError(error.message || "Failed to fetch audit logs");

@@ -6,7 +6,7 @@
 
 const issueService = require('../services/issueService');
 const checklistModel = require('../models/checklistModel');
-const { successResponse } = require('../utils/response');
+const responseUtil = require('../utils/response');
 const { AppError } = require('../utils/error');
 const logger = require('../utils/logger');
 
@@ -19,7 +19,7 @@ async function reportIssue(req, res, next) {
   try {
     const checklistItemId = req.params.id;
     const { description, severity = 'medium' } = req.body;
-    const userId = req.user.uid;
+    const userId = req.user.id;
     const userRole = req.user.role;
 
     // Validate required fields
@@ -72,7 +72,7 @@ async function reportIssue(req, res, next) {
       response.warning = 'Issue was saved locally but Jira sync failed. It will be retried automatically.';
     }
 
-    return successResponse(res, response, 'Issue reported successfully', 201);
+    return responseUtil.created(res, { data: response, message: 'Issue reported successfully' });
   } catch (error) {
     next(error);
   }
@@ -110,9 +110,11 @@ async function listIssues(req, res, next) {
 
     const issues = await issueService.listIssues(filters);
 
-    return successResponse(res, {
-      issues,
-      count: issues.length,
+    return responseUtil.success(res, {
+      data: {
+        issues,
+        count: issues.length,
+      }
     });
   } catch (error) {
     next(error);
@@ -127,7 +129,7 @@ async function listIssues(req, res, next) {
 async function getIssue(req, res, next) {
   try {
     const issueId = req.params.id;
-    const userId = req.user.uid;
+    const userId = req.user.id;
     const userRole = req.user.role;
 
     const issue = await issueService.getIssueById(issueId);
@@ -137,7 +139,7 @@ async function getIssue(req, res, next) {
       throw new AppError('You can only view issues you reported', 403);
     }
 
-    return successResponse(res, { issue });
+    return responseUtil.success(res, { data: { issue } });
   } catch (error) {
     next(error);
   }
@@ -151,7 +153,7 @@ async function getIssue(req, res, next) {
 async function getChecklistItemIssues(req, res, next) {
   try {
     const checklistItemId = req.params.id;
-    const userId = req.user.uid;
+    const userId = req.user.id;
     const userRole = req.user.role;
 
     // Verify checklist item exists
@@ -169,14 +171,16 @@ async function getChecklistItemIssues(req, res, next) {
 
     const issues = await issueService.listIssues({ checklistItemId });
 
-    return successResponse(res, {
-      issues,
-      count: issues.length,
-      checklistItem: {
-        id: checklistItem.id,
-        description: checklistItem.description,
-        status: checklistItem.status,
-      },
+    return responseUtil.success(res, {
+      data: {
+        issues,
+        count: issues.length,
+        checklistItem: {
+          id: checklistItem.id,
+          description: checklistItem.description,
+          status: checklistItem.status,
+        },
+      }
     });
   } catch (error) {
     next(error);
@@ -192,7 +196,7 @@ async function getChecklistItemIssues(req, res, next) {
 async function retryJiraSync(req, res, next) {
   try {
     const issueId = req.params.id;
-    const actorId = req.user.uid;
+    const actorId = req.user.id;
 
     logger.info('Manual Jira sync retry requested', {
       issueId,
@@ -204,14 +208,20 @@ async function retryJiraSync(req, res, next) {
 
     // Return appropriate status based on result
     if (result.retryResult === 'success') {
-      return successResponse(res, {
-        issue: result,
-        jiraIssueKey: result.jiraIssueKey,
-      }, 'Jira sync retry successful');
+      return responseUtil.success(res, {
+        data: {
+          issue: result,
+          jiraIssueKey: result.jiraIssueKey,
+        },
+        message: 'Jira sync retry successful'
+      });
     } else if (result.retryResult === 'already_synced') {
-      return successResponse(res, {
-        issue: result,
-      }, result.message);
+      return responseUtil.success(res, {
+        data: {
+          issue: result,
+        },
+        message: result.message
+      });
     } else {
       // Sync failed again
       return res.status(502).json({

@@ -104,7 +104,8 @@ export function ChecklistReview() {
   const fetchBusinessUsers = async () => {
     try {
       const response = await api.getUsers({ role: "business_user", limit: 100 });
-      setBusinessUsers(response.data.users || []);
+      console.log("Business users API response:", response);
+      setBusinessUsers(response.data || []);
     } catch (error: any) {
       console.error("Failed to fetch business users:", error);
     }

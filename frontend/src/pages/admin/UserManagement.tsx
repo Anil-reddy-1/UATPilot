@@ -77,10 +77,10 @@ export function UserManagement() {
         params.role = roleFilter;
       }
       const response = await api.getUsers(params);
-      setUsers(response.data.users || []);
-      if (response.data.pagination) {
-        setTotalPages(response.data.pagination.totalPages);
-        setTotalCount(response.data.pagination.totalCount);
+      setUsers(response.data || []);
+      if (response.meta?.pagination) {
+        setTotalPages(response.meta.pagination.totalPages);
+        setTotalCount(response.meta.pagination.total);
       }
     } catch (error: any) {
       setError(error.message || "Failed to fetch users");

@@ -42,7 +42,7 @@ const config = {
     baseUrl: process.env.JIRA_BASE_URL,
     projectKey: process.env.JIRA_PROJECT_KEY,
     uatLabel: process.env.JIRA_UAT_LABEL || 'uat-origin',
-    apiEmail: process.env.JIRA_API_EMAIL,
+    apiEmail: process.env.JIRA_EMAIL,
     apiToken: process.env.JIRA_API_TOKEN,
     pollIntervalMs: process.env.JIRA_POLL_INTERVAL_MS 
       ? parseInt(process.env.JIRA_POLL_INTERVAL_MS, 10) 
