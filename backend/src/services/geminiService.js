@@ -1,14 +1,14 @@
 /**
  * Gemini AI Service
  * Converts BRD/AC text into business-readable UAT checklists
- * 
+ *
  * High hallucination-risk module - uses defensive prompt design and validation
  */
 
-const { GoogleGenerativeAI } = require('@google/generative-ai');
-const Joi = require('joi');
-const config = require('../config/env');
-const logger = require('../utils/logger');
+const { GoogleGenerativeAI } = require("@google/generative-ai");
+const Joi = require("joi");
+const config = require("../config/env");
+const logger = require("../utils/logger");
 
 /**
  * EXACT prompt template as specified in Prompt 9
@@ -45,7 +45,7 @@ const checklistResponseSchema = Joi.object({
       Joi.object({
         description: Joi.string().trim().min(1).required(),
         source_reference: Joi.string().trim().min(1).required(),
-      })
+      }),
     )
     .min(1)
     .required(),
@@ -58,8 +58,12 @@ let genAI = null;
 let model = null;
 
 function initializeGemini() {
+  if (genAI && model) {
+    return;
+  }
+
   if (!config.gemini.apiKey) {
-    throw new Error('GEMINI_API_KEY not configured in environment variables');
+    throw new Error("GEMINI_API_KEY not configured in environment variables");
   }
 
   genAI = new GoogleGenerativeAI(config.gemini.apiKey);
@@ -67,7 +71,13 @@ function initializeGemini() {
     model: config.gemini.model,
   });
 
-  logger.info('Gemini AI initialized', { model: config.gemini.model });
+  logger.info("Gemini AI initialized", { model: config.gemini.model });
+}
+
+function ensureGeminiInitialized() {
+  if (!genAI || !model) {
+    initializeGemini();
+  }
 }
 
 /**
@@ -77,11 +87,11 @@ function initializeGemini() {
 function stripCodeFences(text) {
   // Remove ```json ... ``` or ``` ... ```
   const stripped = text
-    .replace(/^```json\s*/i, '')
-    .replace(/^```\s*/, '')
-    .replace(/\s*```$/, '')
+    .replace(/^```json\s*/i, "")
+    .replace(/^```\s*/, "")
+    .replace(/\s*```$/, "")
     .trim();
-  
+
   return stripped;
 }
 
@@ -105,7 +115,7 @@ function parseAndValidate(responseText) {
     });
 
     if (error) {
-      const errorDetails = error.details.map((d) => d.message).join('; ');
+      const errorDetails = error.details.map((d) => d.message).join("; ");
       return {
         valid: false,
         error: `Schema validation failed: ${errorDetails}`,
@@ -114,7 +124,8 @@ function parseAndValidate(responseText) {
 
     // Additional validation: ensure no item is missing source_reference
     const invalidItems = value.items.filter(
-      (item) => !item.source_reference || item.source_reference.trim().length === 0
+      (item) =>
+        !item.source_reference || item.source_reference.trim().length === 0,
     );
 
     if (invalidItems.length > 0) {
@@ -139,34 +150,31 @@ function parseAndValidate(responseText) {
 /**
  * Generate checklist from BRD text using Gemini
  * Implements retry logic for invalid JSON responses
- * 
+ *
  * @param {string} brdText - Raw text extracted from BRD
  * @returns {Promise<{items: Array<{description: string, source_reference: string}>}>}
  * @throws {Error} If generation fails after retry
  */
 async function generateChecklist(brdText) {
   if (!brdText || brdText.trim().length === 0) {
-    throw new Error('BRD text is empty or missing');
+    throw new Error("BRD text is empty or missing");
   }
 
-  // Initialize Gemini if not already done
-  if (!model) {
-    initializeGemini();
-  }
+  ensureGeminiInitialized();
 
   const startTime = Date.now();
 
   try {
     // First attempt: Send BRD text with system instruction
-    logger.info('Gemini: Generating checklist (attempt 1/2)');
+    logger.info("Gemini: Generating checklist (attempt 1/2)");
 
     const prompt = `${SYSTEM_INSTRUCTION}\n\nBRD/Acceptance Criteria:\n\n${brdText}`;
-    
+
     const result = await model.generateContent(prompt);
     const response = result.response;
     const responseText = response.text();
 
-    logger.debug('Gemini: Response received', {
+    logger.debug("Gemini: Response received", {
       length: responseText.length,
       preview: responseText.substring(0, 200),
     });
@@ -176,7 +184,7 @@ async function generateChecklist(brdText) {
 
     if (validation.valid) {
       const duration = Date.now() - startTime;
-      logger.info('Gemini: Checklist generated successfully', {
+      logger.info("Gemini: Checklist generated successfully", {
         itemCount: validation.data.items.length,
         duration,
       });
@@ -184,11 +192,11 @@ async function generateChecklist(brdText) {
     }
 
     // First attempt failed - retry with explicit correction
-    logger.warn('Gemini: First attempt returned invalid JSON', {
+    logger.warn("Gemini: First attempt returned invalid JSON", {
       error: validation.error,
     });
 
-    logger.info('Gemini: Retrying with correction prompt (attempt 2/2)');
+    logger.info("Gemini: Retrying with correction prompt (attempt 2/2)");
 
     const retryPrompt = `SYSTEM ALERT: Your previous response failed JSON schema validation or contained structural errors.
 ERROR DETAILS: ${validation.error}
@@ -212,7 +220,7 @@ REQUIRED SCHEMA:
     const retryResponse = retryResult.response;
     const retryText = retryResponse.text();
 
-    logger.debug('Gemini: Retry response received', {
+    logger.debug("Gemini: Retry response received", {
       length: retryText.length,
       preview: retryText.substring(0, 200),
     });
@@ -222,7 +230,7 @@ REQUIRED SCHEMA:
 
     if (retryValidation.valid) {
       const duration = Date.now() - startTime;
-      logger.info('Gemini: Checklist generated successfully on retry', {
+      logger.info("Gemini: Checklist generated successfully on retry", {
         itemCount: retryValidation.data.items.length,
         duration,
       });
@@ -230,18 +238,18 @@ REQUIRED SCHEMA:
     }
 
     // Both attempts failed
-    logger.error('Gemini: Both attempts failed to produce valid JSON', {
+    logger.error("Gemini: Both attempts failed to produce valid JSON", {
       firstError: validation.error,
       retryError: retryValidation.error,
       duration: Date.now() - startTime,
     });
 
     throw new Error(
-      `Gemini failed to generate valid checklist after 2 attempts. Last error: ${retryValidation.error}`
+      `Gemini failed to generate valid checklist after 2 attempts. Last error: ${retryValidation.error}`,
     );
   } catch (error) {
     const duration = Date.now() - startTime;
-    logger.error('Gemini: Generation failed', {
+    logger.error("Gemini: Generation failed", {
       error: error.message,
       duration,
     });
@@ -263,16 +271,17 @@ function getModelName() {
  * @returns {Promise<string>} - The enhanced description
  */
 async function enhanceIssueDescription(text) {
-  if (!genAI) {
-    throw new Error('Gemini AI not initialized');
-  }
+  ensureGeminiInitialized();
+
   const startTime = Date.now();
-  logger.info('Gemini: Starting issue description enhancement', { textLength: text.length });
+  logger.info("Gemini: Starting issue description enhancement", {
+    textLength: text.length,
+  });
 
   try {
     // Explicitly use gemini-2.5-flash for this quick task
-    const flashModel = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
-    
+    const flashModel = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+
     const prompt = `You are a professional QA engineer. Your task is to enhance the following issue description reported by a business user during User Acceptance Testing (UAT).
     
 Make the description clear, professional, and well-structured. Correct any grammar or spelling mistakes.
@@ -288,17 +297,21 @@ ${text}`;
 
     const result = await flashModel.generateContent(prompt);
     const enhancedText = result.response.text().trim();
-    
+
     // Fallback cleanup in case it returns markdown fences anyway
     const cleanedText = enhancedText
-      .replace(/^```(markdown)?\s*/i, '')
-      .replace(/\s*```$/, '')
+      .replace(/^```(markdown)?\s*/i, "")
+      .replace(/\s*```$/, "")
       .trim();
-      
-    logger.info('Gemini: Enhanced issue description', { duration: Date.now() - startTime });
+
+    logger.info("Gemini: Enhanced issue description", {
+      duration: Date.now() - startTime,
+    });
     return cleanedText;
   } catch (error) {
-    logger.error('Gemini: Failed to enhance issue description', { error: error.message });
+    logger.error("Gemini: Failed to enhance issue description", {
+      error: error.message,
+    });
     throw error;
   }
 }
