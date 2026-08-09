@@ -46,6 +46,14 @@ const generalApiLimiter = rateLimit({
   },
 });
 
+function getRateLimitKey(req) {
+  if (req.user && req.user.id) {
+    return `user:${req.user.id}`;
+  }
+
+  return `ip:${ipKeyGenerator(req)}`;
+}
+
 /**
  * Create a user-based rate limiter (uses Firebase UID from req.user)
  * Falls back to IP if user is not authenticated
@@ -58,12 +66,7 @@ function createUserRateLimiter(windowMs, max, limitName) {
     windowMs,
     max,
     // Key by user ID if authenticated, otherwise by IP
-    keyGenerator: (req) => {
-      if (req.user && req.user.id) {
-        return `user:${req.user.id}`;
-      }
-      return `ip:${ipKeyGenerator(req)}`;
-    },
+    keyGenerator: (req) => getRateLimitKey(req),
     message: {
       error: {
         code: "RATE_LIMIT_EXCEEDED",
@@ -73,9 +76,7 @@ function createUserRateLimiter(windowMs, max, limitName) {
     standardHeaders: true,
     legacyHeaders: false,
     handler: (req, res) => {
-      const identifier = req.user?.id
-        ? `user:${req.user.id}`
-        : `ip:${ipKeyGenerator(req)}`;
+      const identifier = getRateLimitKey(req);
       logger.warn(`Rate limit exceeded: ${limitName}`, {
         identifier,
         path: req.path,
