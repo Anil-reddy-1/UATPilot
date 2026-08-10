@@ -14,13 +14,15 @@ UATPilot is an AI-powered system that transforms Business Requirement Documents 
 
 ## Key Features
 
-✅ **AI-Generated UAT Checklists** - Converts technical BRDs into business-readable validation steps  
+✅ **AI-Generated UAT Checklists** - Converts technical BRDs into detailed, business-readable multi-line validation steps  
 ✅ **Real-Time Progress Tracking** - Monitor checklist completion across all stakeholders  
 ✅ **Automated Reminders** - Email notifications before UAT deadlines  
 ✅ **Jira Integration** - UAT issues tagged distinctly from QA defects  
 ✅ **Sign-Off Workflow** - AI-generated summaries with human approval gate  
 ✅ **Complete Audit Trail** - Full history of approvals, timestamps, and changes  
-✅ **Role-Based Access Control** - Four distinct user roles with appropriate permissions
+✅ **Role-Based Access Control** - Four distinct user roles with appropriate permissions  
+✅ **Modern & Responsive UI** - Built with Tailwind CSS and Radix UI for an intuitive user experience  
+✅ **Strict Traceability** - Direct source references link each UAT test back to the original BRD text
 
 ---
 
