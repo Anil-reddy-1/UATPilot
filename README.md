@@ -587,5 +587,5 @@ See [DEPLOY.md](./DEPLOY.md) for more troubleshooting guidance.
 
 ---
 
-**Last Updated:** 2026-08-06  
+**Last Updated:** 2026-08-10  
 **Version:** 1.0.0
