@@ -47,8 +47,11 @@ class NotFoundError extends AppError {
 }
 
 class ConflictError extends AppError {
-  constructor(message = "Resource already exists") {
+  constructor(message = "Resource already exists", details = undefined) {
     super(message, 409, "CONFLICT");
+    if (details !== undefined) {
+      this.details = details;
+    }
   }
 }
 
