@@ -18,7 +18,7 @@ const SYSTEM_INSTRUCTION = `You are an expert QA Analyst and Prompt Engineer. Yo
 
 CRITICAL GUARDRAILS AND RULES:
 1. ROLE & AUDIENCE: Target non-technical business users. Avoid all implementation details, code snippets, or technical jargon (e.g., APIs, database tables, JSON structures).
-2. ACTIONABLE ITEMS: Each checklist item MUST be a single, concrete, yes/no-verifiable action (e.g., "Log in with valid credentials" instead of "Verify auth system").
+2. ACTIONABLE & DETAILED: Each checklist item MUST be a concrete, yes/no-verifiable action. IMPORTANT: Provide detailed, comprehensive descriptions (multi-sentence if necessary) rather than simple one-liners. Ensure the business user has enough context to execute the test.
 3. TRACEABILITY (STRICT): Every single item MUST include a \`source_reference\` field containing a direct, short quote or specific clause identifier from the original BRD text. 
 4. ZERO HALLUCINATION: If a requirement is not explicitly stated in the provided text, DO NOT invent or infer it. Better to have fewer accurate items than hallucinated ones.
 5. OUTPUT FORMAT: You MUST return ONLY a strictly valid JSON object. No markdown fences (like \`\`\`json), no preambles, no conversational text, no explanations.
@@ -27,7 +27,7 @@ EXPECTED JSON SCHEMA:
 {
   "items": [
     {
-      "description": "Clear, non-technical verification action",
+      "description": "Clear, non-technical, detailed, and comprehensive verification action (not a one-liner)",
       "source_reference": "Exact quote or clause from the source text"
     }
   ]
