@@ -58,26 +58,21 @@ let genAI = null;
 let model = null;
 
 function initializeGemini() {
-  if (genAI && model) {
-    return;
-  }
-
   if (!config.gemini.apiKey) {
     throw new Error("GEMINI_API_KEY not configured in environment variables");
   }
-
+  // Always (re)create client and model to ensure test mocks are applied
   genAI = new GoogleGenerativeAI(config.gemini.apiKey);
-  model = genAI.getGenerativeModel({
-    model: config.gemini.model,
-  });
+  model = genAI.getGenerativeModel({ model: config.gemini.model });
 
   logger.info("Gemini AI initialized", { model: config.gemini.model });
 }
 
 function ensureGeminiInitialized() {
-  if (!genAI || !model) {
-    initializeGemini();
-  }
+  // Always (re)initialize the client/model to avoid stale instances
+  // persisting across tests or runtime calls. This ensures test-level
+  // mocks for `@google/generative-ai` are applied reliably.
+  initializeGemini();
 }
 
 /**
@@ -85,11 +80,20 @@ function ensureGeminiInitialized() {
  * Gemini sometimes returns ```json ... ``` despite instructions
  */
 function stripCodeFences(text) {
-  // Remove ```json ... ``` or ``` ... ```
+  // If the response contains a fenced code block (```json or ```),
+  // extract the first fenced block's inner content. This handles cases
+  // where the model returns a conversational preamble followed by a
+  // fenced JSON block.
+  const fenceMatch = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+  if (fenceMatch && fenceMatch[1]) {
+    return fenceMatch[1].trim();
+  }
+
+  // Fallback: remove fences at the start/end even if whitespace surrounds them
   const stripped = text
-    .replace(/^```json\s*/i, "")
-    .replace(/^```\s*/, "")
-    .replace(/\s*```$/, "")
+    .replace(/^\s*```json\s*/i, "")
+    .replace(/^\s*```\s*/i, "")
+    .replace(/\s*```\s*$/i, "")
     .trim();
 
   return stripped;
@@ -170,9 +174,35 @@ async function generateChecklist(brdText) {
 
     const prompt = `${SYSTEM_INSTRUCTION}\n\nBRD/Acceptance Criteria:\n\n${brdText}`;
 
+    logger.debug("Gemini: invoking model.generateContent (attempt 1)", {
+      hasGenerateContent: !!(model && model.generateContent),
+      isMock:
+        model && model.generateContent && model.generateContent._isMockFunction,
+    });
+
     const result = await model.generateContent(prompt);
-    const response = result.response;
-    const responseText = response.text();
+
+    // Defensive handling: some mocks or clients may return different shapes.
+    // Normalize to a string `responseText` when possible, otherwise treat as empty.
+    let responseText = "";
+
+    if (
+      result &&
+      typeof result.response === "object" &&
+      typeof result.response.text === "function"
+    ) {
+      responseText = result.response.text();
+    } else if (result && typeof result.text === "function") {
+      responseText = result.text();
+    } else if (typeof result === "string") {
+      responseText = result;
+    } else {
+      // Unknown shape - log and treat as empty to trigger retry/validation flow
+      logger.warn("Gemini: generateContent returned unexpected shape", {
+        result,
+      });
+      responseText = "";
+    }
 
     logger.debug("Gemini: Response received", {
       length: responseText.length,
@@ -216,9 +246,32 @@ REQUIRED SCHEMA:
   ]
 }`;
 
+    logger.debug("Gemini: invoking model.generateContent (attempt 2)", {
+      hasGenerateContent: !!(model && model.generateContent),
+      isMock:
+        model && model.generateContent && model.generateContent._isMockFunction,
+    });
+
     const retryResult = await model.generateContent(retryPrompt);
-    const retryResponse = retryResult.response;
-    const retryText = retryResponse.text();
+
+    // Normalize retry result shapes as well
+    let retryText = "";
+    if (
+      retryResult &&
+      typeof retryResult.response === "object" &&
+      typeof retryResult.response.text === "function"
+    ) {
+      retryText = retryResult.response.text();
+    } else if (retryResult && typeof retryResult.text === "function") {
+      retryText = retryResult.text();
+    } else if (typeof retryResult === "string") {
+      retryText = retryResult;
+    } else {
+      logger.warn("Gemini: retry generateContent returned unexpected shape", {
+        retryResult,
+      });
+      retryText = "";
+    }
 
     logger.debug("Gemini: Retry response received", {
       length: retryText.length,
@@ -322,3 +375,38 @@ module.exports = {
   getModelName,
   initializeGemini,
 };
+
+/**
+ * Generic freeform generation wrapper.
+ * Returns the plain text response from the model, with defensive
+ * normalization for different client/mock shapes.
+ */
+async function generateFreeform(prompt, modelOverride) {
+  ensureGeminiInitialized();
+
+  const useModel = modelOverride
+    ? genAI.getGenerativeModel({ model: modelOverride })
+    : model;
+
+  const result = await useModel.generateContent(prompt);
+
+  if (
+    result &&
+    typeof result.response === "object" &&
+    typeof result.response.text === "function"
+  ) {
+    return result.response.text();
+  }
+  if (result && typeof result.text === "function") {
+    return result.text();
+  }
+  if (typeof result === "string") {
+    return result;
+  }
+
+  // Unknown shape - return empty string to let caller decide how to handle
+  return "";
+}
+
+// add to exports
+module.exports.generateFreeform = generateFreeform;

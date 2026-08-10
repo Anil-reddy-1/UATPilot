@@ -6,10 +6,7 @@
  * CRITICAL: Gemini is high hallucination-risk - defensive parsing is essential
  */
 
-const geminiService = require("../../src/services/geminiService");
-const { GoogleGenerativeAI } = require("@google/generative-ai");
-
-// Mock Google Generative AI
+// Mock Google Generative AI and logger before requiring modules
 jest.mock("@google/generative-ai", () => ({
   GoogleGenerativeAI: jest.fn(),
 }));
@@ -19,6 +16,9 @@ jest.mock("../../src/utils/logger", () => ({
   error: jest.fn(),
   debug: jest.fn(),
 }));
+
+const geminiService = require("../../src/services/geminiService");
+const { GoogleGenerativeAI } = require("@google/generative-ai");
 
 describe("Gemini Response Parsing (Prompt 9)", () => {
   let mockGenerateContent;
