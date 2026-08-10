@@ -3,25 +3,19 @@ import { useAuth } from "@/context/AuthContext";
 import { api } from "@/utils/api";
 import { ReportIssueModal } from "@/components/ReportIssueModal";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { PageHeader } from "@/components/ui/page-header";
+import { StatCard } from "@/components/ui/stat-card";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { LoadingState } from "@/components/ui/loading-state";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
+import { DataTable, DataTableHeader, DataTableBody, DataTableRow, DataTableHead, DataTableCell } from "@/components/ui/data-table";
 import {
   ClipboardList,
   Loader2,
@@ -32,6 +26,8 @@ import {
   Bug,
   CircleDot,
 } from "lucide-react";
+
+import { statusVariants } from "@/components/ui/status-badge";
 
 interface ChecklistItem {
   id: string;
@@ -56,7 +52,7 @@ const STATUS_TRANSITIONS: Record<string, string[]> = {
   issue_raised: ["pending", "in_progress"],
 };
 
-const statusBadge: Record<string, { className: string; icon: React.ElementType }> = {
+const statusBadge: Record<string, { className: string; icon: any }> = {
   pending:      { className: "bg-slate-100 text-slate-600 border-slate-200",   icon: Clock },
   in_progress:  { className: "bg-blue-50 text-blue-700 border-blue-200",       icon: CircleDot },
   completed:    { className: "bg-emerald-50 text-emerald-700 border-emerald-200", icon: CheckCircle2 },
@@ -144,107 +140,133 @@ export function BusinessUserDashboard() {
   };
 
   return (
-    <div className="p-6 space-y-6 max-w-6xl mx-auto">
+    <div className="p-6 space-y-6 max-w-7xl mx-auto">
       {/* Header */}
-      <div>
-        <p className="text-sm text-muted-foreground">{greeting()}</p>
-        <h2 className="text-2xl font-bold mt-0.5">
-          {profile?.displayName || profile?.email?.split("@")[0]}
-        </h2>
-        <p className="text-sm text-muted-foreground mt-1">Your assigned UAT tasks</p>
-      </div>
+      <PageHeader
+        greeting={greeting()}
+        title={profile?.displayName || profile?.email?.split("@")[0] || "User"}
+        description="Your assigned UAT tasks"
+      />
 
       {/* Stat cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          { label: "Assigned to Me", value: stats.total, icon: ClipboardList, color: "text-blue-600", bg: "bg-blue-50" },
-          { label: "Pending",        value: stats.pending, icon: Clock, color: "text-slate-600", bg: "bg-slate-50" },
-          { label: "In Progress",    value: stats.inProgress, icon: CircleDot, color: "text-blue-600", bg: "bg-blue-50" },
-          { label: "Blocked/Issues", value: stats.blocked, icon: AlertTriangle, color: "text-amber-600", bg: "bg-amber-50" },
-        ].map((s) => (
-          <Card key={s.label} className="stat-card-accent">
-            <CardContent className="pt-4 pb-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-muted-foreground font-medium">{s.label}</p>
-                  <p className="text-2xl font-bold mt-1">{s.value}</p>
-                </div>
-                <div className={`h-10 w-10 rounded-lg ${s.bg} flex items-center justify-center`}>
-                  <s.icon className={`h-5 w-5 ${s.color}`} />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard
+          label="Assigned to Me"
+          value={stats.total}
+          icon={ClipboardList}
+          iconColor="text-blue-600"
+          iconBg="bg-blue-50"
+        />
+        <StatCard
+          label="Pending"
+          value={stats.pending}
+          icon={Clock}
+          iconColor="text-slate-600"
+          iconBg="bg-slate-50"
+        />
+        <StatCard
+          label="In Progress"
+          value={stats.inProgress}
+          icon={CircleDot}
+          iconColor="text-blue-600"
+          iconBg="bg-blue-50"
+        />
+        <StatCard
+          label="Blocked/Issues"
+          value={stats.blocked}
+          icon={AlertTriangle}
+          iconColor="text-amber-600"
+          iconBg="bg-amber-50"
+        />
       </div>
 
       {error && (
-        <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-          <AlertTriangle className="h-4 w-4 shrink-0" /> {error}
-        </div>
+        <ErrorState message={error} onRetry={fetchMyItems} />
       )}
 
       {/* Tasks table */}
       <Card>
-        <CardHeader className="pb-3">
+        <CardHeader className="pb-4">
           <CardTitle className="text-base flex items-center gap-2">
             <ListChecks className="h-4 w-4 text-primary" /> My Tasks
           </CardTitle>
         </CardHeader>
         <CardContent>
           {loading ? (
-            <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-              <Loader2 className="h-6 w-6 animate-spin mb-2" />
-              <p className="text-sm">Loading your tasks…</p>
-            </div>
+            <LoadingState message="Loading your tasks…" />
           ) : items.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-              <ClipboardList className="h-12 w-12 mb-3 opacity-20" />
-              <p className="font-medium">No tasks assigned yet</p>
-              <p className="text-xs mt-1">Your PM/BA will assign UAT tasks once they're ready.</p>
-            </div>
+            <EmptyState
+              icon={ClipboardList}
+              title="No tasks assigned yet"
+              description="Your PM/BA will assign UAT tasks once they're ready."
+            />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b text-left">
-                    <th className="pb-3 font-medium text-muted-foreground">Description</th>
-                    <th className="pb-3 font-medium text-muted-foreground">Release</th>
-                    <th className="pb-3 font-medium text-muted-foreground">Status</th>
-                    <th className="pb-3 font-medium text-muted-foreground">Due Date</th>
-                    <th className="pb-3 font-medium text-muted-foreground">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.map((item) => {
-                    const cfg = statusBadge[item.status] || statusBadge.pending;
-                    return (
-                      <tr key={item.id} className="border-b last:border-0 table-row-hover">
-                        <td className="py-3 max-w-[360px]">{item.description}</td>
-                        <td className="py-3">{item.checklist?.releaseName || "N/A"}</td>
-                        <td className="py-3">
-                          <Badge variant="outline" className={cfg.className}>
-                            <cfg.icon className="h-3 w-3 mr-1" />
-                            {item.status.replace("_", " ")}
-                          </Badge>
-                        </td>
-                        <td className="py-3 text-muted-foreground">{formatDate(item.dueAt)}</td>
-                        <td className="py-3">
-                          <div className="flex gap-2">
-                            <Button size="sm" onClick={() => openStatusModal(item)} disabled={updatingId === item.id}>
-                              Update Status
-                            </Button>
-                            <Button size="sm" variant="destructive" onClick={() => setReportingIssueForItem(item)} disabled={updatingId === item.id}>
-                              <Bug className="h-3.5 w-3.5 mr-1" /> Report Issue
-                            </Button>
+            <DataTable>
+              <DataTableHeader>
+                <tr>
+                  <DataTableHead>Description</DataTableHead>
+                  <DataTableHead hideOnMobile>Release</DataTableHead>
+                  <DataTableHead>Status</DataTableHead>
+                  <DataTableHead hideOnMobile>Due Date</DataTableHead>
+                  <DataTableHead>Actions</DataTableHead>
+                </tr>
+              </DataTableHeader>
+              <DataTableBody>
+                {items.map((item) => {
+                  const cfg = statusBadge[item.status] || statusBadge.pending;
+                  return (
+                    <DataTableRow key={item.id}>
+                      <DataTableCell className="max-w-md">
+                        <div>
+                          <span className="text-sm whitespace-pre-wrap block">{item.description}</span>
+                          {/* Mobile-only additional info */}
+                          <div className="flex flex-col gap-1 mt-2 sm:hidden text-xs text-muted-foreground">
+                            <span>{item.checklist?.releaseName || "N/A"}</span>
+                            <span>Due: {formatDate(item.dueAt)}</span>
                           </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                        </div>
+                      </DataTableCell>
+                      <DataTableCell hideOnMobile>
+                        <span className="text-sm">{item.checklist?.releaseName || "N/A"}</span>
+                      </DataTableCell>
+                      <DataTableCell>
+                        <StatusBadge
+                          status={item.status}
+                          icon={cfg.icon}
+                          variant={statusVariants[item.status]?.variant || "neutral"}
+                        />
+                      </DataTableCell>
+                      <DataTableCell className="text-muted-foreground" hideOnMobile>
+                        {formatDate(item.dueAt)}
+                      </DataTableCell>
+                      <DataTableCell>
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <Button 
+                            size="sm" 
+                            onClick={() => openStatusModal(item)} 
+                            disabled={updatingId === item.id}
+                            className="w-full sm:w-auto"
+                          >
+                            Update
+                          </Button>
+                          <Button 
+                            size="sm" 
+                            variant="destructive" 
+                            onClick={() => setReportingIssueForItem(item)} 
+                            disabled={updatingId === item.id}
+                            className="w-full sm:w-auto"
+                          >
+                            <Bug className="h-3.5 w-3.5 sm:mr-1.5" />
+                            <span className="hidden sm:inline">Report Issue</span>
+                            <span className="sm:hidden">Issue</span>
+                          </Button>
+                        </div>
+                      </DataTableCell>
+                    </DataTableRow>
+                  );
+                })}
+              </DataTableBody>
+            </DataTable>
           )}
         </CardContent>
       </Card>
