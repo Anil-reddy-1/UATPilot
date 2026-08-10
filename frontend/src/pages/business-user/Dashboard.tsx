@@ -31,6 +31,8 @@ import {
   AlertTriangle,
   Bug,
   CircleDot,
+  CalendarDays,
+  ExternalLink,
 } from "lucide-react";
 
 interface ChecklistItem {
@@ -49,19 +51,22 @@ interface ChecklistItem {
 }
 
 const STATUS_TRANSITIONS: Record<string, string[]> = {
-  pending: ["in_progress", "blocked"],
-  in_progress: ["completed", "blocked", "pending"],
-  completed: ["pending"],
-  blocked: ["pending", "in_progress"],
+  pending:      ["in_progress", "blocked"],
+  in_progress:  ["completed", "blocked", "pending"],
+  completed:    ["pending"],
+  blocked:      ["pending", "in_progress"],
   issue_raised: ["pending", "in_progress"],
 };
 
-const statusBadge: Record<string, { className: string; icon: React.ElementType }> = {
-  pending:      { className: "bg-slate-100 text-slate-600 border-slate-200",   icon: Clock },
-  in_progress:  { className: "bg-blue-50 text-blue-700 border-blue-200",       icon: CircleDot },
-  completed:    { className: "bg-emerald-50 text-emerald-700 border-emerald-200", icon: CheckCircle2 },
-  blocked:      { className: "bg-amber-50 text-amber-700 border-amber-200",     icon: AlertTriangle },
-  issue_raised: { className: "bg-rose-50 text-rose-700 border-rose-200",        icon: Bug },
+const statusConfig: Record<
+  string,
+  { label: string; className: string; icon: React.ElementType }
+> = {
+  pending:      { label: "Pending",      className: "bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800/50 dark:text-slate-400",       icon: Clock },
+  in_progress:  { label: "In Progress",  className: "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/20 dark:text-blue-400",            icon: CircleDot },
+  completed:    { label: "Completed",    className: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-400", icon: CheckCircle2 },
+  blocked:      { label: "Blocked",      className: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-900/20 dark:text-amber-400",        icon: AlertTriangle },
+  issue_raised: { label: "Issue Raised", className: "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-900/20 dark:text-rose-400",            icon: Bug },
 };
 
 function greeting() {
@@ -79,13 +84,11 @@ export function BusinessUserDashboard() {
   const [error, setError] = useState("");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
-  // Status update modal
   const [selectedItem, setSelectedItem] = useState<ChecklistItem | null>(null);
   const [newStatus, setNewStatus] = useState("");
   const [comment, setComment] = useState("");
   const [evidenceUrl, setEvidenceUrl] = useState("");
 
-  // Issue reporting
   const [reportingIssueForItem, setReportingIssueForItem] = useState<ChecklistItem | null>(null);
 
   useEffect(() => { fetchMyItems(); }, []);
@@ -96,12 +99,10 @@ export function BusinessUserDashboard() {
       setError("");
       const [itemsRes, statsRes] = await Promise.all([
         api.getMyItems(),
-        api.getBusinessUserStats()
+        api.getBusinessUserStats(),
       ]);
       setItems(itemsRes.data || []);
-      if (statsRes.success) {
-        setStats(statsRes.data);
-      }
+      if (statsRes.success) setStats(statsRes.data);
     } catch (error: any) {
       setError(error.message || "Failed to load dashboard data");
       setItems([]);
@@ -128,7 +129,12 @@ export function BusinessUserDashboard() {
     if (!selectedItem || !newStatus) return;
     setUpdatingId(selectedItem.id);
     try {
-      await api.updateChecklistItemStatus(selectedItem.id, newStatus, comment.trim() || undefined, evidenceUrl.trim() || undefined);
+      await api.updateChecklistItemStatus(
+        selectedItem.id,
+        newStatus,
+        comment.trim() || undefined,
+        evidenceUrl.trim() || undefined,
+      );
       await fetchMyItems();
       closeStatusModal();
     } catch (error: any) {
@@ -143,34 +149,39 @@ export function BusinessUserDashboard() {
     return new Date(d).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
   };
 
+  const isOverdue = (dueAt: string | null, status: string) => {
+    if (!dueAt || status === "completed") return false;
+    return new Date(dueAt) < new Date();
+  };
+
   return (
-    <div className="p-6 space-y-6 max-w-6xl mx-auto">
-      {/* Header */}
+    <div className="p-5 sm:p-6 space-y-6 max-w-6xl mx-auto">
+      {/* ── Page header ── */}
       <div>
-        <p className="text-sm text-muted-foreground">{greeting()}</p>
-        <h2 className="text-2xl font-bold mt-0.5">
+        <p className="text-sm text-muted-foreground">{greeting()},</p>
+        <h2 className="text-xl sm:text-2xl font-bold mt-0.5 tracking-tight">
           {profile?.displayName || profile?.email?.split("@")[0]}
         </h2>
         <p className="text-sm text-muted-foreground mt-1">Your assigned UAT tasks</p>
       </div>
 
-      {/* Stat cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* ── Stat cards ── */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {[
-          { label: "Assigned to Me", value: stats.total, icon: ClipboardList, color: "text-blue-600", bg: "bg-blue-50" },
-          { label: "Pending",        value: stats.pending, icon: Clock, color: "text-slate-600", bg: "bg-slate-50" },
-          { label: "In Progress",    value: stats.inProgress, icon: CircleDot, color: "text-blue-600", bg: "bg-blue-50" },
-          { label: "Blocked/Issues", value: stats.blocked, icon: AlertTriangle, color: "text-amber-600", bg: "bg-amber-50" },
+          { label: "Assigned to Me", value: stats.total,      icon: ClipboardList, iconColor: "text-blue-600 dark:text-blue-400",    iconBg: "bg-blue-50 dark:bg-blue-900/30" },
+          { label: "Pending",        value: stats.pending,    icon: Clock,         iconColor: "text-slate-500 dark:text-slate-400",  iconBg: "bg-slate-100 dark:bg-slate-800/50" },
+          { label: "In Progress",    value: stats.inProgress, icon: CircleDot,     iconColor: "text-violet-600 dark:text-violet-400",iconBg: "bg-violet-50 dark:bg-violet-900/30" },
+          { label: "Blocked/Issues", value: stats.blocked,    icon: AlertTriangle, iconColor: "text-amber-600 dark:text-amber-400",  iconBg: "bg-amber-50 dark:bg-amber-900/30" },
         ].map((s) => (
-          <Card key={s.label} className="stat-card-accent">
-            <CardContent className="pt-4 pb-4">
+          <Card key={s.label} className="stat-card-accent border-border/60">
+            <CardContent className="pt-5 pb-5 px-5">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-muted-foreground font-medium">{s.label}</p>
-                  <p className="text-2xl font-bold mt-1">{s.value}</p>
+                  <p className="text-xs text-muted-foreground font-medium leading-none">{s.label}</p>
+                  <p className="text-2xl font-bold mt-2 tracking-tight">{s.value}</p>
                 </div>
-                <div className={`h-10 w-10 rounded-lg ${s.bg} flex items-center justify-center`}>
-                  <s.icon className={`h-5 w-5 ${s.color}`} />
+                <div className={`h-10 w-10 rounded-xl ${s.iconBg} flex items-center justify-center shrink-0`}>
+                  <s.icon className={`h-5 w-5 ${s.iconColor}`} />
                 </div>
               </div>
             </CardContent>
@@ -178,64 +189,114 @@ export function BusinessUserDashboard() {
         ))}
       </div>
 
+      {/* ── Error banner ── */}
       {error && (
-        <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
+        <div className="flex items-center gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700 dark:bg-amber-900/20 dark:border-amber-800 dark:text-amber-400">
           <AlertTriangle className="h-4 w-4 shrink-0" /> {error}
         </div>
       )}
 
-      {/* Tasks table */}
-      <Card>
-        <CardHeader className="pb-3">
+      {/* ── Tasks ── */}
+      <Card className="border-border/60">
+        <CardHeader className="pb-3 pt-5 px-5">
           <CardTitle className="text-base flex items-center gap-2">
-            <ListChecks className="h-4 w-4 text-primary" /> My Tasks
+            <ListChecks className="h-4.5 w-4.5 text-primary" />
+            My Tasks
+            {!loading && (
+              <Badge variant="secondary" className="ml-auto text-xs">
+                {items.length} task{items.length !== 1 ? "s" : ""}
+              </Badge>
+            )}
           </CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="px-5 pb-5">
           {loading ? (
-            <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-              <Loader2 className="h-6 w-6 animate-spin mb-2" />
-              <p className="text-sm">Loading your tasks…</p>
+            <div className="space-y-3 py-2">
+              {[1, 2, 3, 4].map((i) => (
+                <div key={i} className="flex items-center gap-4 py-1">
+                  <div className="skeleton h-4 flex-1" />
+                  <div className="skeleton h-4 w-20" />
+                  <div className="skeleton h-6 w-24 rounded-full" />
+                  <div className="skeleton h-4 w-16" />
+                  <div className="skeleton h-8 w-28 rounded-md" />
+                </div>
+              ))}
             </div>
           ) : items.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-              <ClipboardList className="h-12 w-12 mb-3 opacity-20" />
-              <p className="font-medium">No tasks assigned yet</p>
-              <p className="text-xs mt-1">Your PM/BA will assign UAT tasks once they're ready.</p>
+              <div className="h-16 w-16 rounded-2xl bg-muted flex items-center justify-center mb-4">
+                <ClipboardList className="h-8 w-8 opacity-25" />
+              </div>
+              <p className="font-semibold text-sm">No tasks assigned yet</p>
+              <p className="text-xs mt-1.5 text-center max-w-xs">
+                Your PM/BA will assign UAT tasks once checklists are ready.
+              </p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto -mx-5 px-5">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b text-left">
-                    <th className="pb-3 font-medium text-muted-foreground">Description</th>
-                    <th className="pb-3 font-medium text-muted-foreground">Release</th>
-                    <th className="pb-3 font-medium text-muted-foreground">Status</th>
-                    <th className="pb-3 font-medium text-muted-foreground">Due Date</th>
-                    <th className="pb-3 font-medium text-muted-foreground">Actions</th>
+                  <tr className="border-b border-border/60">
+                    {["Description", "Release", "Status", "Due Date", "Actions"].map((h) => (
+                      <th key={h} className="pb-3 pt-1 font-medium text-muted-foreground text-left text-xs pr-4 whitespace-nowrap">
+                        {h}
+                      </th>
+                    ))}
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-border/40">
                   {items.map((item) => {
-                    const cfg = statusBadge[item.status] || statusBadge.pending;
+                    const cfg = statusConfig[item.status] || statusConfig.pending;
+                    const overdue = isOverdue(item.dueAt, item.status);
                     return (
-                      <tr key={item.id} className="border-b last:border-0 table-row-hover">
-                        <td className="py-3 max-w-[360px]">{item.description}</td>
-                        <td className="py-3">{item.checklist?.releaseName || "N/A"}</td>
-                        <td className="py-3">
-                          <Badge variant="outline" className={cfg.className}>
-                            <cfg.icon className="h-3 w-3 mr-1" />
-                            {item.status.replace("_", " ")}
+                      <tr key={item.id} className="table-row-hover">
+                        <td className="py-3 pr-4 max-w-[300px]">
+                          <p className="font-medium leading-snug line-clamp-2 text-foreground">
+                            {item.description}
+                          </p>
+                          {item.sourceAcReference && (
+                            <p className="text-[11px] text-muted-foreground mt-0.5">
+                              Ref: {item.sourceAcReference}
+                            </p>
+                          )}
+                        </td>
+                        <td className="py-3 pr-4">
+                          <span className="text-xs font-medium text-muted-foreground">
+                            {item.checklist?.releaseName || "N/A"}
+                          </span>
+                        </td>
+                        <td className="py-3 pr-4">
+                          <Badge variant="outline" className={`${cfg.className} gap-1 text-[11px]`}>
+                            <cfg.icon className="h-3 w-3" />
+                            {cfg.label}
                           </Badge>
                         </td>
-                        <td className="py-3 text-muted-foreground">{formatDate(item.dueAt)}</td>
+                        <td className="py-3 pr-4">
+                          <div className={`flex items-center gap-1.5 text-xs ${overdue ? "text-rose-600 dark:text-rose-400 font-medium" : "text-muted-foreground"}`}>
+                            {overdue && <CalendarDays className="h-3.5 w-3.5" />}
+                            {formatDate(item.dueAt)}
+                            {overdue && <span className="text-[10px] font-semibold uppercase tracking-wide">Overdue</span>}
+                          </div>
+                        </td>
                         <td className="py-3">
-                          <div className="flex gap-2">
-                            <Button size="sm" onClick={() => openStatusModal(item)} disabled={updatingId === item.id}>
-                              Update Status
+                          <div className="flex items-center gap-2">
+                            <Button
+                              size="sm"
+                              className="h-8 text-xs font-semibold active:scale-[0.97] transition-all"
+                              onClick={() => openStatusModal(item)}
+                              disabled={updatingId === item.id}
+                            >
+                              Update
                             </Button>
-                            <Button size="sm" variant="destructive" onClick={() => setReportingIssueForItem(item)} disabled={updatingId === item.id}>
-                              <Bug className="h-3.5 w-3.5 mr-1" /> Report Issue
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-8 text-xs text-rose-600 border-rose-200 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:border-rose-800 dark:hover:bg-rose-900/20 active:scale-[0.97] transition-all"
+                              onClick={() => setReportingIssueForItem(item)}
+                              disabled={updatingId === item.id}
+                            >
+                              <Bug className="h-3.5 w-3.5" />
+                              Report
                             </Button>
                           </div>
                         </td>
@@ -249,20 +310,34 @@ export function BusinessUserDashboard() {
         </CardContent>
       </Card>
 
-      {/* Status Update Dialog */}
+      {/* ── Status Update Dialog ── */}
       <Dialog open={!!selectedItem} onOpenChange={(open) => { if (!open) closeStatusModal(); }}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Update Task Status</DialogTitle>
-            <DialogDescription className="mt-2 rounded-lg bg-muted p-3 text-xs">
-              {selectedItem?.description}
+            <DialogTitle className="flex items-center gap-2">
+              <CircleDot className="h-4.5 w-4.5 text-primary" />
+              Update Task Status
+            </DialogTitle>
+            <DialogDescription asChild>
+              <div className="mt-2.5 rounded-lg border border-border/60 bg-muted/50 p-3.5">
+                <p className="text-xs text-foreground leading-relaxed">{selectedItem?.description}</p>
+                {selectedItem?.checklist?.releaseName && (
+                  <p className="text-[11px] text-muted-foreground mt-1.5 flex items-center gap-1">
+                    <ExternalLink className="h-3 w-3" />
+                    Release: {selectedItem.checklist.releaseName}
+                  </p>
+                )}
+              </div>
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 pt-2">
+
+          <div className="space-y-4 pt-1">
             <div className="space-y-1.5">
-              <label className="text-sm font-medium">Status *</label>
+              <label className="text-sm font-medium">New Status <span className="text-destructive">*</span></label>
               <Select value={newStatus} onValueChange={setNewStatus}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger className="h-10">
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={selectedItem?.status || "pending"}>
                     {(selectedItem?.status || "pending").replace("_", " ")} (current)
@@ -272,27 +347,52 @@ export function BusinessUserDashboard() {
                   ))}
                 </SelectContent>
               </Select>
-              <p className="text-xs text-muted-foreground">Only valid transitions are shown</p>
+              <p className="text-xs text-muted-foreground">Only valid status transitions are shown.</p>
             </div>
+
             <div className="space-y-1.5">
-              <label className="text-sm font-medium">Comment</label>
-              <Textarea value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Add notes (optional)" rows={3} />
+              <label className="text-sm font-medium">Testing Notes</label>
+              <Textarea
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                placeholder="Add testing notes or observations (optional)"
+                rows={3}
+                className="resize-none"
+              />
             </div>
+
             <div className="space-y-1.5">
               <label className="text-sm font-medium">Evidence URL</label>
-              <Input value={evidenceUrl} onChange={(e) => setEvidenceUrl(e.target.value)} placeholder="https://example.com/screenshot.png" />
+              <Input
+                value={evidenceUrl}
+                onChange={(e) => setEvidenceUrl(e.target.value)}
+                placeholder="https://example.com/screenshot.png"
+                className="h-10"
+              />
+              <p className="text-xs text-muted-foreground">Link to screenshot or testing evidence (optional).</p>
             </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={closeStatusModal}>Cancel</Button>
-            <Button onClick={handleStatusUpdate} disabled={updatingId === selectedItem?.id || !newStatus}>
-              {updatingId === selectedItem?.id ? <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Updating…</> : "Update Status"}
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={closeStatusModal} className="h-10">
+              Cancel
+            </Button>
+            <Button
+              onClick={handleStatusUpdate}
+              disabled={updatingId === selectedItem?.id || !newStatus}
+              className="h-10 font-semibold active:scale-[0.98] transition-all"
+            >
+              {updatingId === selectedItem?.id ? (
+                <><Loader2 className="h-4 w-4 animate-spin" /> Updating…</>
+              ) : (
+                "Update Status"
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Report Issue Modal */}
+      {/* ── Report Issue Modal ── */}
       {reportingIssueForItem && (
         <ReportIssueModal
           checklistItemId={reportingIssueForItem.id}
