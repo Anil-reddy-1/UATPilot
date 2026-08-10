@@ -75,6 +75,7 @@ async function reportIssue({ checklistItemId, reportedBy, description, severity 
       brdTitle: checklist.brd.title,
       releaseName: checklist.releaseName,
       reporterEmail: reporter.email,
+      taskDescription: checklistItem.description,
     });
 
     jiraIssueKey = jiraResult.issueKey;

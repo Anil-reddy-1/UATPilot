@@ -77,13 +77,20 @@ function generateIssueSummary(description) {
  * @returns {string} Formatted description for Jira
  */
 function formatJiraDescription(issueData) {
-  const { description, checklistItemId, brdTitle, releaseName, reporterEmail } = issueData;
+  const { description, checklistItemId, brdTitle, releaseName, reporterEmail, taskDescription } = issueData;
   
   // Using Jira Wiki Markup format (works in both Cloud and Server)
   return `
 h3. UAT Issue Report
 
 ${description}
+
+----
+
+h4. Failed Task Description
+{quote}
+${taskDescription || "Not provided"}
+{quote}
 
 ----
 
@@ -113,7 +120,7 @@ _This issue was automatically created from UAT Pilot. The ${config.jira.uatLabel
  * @throws {Error} If Jira API call fails
  */
 async function createJiraIssue(issueData) {
-  const { description, severity, checklistItemId, brdTitle, releaseName, reporterEmail } = issueData;
+  const { description, severity, checklistItemId, brdTitle, releaseName, reporterEmail, taskDescription } = issueData;
 
   // Validate required Jira config
   if (!config.jira.projectKey) {
@@ -139,6 +146,7 @@ async function createJiraIssue(issueData) {
     brdTitle,
     releaseName,
     reporterEmail,
+    taskDescription,
   });
 
   // Jira issue payload
