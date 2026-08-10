@@ -3,7 +3,7 @@
  * Interacts with PostgreSQL checklists and checklist_items tables
  */
 
-const pool = require('../config/db');
+const pool = require("../config/db");
 
 /**
  * Map checklist row to JavaScript object
@@ -69,7 +69,12 @@ function mapChecklistItemRow(row) {
 /**
  * Create a new checklist
  */
-async function createChecklist({ brdId, releaseName, generatedByModel, status = 'draft' }) {
+async function createChecklist({
+  brdId,
+  releaseName,
+  generatedByModel,
+  status = "draft",
+}) {
   const query = `
     INSERT INTO checklists (brd_id, release_name, generated_by_model, status)
     VALUES ($1, $2, $3, $4)
@@ -88,14 +93,20 @@ async function createChecklistItem({
   sourceAcReference,
   description,
   assignedTo = null,
-  status = 'pending',
+  status = "pending",
 }) {
   const query = `
     INSERT INTO checklist_items (checklist_id, source_ac_reference, description, assigned_to, status)
     VALUES ($1, $2, $3, $4, $5)
     RETURNING *;
   `;
-  const values = [checklistId, sourceAcReference, description, assignedTo, status];
+  const values = [
+    checklistId,
+    sourceAcReference,
+    description,
+    assignedTo,
+    status,
+  ];
   const result = await pool.query(query, values);
   return mapChecklistItemRow(result.rows[0]);
 }
@@ -152,8 +163,9 @@ async function updateChecklist(id, updateFields) {
   const queryParams = [];
 
   const allowedFields = {
-    status: 'status',
-    releaseName: 'release_name',
+    status: "status",
+    releaseName: "release_name",
+    description: "description",
   };
 
   Object.keys(updateFields).forEach((key) => {
@@ -171,7 +183,7 @@ async function updateChecklist(id, updateFields) {
 
   const query = `
     UPDATE checklists
-    SET ${setClauses.join(', ')}, updated_at = CURRENT_TIMESTAMP
+    SET ${setClauses.join(", ")}, updated_at = CURRENT_TIMESTAMP
     WHERE id = $${queryParams.length}
     RETURNING *;
   `;
@@ -188,15 +200,15 @@ async function updateChecklistItem(id, updateFields) {
   const queryParams = [];
 
   const allowedFields = {
-    description: 'description',
-    sourceAcReference: 'source_ac_reference',
-    assignedTo: 'assigned_to',
-    status: 'status',
-    comment: 'comment',
-    evidenceUrl: 'evidence_url',
-    dueAt: 'due_at',
-    completedAt: 'completed_at',
-    remindedAt: 'reminded_at',
+    description: "description",
+    sourceAcReference: "source_ac_reference",
+    assignedTo: "assigned_to",
+    status: "status",
+    comment: "comment",
+    evidenceUrl: "evidence_url",
+    dueAt: "due_at",
+    completedAt: "completed_at",
+    remindedAt: "reminded_at",
   };
 
   Object.keys(updateFields).forEach((key) => {
@@ -207,7 +219,7 @@ async function updateChecklistItem(id, updateFields) {
   });
 
   if (setClauses.length === 0) {
-    const query = 'SELECT * FROM checklist_items WHERE id = $1;';
+    const query = "SELECT * FROM checklist_items WHERE id = $1;";
     const result = await pool.query(query, [id]);
     return mapChecklistItemRow(result.rows[0]);
   }
@@ -216,7 +228,7 @@ async function updateChecklistItem(id, updateFields) {
 
   const query = `
     UPDATE checklist_items
-    SET ${setClauses.join(', ')}, updated_at = CURRENT_TIMESTAMP
+    SET ${setClauses.join(", ")}, updated_at = CURRENT_TIMESTAMP
     WHERE id = $${queryParams.length}
     RETURNING *;
   `;
@@ -229,7 +241,7 @@ async function updateChecklistItem(id, updateFields) {
  * Delete checklist item
  */
 async function deleteChecklistItem(id) {
-  const query = 'DELETE FROM checklist_items WHERE id = $1 RETURNING *;';
+  const query = "DELETE FROM checklist_items WHERE id = $1 RETURNING *;";
   const result = await pool.query(query, [id]);
   return mapChecklistItemRow(result.rows[0]);
 }
@@ -280,7 +292,7 @@ async function getChecklistProgress(checklistId) {
     GROUP BY status;
   `;
   const result = await pool.query(query, [checklistId]);
-  
+
   // Initialize all possible statuses with 0
   const progress = {
     pending: 0,
@@ -302,7 +314,9 @@ async function getChecklistProgress(checklistId) {
 
   // Calculate percentage complete
   if (progress.total > 0) {
-    progress.percentComplete = Math.round((progress.completed / progress.total) * 100);
+    progress.percentComplete = Math.round(
+      (progress.completed / progress.total) * 100,
+    );
   }
 
   return progress;
@@ -353,7 +367,7 @@ async function findMyChecklistItems(userId, filters = {}) {
   `;
 
   const result = await pool.query(query, params);
-  
+
   return result.rows.map((row) => ({
     ...mapChecklistItemRow(row),
     checklist: {
@@ -384,7 +398,6 @@ module.exports = {
   findMyChecklistItems,
 };
 
-
 /**
  * Find all checklists with pagination and filtering
  * Returns checklists with BRD and item count info
@@ -396,7 +409,9 @@ async function findAllChecklists({ page = 1, limit = 20, filters = {} }) {
 
   if (filters.status) {
     params.push(filters.status);
-    whereClauses.push(`checklists.status = $${params.length}::checklist_status`);
+    whereClauses.push(
+      `checklists.status = $${params.length}::checklist_status`,
+    );
   }
 
   if (filters.releaseName) {
@@ -404,7 +419,8 @@ async function findAllChecklists({ page = 1, limit = 20, filters = {} }) {
     whereClauses.push(`checklists.release_name ILIKE $${params.length}`);
   }
 
-  const whereClause = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
+  const whereClause =
+    whereClauses.length > 0 ? `WHERE ${whereClauses.join(" AND ")}` : "";
 
   params.push(limit, offset);
 
@@ -453,7 +469,8 @@ async function countChecklists(filters = {}) {
     whereClauses.push(`release_name ILIKE $${params.length}`);
   }
 
-  const whereClause = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
+  const whereClause =
+    whereClauses.length > 0 ? `WHERE ${whereClauses.join(" AND ")}` : "";
 
   const query = `SELECT COUNT(*) as total FROM checklists ${whereClause};`;
   const result = await pool.query(query, params);

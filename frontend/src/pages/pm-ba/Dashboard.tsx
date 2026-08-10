@@ -18,6 +18,7 @@ import {
   FileUp,
   CheckCircle2,
   AlertCircle,
+  Trash2,
 } from "lucide-react";
 
 interface BRD {
@@ -56,6 +57,7 @@ export function PmBaDashboard() {
   const [uploadError, setUploadError] = useState("");
   const [uploadSuccess, setUploadSuccess] = useState("");
   const [generatingId, setGeneratingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
   const [releaseName, setReleaseName] = useState("");
@@ -143,6 +145,23 @@ export function PmBaDashboard() {
       alert(`Failed to generate checklist: ${error.message}`);
     } finally {
       setGeneratingId(null);
+    }
+  };
+
+  const handleDeleteBrd = async (brdId: string, brdTitle: string) => {
+    if (!confirm(`Are you sure you want to delete "${brdTitle}"? This action cannot be undone.`)) {
+      return;
+    }
+    setDeletingId(brdId);
+    try {
+      await api.deleteBrd(brdId);
+      setUploadSuccess(`BRD "${brdTitle}" deleted successfully`);
+      fetchData();
+      setTimeout(() => setUploadSuccess(""), 3000);
+    } catch (error: any) {
+      alert(`Failed to delete BRD: ${error.message}`);
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -287,17 +306,31 @@ export function PmBaDashboard() {
                             </td>
                             <td className="py-3 text-muted-foreground">{formatDate(brd.createdAt)}</td>
                             <td className="py-3">
-                              <Button
-                                size="sm"
-                                onClick={() => handleGenerateChecklist(brd.id)}
-                                disabled={brd.status !== "uploaded" || generatingId === brd.id}
-                              >
-                                {generatingId === brd.id ? (
-                                  <><Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> Generating…</>
-                                ) : (
-                                  <><Sparkles className="h-3.5 w-3.5 mr-1.5" /> Generate Checklist</>
-                                )}
-                              </Button>
+                              <div className="flex items-center gap-2">
+                                <Button
+                                  size="sm"
+                                  onClick={() => handleGenerateChecklist(brd.id)}
+                                  disabled={brd.status !== "uploaded" || generatingId === brd.id || deletingId === brd.id}
+                                >
+                                  {generatingId === brd.id ? (
+                                    <><Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> Generating…</>
+                                  ) : (
+                                    <><Sparkles className="h-3.5 w-3.5 mr-1.5" /> Generate Checklist</>
+                                  )}
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="destructive"
+                                  onClick={() => handleDeleteBrd(brd.id, brd.title)}
+                                  disabled={deletingId === brd.id || generatingId === brd.id}
+                                >
+                                  {deletingId === brd.id ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  ) : (
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  )}
+                                </Button>
+                              </div>
                             </td>
                           </tr>
                         );

@@ -3,13 +3,16 @@
  * Base path: /api/v1/brds
  */
 
-const express = require('express');
-const brdController = require('../controller/brdController');
-const checklistController = require('../controller/checklistController');
-const { authenticate, requireRole } = require('../middleware/auth');
-const { validateUploadBrd, validateQueryBrds } = require('../middleware/brdValidation');
-const { upload, handleMulterError } = require('../middleware/upload');
-const { geminiEndpointLimiter } = require('../middleware/rateLimiter');
+const express = require("express");
+const brdController = require("../controller/brdController");
+const checklistController = require("../controller/checklistController");
+const { authenticate, requireRole } = require("../middleware/auth");
+const {
+  validateUploadBrd,
+  validateQueryBrds,
+} = require("../middleware/brdValidation");
+const { upload, handleMulterError } = require("../middleware/upload");
+const { geminiEndpointLimiter } = require("../middleware/rateLimiter");
 
 const router = express.Router();
 
@@ -21,13 +24,13 @@ const router = express.Router();
  * Body: file (required), title (required), release_name (required)
  */
 router.post(
-  '/',
+  "/",
   authenticate,
-  requireRole('pm_ba', 'admin'),
-  upload.single('file'),
+  requireRole("pm_ba", "admin"),
+  upload.single("file"),
   handleMulterError,
   validateUploadBrd,
-  brdController.uploadBrd
+  brdController.uploadBrd,
 );
 
 /**
@@ -37,11 +40,11 @@ router.post(
  * Rate limit: 10 requests per hour per user (expensive AI operation)
  */
 router.post(
-  '/:id/generate-checklist',
+  "/:id/generate-checklist",
   authenticate,
-  requireRole('pm_ba', 'admin'),
+  requireRole("pm_ba", "admin"),
   geminiEndpointLimiter, // Strict rate limit to prevent runaway Gemini API costs
-  checklistController.generateChecklist
+  checklistController.generateChecklist,
 );
 
 /**
@@ -51,11 +54,11 @@ router.post(
  * Query params: page, limit, status, release_name
  */
 router.get(
-  '/',
+  "/",
   authenticate,
-  requireRole('pm_ba', 'business_owner', 'admin'),
+  requireRole("pm_ba", "business_owner", "admin"),
   validateQueryBrds,
-  brdController.getBrds
+  brdController.getBrds,
 );
 
 /**
@@ -64,22 +67,22 @@ router.get(
  * Role: pm_ba, business_owner, admin
  */
 router.get(
-  '/:id',
+  "/:id",
   authenticate,
-  requireRole('pm_ba', 'business_owner', 'admin'),
-  brdController.getBrd
+  requireRole("pm_ba", "business_owner", "admin"),
+  brdController.getBrd,
 );
 
 /**
  * DELETE /api/v1/brds/:id
  * Delete BRD and associated file
- * Role: admin only (sensitive operation)
+ * Role: pm_ba, admin
  */
 router.delete(
-  '/:id',
+  "/:id",
   authenticate,
-  requireRole('admin'),
-  brdController.deleteBrd
+  requireRole("pm_ba", "admin"),
+  brdController.deleteBrd,
 );
 
 module.exports = router;

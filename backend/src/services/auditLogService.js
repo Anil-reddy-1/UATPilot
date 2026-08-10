@@ -22,6 +22,7 @@ const logger = require('../utils/logger');
  * @param {string} [filters.entity_id] - Filter by entity UUID
  * @param {string} [filters.action] - Filter by action name
  * @param {string} [filters.actor_id] - Filter by actor UUID (or 'null' for system)
+ * @param {string} [filters.brd_id] - Filter by BRD UUID (joins through checklists/signoffs)
  * @param {string} [filters.start_date] - ISO date string for date range start
  * @param {string} [filters.end_date] - ISO date string for date range end
  * @param {number} [filters.page] - Page number
@@ -59,6 +60,7 @@ async function queryAuditLogs(filters) {
     entityId: filters.entity_id,
     action: filters.action,
     actorId: filters.actor_id,
+    brdId: filters.brd_id,
     startDate: filters.start_date,
     endDate: filters.end_date,
     page: filters.page,
@@ -137,9 +139,35 @@ async function getAvailableEntityTypes() {
   return result.rows.map(row => row.entity_type);
 }
 
+/**
+ * Get available BRDs for filtering
+ * Helps UI build BRD filter dropdown
+ * 
+ * @returns {Promise<Array<Object>>} BRDs with id, title, release_name
+ */
+async function getAvailableBrds() {
+  const pool = require('../config/db');
+  
+  const query = `
+    SELECT id, title, release_name, created_at
+    FROM brds
+    ORDER BY created_at DESC
+    LIMIT 100;
+  `;
+  
+  const result = await pool.query(query);
+  return result.rows.map(row => ({
+    id: row.id,
+    title: row.title,
+    releaseName: row.release_name,
+    createdAt: row.created_at,
+  }));
+}
+
 module.exports = {
   queryAuditLogs,
   getEntityAuditTrail,
   getAvailableActions,
   getAvailableEntityTypes,
+  getAvailableBrds,
 };

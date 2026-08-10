@@ -3,8 +3,8 @@
  * Receives Express requests, calls checklist service, and formats responses
  */
 
-const checklistService = require('../services/checklistService');
-const response = require('../utils/response');
+const checklistService = require("../services/checklistService");
+const response = require("../utils/response");
 
 /**
  * POST /api/v1/brds/:id/generate-checklist
@@ -15,11 +15,14 @@ async function generateChecklist(req, res, next) {
     const { id: brdId } = req.params;
     const generatedBy = req.user.id; // User who triggered generation
 
-    const result = await checklistService.generateChecklistFromBrd(brdId, generatedBy);
+    const result = await checklistService.generateChecklistFromBrd(
+      brdId,
+      generatedBy,
+    );
 
     return response.created(res, {
       data: result,
-      message: 'Checklist generated successfully',
+      message: "Checklist generated successfully",
     });
   } catch (error) {
     return next(error);
@@ -40,7 +43,7 @@ async function getChecklist(req, res, next) {
 
     return response.success(res, {
       data: result,
-      message: 'Checklist retrieved successfully',
+      message: "Checklist retrieved successfully",
     });
   } catch (error) {
     return next(error);
@@ -54,14 +57,18 @@ async function getChecklist(req, res, next) {
 async function updateChecklist(req, res, next) {
   try {
     const { id } = req.params;
-    const { status } = req.body;
+    const updateFields = req.body;
     const actorId = req.user.id;
 
-    const updatedChecklist = await checklistService.updateChecklistStatus(id, status, actorId);
+    const updatedChecklist = await checklistService.updateChecklist(
+      id,
+      updateFields,
+      actorId,
+    );
 
     return response.success(res, {
       data: updatedChecklist,
-      message: 'Checklist updated successfully',
+      message: "Checklist updated successfully",
     });
   } catch (error) {
     return next(error);
@@ -78,11 +85,15 @@ async function updateChecklistItem(req, res, next) {
     const updateFields = req.body;
     const actorId = req.user.id;
 
-    const updatedItem = await checklistService.updateChecklistItem(id, updateFields, actorId);
+    const updatedItem = await checklistService.updateChecklistItem(
+      id,
+      updateFields,
+      actorId,
+    );
 
     return response.success(res, {
       data: updatedItem,
-      message: 'Checklist item updated successfully',
+      message: "Checklist item updated successfully",
     });
   } catch (error) {
     return next(error);
@@ -102,7 +113,7 @@ async function deleteChecklistItem(req, res, next) {
 
     return response.success(res, {
       data: null,
-      message: 'Checklist item deleted successfully',
+      message: "Checklist item deleted successfully",
     });
   } catch (error) {
     return next(error);
@@ -122,16 +133,20 @@ async function assignChecklistItem(req, res, next) {
 
     if (!assigned_to) {
       return response.error(res, {
-        message: 'assigned_to is required',
+        message: "assigned_to is required",
         statusCode: 400,
       });
     }
 
-    const updatedItem = await checklistService.assignChecklistItem(id, assigned_to, actorId);
+    const updatedItem = await checklistService.assignChecklistItem(
+      id,
+      assigned_to,
+      actorId,
+    );
 
     return response.success(res, {
       data: updatedItem,
-      message: 'Checklist item assigned successfully',
+      message: "Checklist item assigned successfully",
     });
   } catch (error) {
     return next(error);
@@ -151,7 +166,7 @@ async function updateChecklistItemStatus(req, res, next) {
 
     if (!status) {
       return response.error(res, {
-        message: 'status is required',
+        message: "status is required",
         statusCode: 400,
       });
     }
@@ -159,12 +174,12 @@ async function updateChecklistItemStatus(req, res, next) {
     const updatedItem = await checklistService.updateChecklistItemStatus(
       id,
       { status, comment, evidence_url },
-      user
+      user,
     );
 
     return response.success(res, {
       data: updatedItem,
-      message: 'Checklist item status updated successfully',
+      message: "Checklist item status updated successfully",
     });
   } catch (error) {
     return next(error);
@@ -184,7 +199,7 @@ async function getChecklistProgress(req, res, next) {
 
     return response.success(res, {
       data: progressData,
-      message: 'Checklist progress retrieved successfully',
+      message: "Checklist progress retrieved successfully",
     });
   } catch (error) {
     return next(error);
@@ -209,7 +224,7 @@ async function getMyItems(req, res, next) {
 
     return response.success(res, {
       data: items,
-      message: 'User checklist items retrieved successfully',
+      message: "User checklist items retrieved successfully",
     });
   } catch (error) {
     return next(error);
@@ -241,7 +256,7 @@ async function getAllChecklists(req, res, next) {
       page: result.pagination.currentPage,
       limit: result.pagination.limit,
       total: result.pagination.totalCount,
-      message: 'Checklists retrieved successfully',
+      message: "Checklists retrieved successfully",
     });
   } catch (error) {
     return next(error);

@@ -31,7 +31,7 @@ interface Signoff {
   checklistId: string;
   generatedByModel: string;
   summaryText: string;
-  decision: "pending" | "approved" | "rejected";
+  status: "ready" | "approved" | "rejected";
   decidedBy: string | null;
   decidedAt: string | null;
   rejectionReason: string | null;
@@ -48,8 +48,8 @@ interface Signoff {
   } | null;
 }
 
-const decisionConfig: Record<string, { label: string; color: string; icon: typeof Clock }> = {
-  pending: {
+const statusConfig: Record<string, { label: string; color: string; icon: typeof Clock }> = {
+  ready: {
     label: "Pending Review",
     color: "bg-amber-100 text-amber-700 border-amber-200",
     icon: Clock,
@@ -72,7 +72,7 @@ export function SignoffsList() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
-  const [decisionFilter, setDecisionFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
 
   useEffect(() => {
     fetchSignoffs();
@@ -92,12 +92,12 @@ export function SignoffsList() {
   };
 
   const clearFilters = () => {
-    setDecisionFilter("all");
+    setStatusFilter("all");
     setSearchQuery("");
   };
 
   const filteredSignoffs = signoffs.filter((signoff) => {
-    if (decisionFilter !== "all" && signoff.decision !== decisionFilter) return false;
+    if (statusFilter !== "all" && signoff.status !== statusFilter) return false;
     if (!searchQuery) return true;
     const query = searchQuery.toLowerCase();
     return (
@@ -118,9 +118,9 @@ export function SignoffsList() {
 
   const stats = {
     total: signoffs.length,
-    pending: signoffs.filter((s) => s.decision === "pending").length,
-    approved: signoffs.filter((s) => s.decision === "approved").length,
-    rejected: signoffs.filter((s) => s.decision === "rejected").length,
+    ready: signoffs.filter((s) => s.status === "ready").length,
+    approved: signoffs.filter((s) => s.status === "approved").length,
+    rejected: signoffs.filter((s) => s.status === "rejected").length,
   };
 
   return (
@@ -137,14 +137,14 @@ export function SignoffsList() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
           { label: "Total", value: stats.total, filter: "all", icon: CheckSquare, color: "text-slate-600", bg: "bg-slate-50" },
-          { label: "Pending", value: stats.pending, filter: "pending", icon: Clock, color: "text-amber-600", bg: "bg-amber-50" },
+          { label: "Pending", value: stats.ready, filter: "ready", icon: Clock, color: "text-amber-600", bg: "bg-amber-50" },
           { label: "Approved", value: stats.approved, filter: "approved", icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-50" },
           { label: "Rejected", value: stats.rejected, filter: "rejected", icon: XCircle, color: "text-rose-600", bg: "bg-rose-50" },
         ].map((stat) => (
           <Card
             key={stat.filter}
-            className={`cursor-pointer transition-all ${decisionFilter === stat.filter ? "ring-2 ring-primary" : ""}`}
-            onClick={() => setDecisionFilter(stat.filter)}
+            className={`cursor-pointer transition-all ${statusFilter === stat.filter ? "ring-2 ring-primary" : ""}`}
+            onClick={() => setStatusFilter(stat.filter)}
           >
             <CardContent className="pt-4 pb-4">
               <div className="flex items-center justify-between">
@@ -178,14 +178,14 @@ export function SignoffsList() {
 
             {/* Decision Filter */}
             <div className="w-full sm:w-48">
-              <Select value={decisionFilter} onValueChange={setDecisionFilter}>
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
                 <SelectTrigger>
                   <Filter className="h-4 w-4 mr-2" />
                   <SelectValue placeholder="Filter by status" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Signoffs</SelectItem>
-                  <SelectItem value="pending">Pending</SelectItem>
+                  <SelectItem value="ready">Pending</SelectItem>
                   <SelectItem value="approved">Approved</SelectItem>
                   <SelectItem value="rejected">Rejected</SelectItem>
                 </SelectContent>
@@ -193,7 +193,7 @@ export function SignoffsList() {
             </div>
 
             {/* Clear Filters */}
-            {(decisionFilter !== "all" || searchQuery) && (
+            {(statusFilter !== "all" || searchQuery) && (
               <Button variant="outline" onClick={clearFilters}>
                 <X className="h-4 w-4 mr-2" />
                 Clear
@@ -231,7 +231,7 @@ export function SignoffsList() {
               <CheckSquare className="h-12 w-12 mb-3 opacity-20" />
               <p className="font-medium">No sign-off requests</p>
               <p className="text-xs mt-1">
-                {searchQuery || decisionFilter !== "all"
+                {searchQuery || statusFilter !== "all"
                   ? "Try adjusting your filters"
                   : "Sign-off requests will appear here once PM/BA generates them"}
               </p>
@@ -239,7 +239,7 @@ export function SignoffsList() {
           ) : (
             <div className="space-y-4">
               {filteredSignoffs.map((signoff) => {
-                const config = decisionConfig[signoff.decision];
+                const config = statusConfig[signoff.status];
                 return (
                   <div
                     key={signoff.id}
@@ -268,10 +268,10 @@ export function SignoffsList() {
                           </div>
                         </div>
 
-                        {signoff.decision !== "pending" && signoff.decidedAt && (
+                        {signoff.status !== "ready" && signoff.decidedAt && (
                           <div className="text-sm text-muted-foreground mb-2">
                             <span className="font-medium">
-                              {signoff.decision === "approved" ? "Approved" : "Rejected"}
+                              {signoff.status === "approved" ? "Approved" : "Rejected"}
                             </span>{" "}
                             by {signoff.decider?.email || "Unknown"} on{" "}
                             {formatDate(signoff.decidedAt)}

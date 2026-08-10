@@ -3,20 +3,21 @@
  * Extracts raw text from uploaded BRD files (PDF, DOCX, TXT, MD)
  */
 
-const fs = require('fs').promises;
-const path = require('path');
-const pdfParse = require('pdf-parse');
-const mammoth = require('mammoth');
-const logger = require('../utils/logger');
+const fs = require("fs").promises;
+const path = require("path");
+const pdfParse = require("pdf-parse");
+const mammoth = require("mammoth");
+const logger = require("../utils/logger");
 
 /**
  * Supported file extensions and their MIME types
  */
 const ALLOWED_EXTENSIONS = {
-  '.pdf': 'application/pdf',
-  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  '.txt': 'text/plain',
-  '.md': 'text/markdown',
+  ".pdf": "application/pdf",
+  ".docx":
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ".txt": "text/plain",
+  ".md": "text/markdown",
 };
 
 const ALLOWED_MIME_TYPES = Object.values(ALLOWED_EXTENSIONS);
@@ -38,20 +39,24 @@ function validateFile(filename, mimetype) {
   if (!ALLOWED_EXTENSIONS[ext]) {
     return {
       valid: false,
-      error: `Invalid file type. Allowed types: PDF (.pdf), Word (.docx), Text (.txt), Markdown (.md). Got: ${ext || 'unknown'}`,
+      error: `Invalid file type. Allowed types: PDF (.pdf), Word (.docx), Text (.txt), Markdown (.md). Got: ${ext || "unknown"}`,
     };
   }
 
   // MIME type check (some browsers/systems may report different MIME types)
   const expectedMime = ALLOWED_EXTENSIONS[ext];
-  const validMimes = [expectedMime, 'application/octet-stream']; // Allow generic binary for .md
+  const validMimes = [expectedMime, "application/octet-stream"]; // Allow generic binary for .md
 
-  if (ext === '.txt' || ext === '.md') {
-    validMimes.push('text/plain', 'text/markdown', 'text/x-markdown');
+  if (ext === ".txt" || ext === ".md") {
+    validMimes.push("text/plain", "text/markdown", "text/x-markdown");
   }
 
   if (!validMimes.includes(mimetype)) {
-    logger.warn('MIME type mismatch', { filename, expected: expectedMime, got: mimetype });
+    logger.warn("MIME type mismatch", {
+      filename,
+      expected: expectedMime,
+      got: mimetype,
+    });
     // Don't fail on MIME mismatch - rely on extension instead
   }
 
@@ -70,10 +75,12 @@ async function extractPdf(filePath) {
     const text = data.text.trim();
 
     if (!text || text.length === 0) {
-      throw new Error('PDF appears to be empty or contains no extractable text');
+      throw new Error(
+        "PDF appears to be empty or contains no extractable text",
+      );
     }
 
-    logger.info('PDF extraction successful', {
+    logger.info("PDF extraction successful", {
       file: path.basename(filePath),
       pages: data.numpages,
       textLength: text.length,
@@ -81,7 +88,7 @@ async function extractPdf(filePath) {
 
     return text;
   } catch (error) {
-    logger.error('PDF extraction failed', {
+    logger.error("PDF extraction failed", {
       file: path.basename(filePath),
       error: error.message,
     });
@@ -100,24 +107,26 @@ async function extractDocx(filePath) {
     const text = result.value.trim();
 
     if (!text || text.length === 0) {
-      throw new Error('DOCX appears to be empty or contains no extractable text');
+      throw new Error(
+        "DOCX appears to be empty or contains no extractable text",
+      );
     }
 
     if (result.messages && result.messages.length > 0) {
-      logger.debug('DOCX extraction warnings', {
+      logger.debug("DOCX extraction warnings", {
         file: path.basename(filePath),
         messages: result.messages,
       });
     }
 
-    logger.info('DOCX extraction successful', {
+    logger.info("DOCX extraction successful", {
       file: path.basename(filePath),
       textLength: text.length,
     });
 
     return text;
   } catch (error) {
-    logger.error('DOCX extraction failed', {
+    logger.error("DOCX extraction failed", {
       file: path.basename(filePath),
       error: error.message,
     });
@@ -125,34 +134,7 @@ async function extractDocx(filePath) {
   }
 }
 
-/**
- * Extract text from a plain text file (TXT or MD)
- * @param {string} filePath - Path to text file
- * @returns {Promise<string>} File contents
- */
-async function extractText(filePath) {
-  try {
-    const text = await fs.readFile(filePath, 'utf-8');
-    const trimmed = text.trim();
-
-    if (!trimmed || trimmed.length === 0) {
-      throw new Error('Text file appears to be empty');
-    }
-
-    logger.info('Text file extraction successful', {
-      file: path.basename(filePath),
-      textLength: trimmed.length,
-    });
-
-    return trimmed;
-  } catch (error) {
-    logger.error('Text file extraction failed', {
-      file: path.basename(filePath),
-      error: error.message,
-    });
-    throw new Error(`Failed to read text file: ${error.message}`);
-  }
-}
+// Note: plain text extraction is implemented in `extractTextFile`
 
 /**
  * Extract text from uploaded file based on extension
@@ -164,12 +146,12 @@ async function extractText(filePath, originalFilename) {
   const ext = path.extname(originalFilename).toLowerCase();
 
   switch (ext) {
-    case '.pdf':
+    case ".pdf":
       return extractPdf(filePath);
-    case '.docx':
+    case ".docx":
       return extractDocx(filePath);
-    case '.txt':
-    case '.md':
+    case ".txt":
+    case ".md":
       return extractTextFile(filePath);
     default:
       throw new Error(`Unsupported file type: ${ext}`);
@@ -181,21 +163,21 @@ async function extractText(filePath, originalFilename) {
  */
 async function extractTextFile(filePath) {
   try {
-    const text = await fs.readFile(filePath, 'utf-8');
+    const text = await fs.readFile(filePath, "utf-8");
     const trimmed = text.trim();
 
     if (!trimmed || trimmed.length === 0) {
-      throw new Error('Text file appears to be empty');
+      throw new Error("Text file appears to be empty");
     }
 
-    logger.info('Text file extraction successful', {
+    logger.info("Text file extraction successful", {
       file: path.basename(filePath),
       textLength: trimmed.length,
     });
 
     return trimmed;
   } catch (error) {
-    logger.error('Text file extraction failed', {
+    logger.error("Text file extraction failed", {
       file: path.basename(filePath),
       error: error.message,
     });

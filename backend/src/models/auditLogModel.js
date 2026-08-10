@@ -78,6 +78,7 @@ async function findAuditLogsByActor(actorId, limit = 100) {
  * @param {string} [filters.entityId] - Filter by entity_id
  * @param {string} [filters.action] - Filter by action
  * @param {string} [filters.actorId] - Filter by actor_id
+ * @param {string} [filters.brdId] - Filter by BRD ID (joins through checklists/signoffs)
  * @param {string} [filters.startDate] - Filter by created_at >= startDate
  * @param {string} [filters.endDate] - Filter by created_at <= endDate
  * @param {number} [filters.page=1] - Page number
@@ -90,6 +91,7 @@ async function findAuditLogs(filters = {}) {
     entityId,
     action,
     actorId,
+    brdId,
     startDate,
     endDate,
     page = 1,
@@ -106,20 +108,39 @@ async function findAuditLogs(filters = {}) {
   const queryParams = [];
   let paramIndex = 1;
 
+  // Determine if we need to join with checklists/signoffs for BRD filtering
+  let joinClause = '';
+  if (brdId) {
+    // Join with checklists for checklist-related entities
+    // Join with signoffs -> checklists for signoff-related entities
+    joinClause = `
+      LEFT JOIN checklists ON (
+        (audit_logs.entity_type = 'checklist' AND audit_logs.entity_id = checklists.id)
+        OR (audit_logs.entity_type = 'checklist_item' AND audit_logs.metadata->>'checklist_id' = checklists.id::text)
+      )
+      LEFT JOIN signoffs ON (audit_logs.entity_type = 'signoff' AND audit_logs.entity_id = signoffs.id)
+      LEFT JOIN checklists AS signoff_checklists ON (signoffs.checklist_id = signoff_checklists.id)
+    `;
+    
+    whereClauses.push(`(checklists.brd_id = $${paramIndex} OR signoff_checklists.brd_id = $${paramIndex})`);
+    queryParams.push(brdId);
+    paramIndex++;
+  }
+
   if (entityType) {
-    whereClauses.push(`entity_type = $${paramIndex}`);
+    whereClauses.push(`audit_logs.entity_type = $${paramIndex}`);
     queryParams.push(entityType);
     paramIndex++;
   }
 
   if (entityId) {
-    whereClauses.push(`entity_id = $${paramIndex}`);
+    whereClauses.push(`audit_logs.entity_id = $${paramIndex}`);
     queryParams.push(entityId);
     paramIndex++;
   }
 
   if (action) {
-    whereClauses.push(`action = $${paramIndex}`);
+    whereClauses.push(`audit_logs.action = $${paramIndex}`);
     queryParams.push(action);
     paramIndex++;
   }
@@ -127,22 +148,22 @@ async function findAuditLogs(filters = {}) {
   if (actorId !== undefined) {
     // Support null actor_id (system actions)
     if (actorId === null || actorId === 'null') {
-      whereClauses.push(`actor_id IS NULL`);
+      whereClauses.push(`audit_logs.actor_id IS NULL`);
     } else {
-      whereClauses.push(`actor_id = $${paramIndex}`);
+      whereClauses.push(`audit_logs.actor_id = $${paramIndex}`);
       queryParams.push(actorId);
       paramIndex++;
     }
   }
 
   if (startDate) {
-    whereClauses.push(`created_at >= $${paramIndex}`);
+    whereClauses.push(`audit_logs.created_at >= $${paramIndex}`);
     queryParams.push(startDate);
     paramIndex++;
   }
 
   if (endDate) {
-    whereClauses.push(`created_at <= $${paramIndex}`);
+    whereClauses.push(`audit_logs.created_at <= $${paramIndex}`);
     queryParams.push(endDate);
     paramIndex++;
   }
@@ -151,8 +172,9 @@ async function findAuditLogs(filters = {}) {
 
   // Count query
   const countQuery = `
-    SELECT COUNT(*) as total
+    SELECT COUNT(DISTINCT audit_logs.id) as total
     FROM audit_logs
+    ${joinClause}
     ${whereClause};
   `;
   const countResult = await pool.query(countQuery, queryParams);
@@ -160,15 +182,16 @@ async function findAuditLogs(filters = {}) {
 
   // Data query with pagination and actor details
   const dataQuery = `
-    SELECT 
+    SELECT DISTINCT ON (audit_logs.id)
       audit_logs.*,
       users.email as actor_email,
       users.display_name as actor_name,
       users.role as actor_role
     FROM audit_logs
     LEFT JOIN users ON audit_logs.actor_id = users.id
+    ${joinClause}
     ${whereClause}
-    ORDER BY audit_logs.created_at DESC
+    ORDER BY audit_logs.id, audit_logs.created_at DESC
     LIMIT $${paramIndex} OFFSET $${paramIndex + 1};
   `;
   queryParams.push(parsedLimit, offset);

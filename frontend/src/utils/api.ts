@@ -95,6 +95,7 @@ export const api = {
     return fetchWithAuth(`/api/v1/brds${queryString ? `?${queryString}` : ""}`);
   },
   getBrd: (id: string) => fetchWithAuth(`/api/v1/brds/${id}`),
+  deleteBrd: (id: string) => fetchWithAuth(`/api/v1/brds/${id}`, { method: "DELETE" }),
   generateChecklist: (brdId: string) => fetchWithAuth(`/api/v1/brds/${brdId}/generate-checklist`, { method: "POST" }),
 
   // Checklist endpoints
@@ -205,6 +206,7 @@ export const api = {
     entity_id?: string;
     action?: string;
     actor_id?: string;
+    brd_id?: string;
     start_date?: string;
     end_date?: string;
     page?: number;
@@ -215,6 +217,7 @@ export const api = {
     if (params?.entity_id) query.set("entity_id", params.entity_id);
     if (params?.action) query.set("action", params.action);
     if (params?.actor_id) query.set("actor_id", params.actor_id);
+    if (params?.brd_id) query.set("brd_id", params.brd_id);
     if (params?.start_date) query.set("start_date", params.start_date);
     if (params?.end_date) query.set("end_date", params.end_date);
     if (params?.page) query.set("page", params.page.toString());
@@ -225,6 +228,7 @@ export const api = {
   getAuditLogFilters: () => ({
     actions: fetchWithAuth("/api/v1/audit-logs/filters/actions"),
     entityTypes: fetchWithAuth("/api/v1/audit-logs/filters/entity-types"),
+    brds: fetchWithAuth("/api/v1/audit-logs/filters/brds"),
   }),
 
   // Health check endpoint

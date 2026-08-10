@@ -62,12 +62,14 @@ export function AuditLog() {
   const [searchQuery, setSearchQuery] = useState("");
   const [entityTypeFilter, setEntityTypeFilter] = useState<string>("all");
   const [actionFilter, setActionFilter] = useState<string>("all");
+  const [brdFilter, setBrdFilter] = useState<string>("all");
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const [expandedLog, setExpandedLog] = useState<string | null>(null);
   const [entityTypes, setEntityTypes] = useState<string[]>([]);
   const [actions, setActions] = useState<string[]>([]);
+  const [brds, setBrds] = useState<Array<{ id: string; title: string; releaseName: string }>>([]);
   const limit = 50;
 
   useEffect(() => {
@@ -76,16 +78,18 @@ export function AuditLog() {
 
   useEffect(() => {
     fetchLogs();
-  }, [currentPage, entityTypeFilter, actionFilter]);
+  }, [currentPage, entityTypeFilter, actionFilter, brdFilter]);
 
   const fetchFilters = async () => {
     try {
-      const [actionsRes, entityTypesRes] = await Promise.all([
+      const [actionsRes, entityTypesRes, brdsRes] = await Promise.all([
         api.getAuditLogFilters().actions,
         api.getAuditLogFilters().entityTypes,
+        api.getAuditLogFilters().brds,
       ]);
       setActions(actionsRes.data || []);
       setEntityTypes(entityTypesRes.data || []);
+      setBrds(brdsRes.data || []);
     } catch (error: any) {
       console.error("Failed to fetch filters:", error);
     }
@@ -101,6 +105,7 @@ export function AuditLog() {
       };
       if (entityTypeFilter !== "all") params.entity_type = entityTypeFilter;
       if (actionFilter !== "all") params.action = actionFilter;
+      if (brdFilter !== "all") params.brd_id = brdFilter;
 
       const response = await api.getAuditLogs(params);
       setLogs(response.data || []);
@@ -118,6 +123,7 @@ export function AuditLog() {
   const clearFilters = () => {
     setEntityTypeFilter("all");
     setActionFilter("all");
+    setBrdFilter("all");
     setSearchQuery("");
     setCurrentPage(1);
   };
@@ -237,8 +243,26 @@ export function AuditLog() {
               </Select>
             </div>
 
+            {/* BRD Filter */}
+            <div className="w-full sm:w-56">
+              <Select value={brdFilter} onValueChange={(v) => { setBrdFilter(v); setCurrentPage(1); }}>
+                <SelectTrigger>
+                  <FileText className="h-4 w-4 mr-2" />
+                  <SelectValue placeholder="Filter by BRD" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All BRDs</SelectItem>
+                  {brds.map((brd) => (
+                    <SelectItem key={brd.id} value={brd.id}>
+                      {brd.releaseName || brd.title}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
             {/* Clear Filters */}
-            {(entityTypeFilter !== "all" || actionFilter !== "all" || searchQuery) && (
+            {(entityTypeFilter !== "all" || actionFilter !== "all" || brdFilter !== "all" || searchQuery) && (
               <Button variant="outline" onClick={clearFilters}>
                 <X className="h-4 w-4 mr-2" />
                 Clear
@@ -276,7 +300,7 @@ export function AuditLog() {
               <ScrollText className="h-12 w-12 mb-3 opacity-20" />
               <p className="font-medium">No audit logs found</p>
               <p className="text-xs mt-1">
-                {searchQuery || entityTypeFilter !== "all" || actionFilter !== "all"
+                {searchQuery || entityTypeFilter !== "all" || actionFilter !== "all" || brdFilter !== "all"
                   ? "Try adjusting your filters"
                   : "No audit events have been recorded yet"}
               </p>

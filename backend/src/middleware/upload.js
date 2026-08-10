@@ -3,14 +3,28 @@
  * Handles multipart/form-data file uploads
  */
 
-const multer = require('multer');
-const path = require('path');
-const { BadRequestError } = require('../utils/error');
+const multer = require("multer");
+const path = require("path");
+const fs = require("fs");
+const { BadRequestError } = require("../utils/error");
 
 /**
  * Temporary upload directory (multer temp storage before processing)
  */
-const TEMP_UPLOAD_DIR = path.join(__dirname, '../../uploads/temp');
+const TEMP_UPLOAD_DIR = path.join(__dirname, "../../uploads/temp");
+
+// Ensure temporary upload directory exists at startup
+try {
+  if (!fs.existsSync(TEMP_UPLOAD_DIR)) {
+    fs.mkdirSync(TEMP_UPLOAD_DIR, { recursive: true });
+  }
+} catch (err) {
+  // If directory creation fails, throw so app startup surfaces error
+  // This is a critical failure for file uploads
+  // eslint-disable-next-line no-console
+  console.error("Failed to create TEMP_UPLOAD_DIR", TEMP_UPLOAD_DIR, err);
+  throw err;
+}
 
 /**
  * Maximum file size: 10MB
@@ -20,7 +34,7 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024;
 /**
  * Allowed file extensions
  */
-const ALLOWED_EXTENSIONS = ['.pdf', '.docx', '.txt', '.md'];
+const ALLOWED_EXTENSIONS = [".pdf", ".docx", ".txt", ".md"];
 
 /**
  * Multer storage configuration
@@ -46,7 +60,7 @@ const fileFilter = (req, file, cb) => {
 
   if (!ALLOWED_EXTENSIONS.includes(ext)) {
     const error = new BadRequestError(
-      `Invalid file type. Allowed types: PDF (.pdf), Word (.docx), Text (.txt), Markdown (.md). Got: ${ext || 'unknown'}`
+      `Invalid file type. Allowed types: PDF (.pdf), Word (.docx), Text (.txt), Markdown (.md). Got: ${ext || "unknown"}`,
     );
     return cb(error, false);
   }
@@ -71,18 +85,22 @@ const upload = multer({
  */
 function handleMulterError(err, req, res, next) {
   if (err instanceof multer.MulterError) {
-    if (err.code === 'LIMIT_FILE_SIZE') {
+    if (err.code === "LIMIT_FILE_SIZE") {
       return next(
-        new BadRequestError(
-          `File size exceeds maximum allowed size of 10MB`
-        )
+        new BadRequestError(`File size exceeds maximum allowed size of 10MB`),
       );
     }
-    if (err.code === 'LIMIT_FILE_COUNT') {
-      return next(new BadRequestError('Only one file can be uploaded at a time'));
+    if (err.code === "LIMIT_FILE_COUNT") {
+      return next(
+        new BadRequestError("Only one file can be uploaded at a time"),
+      );
     }
-    if (err.code === 'LIMIT_UNEXPECTED_FILE') {
-      return next(new BadRequestError('Unexpected field name. Use "file" as the field name'));
+    if (err.code === "LIMIT_UNEXPECTED_FILE") {
+      return next(
+        new BadRequestError(
+          'Unexpected field name. Use "file" as the field name',
+        ),
+      );
     }
     return next(new BadRequestError(`File upload error: ${err.message}`));
   }

@@ -17,6 +17,7 @@ const response = require('../utils/response');
  * - entity_id: Filter by entity UUID
  * - action: Filter by action name
  * - actor_id: Filter by actor UUID (use 'null' for system actions)
+ * - brd_id: Filter by BRD UUID (shows all audit logs related to that BRD)
  * - start_date: ISO date string for range start
  * - end_date: ISO date string for range end
  * - page: Page number (default: 1)
@@ -29,6 +30,7 @@ async function getAuditLogs(req, res, next) {
       entity_id: req.query.entity_id,
       action: req.query.action,
       actor_id: req.query.actor_id,
+      brd_id: req.query.brd_id,
       start_date: req.query.start_date,
       end_date: req.query.end_date,
       page: req.query.page,
@@ -106,9 +108,28 @@ async function getAvailableEntityTypes(req, res, next) {
   }
 }
 
+/**
+ * GET /api/v1/audit-logs/filters/brds
+ * Get available BRDs for filtering
+ * Role: admin, business_owner
+ */
+async function getAvailableBrds(req, res, next) {
+  try {
+    const brds = await auditLogService.getAvailableBrds();
+
+    return response.success(res, {
+      data: brds,
+      message: 'Available BRDs retrieved successfully',
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 module.exports = {
   getAuditLogs,
   getEntityAuditTrail,
   getAvailableActions,
   getAvailableEntityTypes,
+  getAvailableBrds,
 };

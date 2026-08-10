@@ -65,4 +65,16 @@ router.get(
   auditLogController.getAvailableEntityTypes
 );
 
+/**
+ * GET /api/v1/audit-logs/filters/brds
+ * Get available BRDs for filtering
+ * Role: admin, business_owner
+ */
+router.get(
+  '/filters/brds',
+  authenticate,
+  requireRole('admin', 'business_owner'),
+  auditLogController.getAvailableBrds
+);
+
 module.exports = router;
