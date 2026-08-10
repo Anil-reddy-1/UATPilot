@@ -3,7 +3,9 @@ import { api } from "../../utils/api";
 import { useAuth } from "../../context/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/ui/page-header";
+import { StatCard } from "@/components/ui/stat-card";
+import { StatusBadge } from "@/components/ui/status-badge";
 import {
   Users,
   ShieldCheck,
@@ -111,69 +113,73 @@ export function AdminDashboard() {
     fetchStats();
   }, []);
 
-  const stats = [
-    { label: "Total Users",       value: totalUsers, icon: Users,    color: "text-blue-600",   bg: "bg-blue-50" },
-    { label: "Active Checklists", value: activeChecklists, icon: Activity,  color: "text-violet-600", bg: "bg-violet-50" },
-    { label: "System Health",     value: healthStatus, icon: Cpu,       color: healthStatus === 'OK' ? "text-emerald-600" : "text-rose-600", bg: healthStatus === 'OK' ? "bg-emerald-50" : "bg-rose-50" },
-    { label: "Audit Events",      value: auditEvents, icon: ScrollText,color: "text-amber-600",  bg: "bg-amber-50" },
-  ];
 
   return (
-    <div className="p-6 space-y-6 max-w-6xl mx-auto">
+    <div className="p-6 space-y-6 max-w-7xl mx-auto">
       {/* Header */}
-      <div>
-        <p className="text-sm text-muted-foreground">{greeting()}</p>
-        <h2 className="text-2xl font-bold mt-0.5">
-          {profile?.displayName || profile?.email?.split("@")[0]}
-        </h2>
-        <p className="text-sm text-muted-foreground mt-1">
-          Full system control — admin view
-        </p>
-      </div>
+      <PageHeader
+        greeting={greeting()}
+        title={profile?.displayName || profile?.email?.split("@")[0] || "Admin"}
+        description="Full system control — admin view"
+      />
 
       {/* Stat cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {stats.map((s) => (
-          <Card key={s.label} className="stat-card-accent">
-            <CardContent className="pt-4 pb-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-muted-foreground font-medium">{s.label}</p>
-                  <p className="text-2xl font-bold mt-1">{s.value}</p>
-                </div>
-                <div className={`h-10 w-10 rounded-lg ${s.bg} flex items-center justify-center`}>
-                  <s.icon className={`h-5 w-5 ${s.color}`} />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard
+          label="Total Users"
+          value={totalUsers}
+          icon={Users}
+          iconColor="text-blue-600"
+          iconBg="bg-blue-50"
+        />
+        <StatCard
+          label="Active Checklists"
+          value={activeChecklists}
+          icon={Activity}
+          iconColor="text-violet-600"
+          iconBg="bg-violet-50"
+        />
+        <StatCard
+          label="System Health"
+          value={healthStatus}
+          icon={Cpu}
+          iconColor={healthStatus === 'OK' ? "text-emerald-600" : "text-rose-600"}
+          iconBg={healthStatus === 'OK' ? "bg-emerald-50" : "bg-rose-50"}
+        />
+        <StatCard
+          label="Audit Events"
+          value={auditEvents}
+          icon={ScrollText}
+          iconColor="text-amber-600"
+          iconBg="bg-amber-50"
+        />
       </div>
 
       {/* Quick actions */}
       <div>
-        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-4">
           Quick Actions
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {quickActions.map((action) => (
+          {quickActions.map((action, index) => (
             <Card
               key={action.title}
-              className="group cursor-pointer hover:shadow-md transition-all duration-200 hover:-translate-y-0.5"
+              className="group cursor-pointer transition-all duration-200 hover:shadow-md hover:-translate-y-1 stagger-item"
+              style={{ animationDelay: `${index * 0.05}s` }}
               onClick={() => navigate(action.href)}
             >
               <CardContent className="pt-5 pb-5">
                 <div className="flex items-start gap-4">
-                  <div className={`h-10 w-10 rounded-lg ${action.bg} flex items-center justify-center shrink-0`}>
-                    <action.icon className={`h-5 w-5 ${action.color}`} />
+                  <div className={`h-11 w-11 rounded-lg ${action.bg} flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-110`}>
+                    <action.icon className={`h-5 w-5 ${action.color}`} strokeWidth={2} />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-sm">{action.title}</p>
-                    <p className="text-xs text-muted-foreground mt-0.5 leading-snug">
+                    <p className="font-semibold text-sm mb-1">{action.title}</p>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
                       {action.description}
                     </p>
                   </div>
-                  <ChevronRight className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity mt-0.5" />
+                  <ChevronRight className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity shrink-0 mt-0.5" />
                 </div>
               </CardContent>
             </Card>
@@ -183,32 +189,31 @@ export function AdminDashboard() {
 
       {/* System status */}
       <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-semibold">System Status</CardTitle>
+        <CardHeader className="pb-4">
+          <CardTitle className="text-base flex items-center gap-2">
+            <Cpu className="h-4 w-4 text-primary" />
+            System Status
+          </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-3">
-          {[
-            { name: "Firebase Auth",  status: "Operational" },
-            { name: "PostgreSQL DB",  status: "Operational" },
-            { name: "Redis Cache",    status: "Operational" },
-            { name: "Gemini AI",      status: "Operational" },
-            { name: "Jira Sync",      status: "Check Config" },
-            { name: "Brevo Email",    status: "Operational" },
-          ].map((svc) => (
-            <div key={svc.name} className="flex items-center justify-between py-1">
-              <span className="text-sm">{svc.name}</span>
-              <Badge
-                variant={svc.status === "Operational" ? "secondary" : "outline"}
-                className={
-                  svc.status === "Operational"
-                    ? "bg-emerald-50 text-emerald-700 border-emerald-100"
-                    : "bg-amber-50 text-amber-700 border-amber-100"
-                }
-              >
-                {svc.status}
-              </Badge>
-            </div>
-          ))}
+        <CardContent>
+          <div className="space-y-3">
+            {[
+              { name: "Firebase Auth",  status: "Operational", variant: "success" as const },
+              { name: "PostgreSQL DB",  status: "Operational", variant: "success" as const },
+              { name: "Redis Cache",    status: "Operational", variant: "success" as const },
+              { name: "Gemini AI",      status: "Operational", variant: "success" as const },
+              { name: "Jira Sync",      status: "Check Config", variant: "warning" as const },
+              { name: "Brevo Email",    status: "Operational", variant: "success" as const },
+            ].map((svc) => (
+              <div key={svc.name} className="flex items-center justify-between py-2 px-3 rounded-lg hover:bg-muted/30 transition-colors">
+                <span className="text-sm font-medium">{svc.name}</span>
+                <StatusBadge
+                  status={svc.status}
+                  variant={svc.variant}
+                />
+              </div>
+            ))}
+          </div>
         </CardContent>
       </Card>
     </div>

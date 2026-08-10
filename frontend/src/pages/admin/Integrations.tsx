@@ -1,9 +1,18 @@
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PageHeader } from "@/components/ui/page-header";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { InfoCard } from "@/components/ui/info-card";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import {
   Plug,
   CheckCircle2,
@@ -233,32 +242,26 @@ export function Integrations() {
   };
 
   const getStatusBadge = (status: IntegrationConfig["status"]) => {
-    switch (status) {
-      case "connected":
-        return (
-          <Badge variant="secondary" className="bg-emerald-100 text-emerald-700 border-emerald-200">
-            Connected
-          </Badge>
-        );
-      case "disconnected":
-        return (
-          <Badge variant="secondary" className="bg-rose-100 text-rose-700 border-rose-200">
-            Disconnected
-          </Badge>
-        );
-      case "error":
-        return (
-          <Badge variant="secondary" className="bg-amber-100 text-amber-700 border-amber-200">
-            Error
-          </Badge>
-        );
-      case "checking":
-        return (
-          <Badge variant="secondary" className="bg-slate-100 text-slate-700 border-slate-200">
-            Checking...
-          </Badge>
-        );
-    }
+    const variants = {
+      connected: "success" as const,
+      disconnected: "error" as const,
+      error: "warning" as const,
+      checking: "neutral" as const,
+    };
+    
+    const labels = {
+      connected: "Connected",
+      disconnected: "Disconnected",
+      error: "Error",
+      checking: "Checking...",
+    };
+
+    return (
+      <StatusBadge
+        status={labels[status]}
+        variant={variants[status]}
+      />
+    );
   };
 
   const formatLastChecked = (dateString?: string) => {
@@ -281,36 +284,59 @@ export function Integrations() {
   const totalCount = integrations.length;
 
   return (
-    <div className="p-6 space-y-6 max-w-6xl mx-auto">
+    <div className="p-6 space-y-6 max-w-7xl mx-auto">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">Integrations</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            External service connections and status
-          </p>
-        </div>
-        <Button onClick={checkIntegrations} disabled={loading}>
-          <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
-          Refresh Status
-        </Button>
-      </div>
+      <PageHeader
+        title="Integrations"
+        description="External service connections and status"
+        action={
+          <Button onClick={checkIntegrations} disabled={loading}>
+            <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
+            Refresh Status
+          </Button>
+        }
+      />
 
       {/* Overview Card */}
       <Card>
         <CardContent className="pt-6">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-muted-foreground">Integration Health</p>
-              <p className="text-3xl font-bold mt-1">
-                {connectedCount} / {totalCount}
+              <p className="text-sm text-muted-foreground font-medium">Integration Health</p>
+              <p className="text-4xl font-bold mt-2">
+                {connectedCount} <span className="text-2xl text-muted-foreground">/ {totalCount}</span>
               </p>
               <p className="text-xs text-muted-foreground mt-1">Services connected</p>
             </div>
-            <div className="h-20 w-20 rounded-full border-8 border-emerald-100 flex items-center justify-center">
-              <span className="text-2xl font-bold text-emerald-600">
-                {Math.round((connectedCount / totalCount) * 100)}%
-              </span>
+            <div className="relative h-24 w-24">
+              <svg className="transform -rotate-90 h-24 w-24">
+                <circle
+                  cx="48"
+                  cy="48"
+                  r="40"
+                  stroke="currentColor"
+                  strokeWidth="8"
+                  fill="none"
+                  className="text-muted/20"
+                />
+                <circle
+                  cx="48"
+                  cy="48"
+                  r="40"
+                  stroke="currentColor"
+                  strokeWidth="8"
+                  fill="none"
+                  strokeDasharray={`${2 * Math.PI * 40}`}
+                  strokeDashoffset={`${2 * Math.PI * 40 * (1 - connectedCount / totalCount)}`}
+                  className="text-emerald-600 transition-all duration-500"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <div className="absolute inset-0 flex items-center justify-center">
+                <span className="text-2xl font-bold text-emerald-600">
+                  {Math.round((connectedCount / totalCount) * 100)}%
+                </span>
+              </div>
             </div>
           </div>
         </CardContent>
@@ -318,17 +344,21 @@ export function Integrations() {
 
       {/* Integrations List */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {integrations.map((integration) => (
-          <Card key={integration.name} className="hover:shadow-md transition-shadow">
-            <CardHeader className="pb-3">
+        {integrations.map((integration, index) => (
+          <Card 
+            key={integration.name} 
+            className="hover:shadow-md transition-all duration-200 hover:-translate-y-0.5 stagger-item"
+            style={{ animationDelay: `${index * 0.05}s` }}
+          >
+            <CardHeader className="pb-4">
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-3">
-                  <div className={`h-10 w-10 rounded-lg bg-muted flex items-center justify-center`}>
-                    <integration.icon className={`h-5 w-5 ${integration.color}`} />
+                  <div className={`h-11 w-11 rounded-lg bg-muted flex items-center justify-center`}>
+                    <integration.icon className={`h-5 w-5 ${integration.color}`} strokeWidth={2} />
                   </div>
                   <div>
                     <CardTitle className="text-base">{integration.name}</CardTitle>
-                    <p className="text-xs text-muted-foreground mt-0.5 capitalize">
+                    <p className="text-xs text-muted-foreground mt-1 capitalize">
                       {integration.type.replace("_", " ")}
                     </p>
                   </div>
@@ -345,7 +375,9 @@ export function Integrations() {
               </div>
 
               {integration.message && (
-                <p className="text-sm text-muted-foreground">{integration.message}</p>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  {integration.message}
+                </p>
               )}
 
               <div className="pt-2 flex gap-2">
@@ -356,7 +388,7 @@ export function Integrations() {
                   onClick={() => setSelectedIntegration(integration)}
                   disabled={!integration.configurable}
                 >
-                  <KeyRound className="h-3.5 w-3.5 mr-1" />
+                  <KeyRound className="h-3.5 w-3.5 mr-1.5" />
                   {integration.configurable ? "Configure" : "View Config"}
                 </Button>
                 {integration.configurable && (
@@ -387,57 +419,38 @@ export function Integrations() {
       </div>
 
       {/* Configuration Guide */}
-      <Card className="bg-muted/30 border-dashed">
-        <CardContent className="py-4">
-          <div className="flex items-start gap-3">
-            <Plug className="h-5 w-5 text-muted-foreground mt-0.5 shrink-0" />
-            <div>
-              <p className="text-sm font-medium">Integration Configuration</p>
-              <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                All integrations are configured via environment variables in the backend .env file.
-                See <span className="font-mono">DEPLOY.md</span> or <span className="font-mono">.env.example</span> for required variables and setup
-                instructions. Click "Configure" on any integration card to view its required environment variables.
-              </p>
-              <div className="mt-3 space-y-1">
-                <p className="text-xs font-medium">Backend Health Endpoint:</p>
-                <p className="text-xs text-muted-foreground">
-                  <span className="font-mono">GET /api/v1/health</span> - Returns status of all integrated services
-                </p>
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      <InfoCard
+        icon={Plug}
+        title="Integration Configuration"
+        description="All integrations are configured via environment variables in the backend .env file. See DEPLOY.md or .env.example for required variables and setup instructions. Click 'Configure' on any integration card to view its required environment variables."
+        variant="info"
+      />
 
       {/* Configuration Modal */}
       {selectedIntegration && (
-        <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <Card className="w-full max-w-2xl max-h-[80vh] overflow-y-auto">
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className={`h-10 w-10 rounded-lg bg-muted flex items-center justify-center`}>
-                    <selectedIntegration.icon className={`h-5 w-5 ${selectedIntegration.color}`} />
-                  </div>
-                  <div>
-                    <CardTitle>{selectedIntegration.name}</CardTitle>
-                    <p className="text-sm text-muted-foreground mt-0.5">
-                      Environment Variables Configuration
-                    </p>
-                  </div>
+        <Dialog open={!!selectedIntegration} onOpenChange={(open) => !open && setSelectedIntegration(null)}>
+          <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+            <DialogHeader>
+              <div className="flex items-center gap-3">
+                <div className={`h-11 w-11 rounded-lg bg-muted flex items-center justify-center`}>
+                  <selectedIntegration.icon className={`h-5 w-5 ${selectedIntegration.color}`} strokeWidth={2} />
                 </div>
-                <Button variant="ghost" size="sm" onClick={() => setSelectedIntegration(null)}>
-                  ✕
-                </Button>
+                <div>
+                  <DialogTitle>{selectedIntegration.name}</DialogTitle>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Environment Variables Configuration
+                  </p>
+                </div>
               </div>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="bg-blue-50 border border-blue-200 rounded-md p-3">
-                <p className="text-xs text-blue-900">
-                  <strong>Note:</strong> These settings must be configured in the backend <span className="font-mono">.env</span> file.
-                  The application must be restarted for changes to take effect.
-                </p>
-              </div>
+            </DialogHeader>
+            
+            <div className="space-y-4 py-4">
+              <InfoCard
+                icon={Plug}
+                title="Configuration Notice"
+                description="These settings must be configured in the backend .env file. The application must be restarted for changes to take effect."
+                variant="info"
+              />
 
               {selectedIntegration.envVars.map((envVar) => (
                 <div key={envVar.key} className="space-y-2">
@@ -483,28 +496,27 @@ export function Integrations() {
                 </div>
               ))}
 
-              <div className="bg-amber-50 border border-amber-200 rounded-md p-3 mt-4">
-                <p className="text-xs text-amber-900 leading-relaxed">
-                  <strong>Security Warning:</strong> Never commit .env files to version control.
-                  Use .env.example as a template and store actual secrets securely.
-                </p>
-              </div>
+              <InfoCard
+                icon={AlertTriangle}
+                title="Security Warning"
+                description="Never commit .env files to version control. Use .env.example as a template and store actual secrets securely."
+                variant="warning"
+              />
+            </div>
 
-              <div className="flex gap-2 pt-4">
-                <Button className="flex-1" variant="outline" onClick={() => setSelectedIntegration(null)}>
-                  Close
-                </Button>
-                <Button 
-                  className="flex-1"
-                  onClick={() => window.open(selectedIntegration.docsUrl, "_blank")}
-                >
-                  <ExternalLink className="h-4 w-4 mr-2" />
-                  View Documentation
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+            <DialogFooter className="gap-2">
+              <Button variant="outline" onClick={() => setSelectedIntegration(null)}>
+                Close
+              </Button>
+              <Button 
+                onClick={() => window.open(selectedIntegration.docsUrl, "_blank")}
+              >
+                <ExternalLink className="h-4 w-4 mr-2" />
+                View Documentation
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

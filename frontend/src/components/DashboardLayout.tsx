@@ -77,10 +77,10 @@ const roleLabel: Record<string, string> = {
 };
 
 const roleBadgeColor: Record<string, string> = {
-  business_user:  "bg-emerald-100 text-emerald-700",
-  pm_ba:          "bg-blue-100 text-blue-700",
-  business_owner: "bg-amber-100 text-amber-700",
-  admin:          "bg-rose-100 text-rose-700",
+  business_user:  "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300",
+  pm_ba:          "bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300",
+  business_owner: "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300",
+  admin:          "bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300",
 };
 
 function getInitials(email: string | null | undefined, name: string | null | undefined) {
@@ -100,41 +100,37 @@ function AppSidebar() {
   return (
     <Sidebar collapsible="icon" variant="sidebar">
       {/* Brand */}
-      <SidebarHeader className="px-4 py-5">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground font-bold text-sm shadow">
+      <SidebarHeader className="px-4 py-5 border-b border-sidebar-border/30">
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground font-bold text-base shadow-md transition-transform hover:scale-105">
             U
           </div>
-          <span className="font-bold text-base tracking-tight truncate group-data-[collapsible=icon]:hidden">
+          <span className="font-bold text-lg tracking-tight truncate group-data-[collapsible=icon]:hidden">
             UATPilot
           </span>
         </div>
       </SidebarHeader>
 
-      <Separator className="opacity-20" />
-
       {/* Navigation */}
-      <SidebarContent className="pt-2">
+      <SidebarContent className="pt-3 px-2">
         <SidebarGroup>
-          <SidebarGroupLabel className="text-xs uppercase tracking-widest opacity-50 mb-1">
+          <SidebarGroupLabel className="text-xs uppercase tracking-wider text-sidebar-foreground/60 font-semibold mb-2 px-2">
             Navigation
           </SidebarGroupLabel>
           <SidebarGroupContent>
-            <SidebarMenu>
+            <SidebarMenu className="gap-1">
               {navItems.map((item) => {
                 const isActive = location.pathname === item.href;
                 return (
                   <SidebarMenuItem key={item.label}>
                     <SidebarMenuButton
-                      asChild
                       isActive={isActive}
                       tooltip={item.label}
-                      className="transition-all duration-150"
+                      onClick={() => navigate(item.href)}
+                      className="transition-all duration-200 hover:translate-x-0.5 data-[active=true]:bg-primary/10 data-[active=true]:text-primary data-[active=true]:font-semibold"
                     >
-                      <button onClick={() => navigate(item.href)} className="w-full">
-                        <item.icon className="h-4 w-4" />
-                        <span>{item.label}</span>
-                      </button>
+                      <item.icon className="h-4 w-4" />
+                      <span>{item.label}</span>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 );
@@ -148,31 +144,31 @@ function AppSidebar() {
       <SidebarFooter className="border-t border-sidebar-border/30 p-3">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button className="flex w-full items-center gap-2.5 rounded-lg p-2 text-left hover:bg-sidebar-accent transition-colors">
-              <Avatar className="h-7 w-7 shrink-0">
-                <AvatarFallback className="bg-primary/20 text-primary-foreground text-xs font-semibold">
+            <button className="flex w-full items-center gap-3 rounded-lg p-2.5 text-left hover:bg-sidebar-accent transition-all duration-200 hover:scale-[1.02]">
+              <Avatar className="h-8 w-8 shrink-0 ring-2 ring-primary/20">
+                <AvatarFallback className="bg-primary text-primary-foreground text-xs font-semibold">
                   {getInitials(profile?.email, profile?.displayName)}
                 </AvatarFallback>
               </Avatar>
               <div className="flex-1 min-w-0 group-data-[collapsible=icon]:hidden">
-                <p className="text-xs font-medium truncate text-sidebar-foreground">
+                <p className="text-sm font-medium truncate text-sidebar-foreground">
                   {profile?.displayName || profile?.email}
                 </p>
-                <span className={`inline-block mt-0.5 px-1.5 py-0 text-[10px] font-semibold rounded-full ${roleBadgeColor[role]}`}>
+                <span className={`inline-block mt-1 px-2 py-0.5 text-[10px] font-semibold rounded-md ${roleBadgeColor[role]}`}>
                   {roleLabel[role]}
                 </span>
               </div>
-              <ChevronDown className="h-3.5 w-3.5 opacity-50 shrink-0 group-data-[collapsible=icon]:hidden" />
+              <ChevronDown className="h-4 w-4 opacity-50 shrink-0 group-data-[collapsible=icon]:hidden transition-transform duration-200" />
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent side="top" align="start" className="w-52">
-            <div className="px-3 py-2">
-              <p className="text-sm font-medium truncate">{profile?.displayName || "User"}</p>
-              <p className="text-xs text-muted-foreground truncate">{profile?.email}</p>
+          <DropdownMenuContent side="top" align="start" className="w-56">
+            <div className="px-3 py-2.5">
+              <p className="text-sm font-semibold truncate">{profile?.displayName || "User"}</p>
+              <p className="text-xs text-muted-foreground truncate mt-0.5">{profile?.email}</p>
             </div>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              className="text-destructive focus:text-destructive gap-2"
+              className="text-destructive focus:text-destructive gap-2 cursor-pointer"
               onClick={signOut}
             >
               <LogOut className="h-4 w-4" />
