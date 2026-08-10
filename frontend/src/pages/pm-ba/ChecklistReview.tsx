@@ -327,169 +327,139 @@ export function ChecklistReview() {
         </div>
 
         {/* Checklist Metadata */}
-        <div className="card" style={{ marginBottom: 24 }}>
-          <h3 style={{ marginBottom: 12 }}>Checklist Details</h3>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))", gap: 16 }}>
-            <div>
-              <div style={{ fontSize: 12, color: "var(--text-secondary)", marginBottom: 4 }}>BRD Title</div>
-              <div style={{ fontWeight: 500 }}>{checklist.brd?.title || "Unknown"}</div>
+        <div className="bg-card text-card-foreground border rounded-xl shadow-sm p-6 mb-6">
+          <h3 className="font-semibold text-lg mb-4">Checklist Details</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="space-y-1">
+              <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">BRD Title</p>
+              <p className="font-medium">{checklist.brd?.title || "Unknown"}</p>
             </div>
-            <div>
-              <div style={{ fontSize: 12, color: "var(--text-secondary)", marginBottom: 4 }}>Release</div>
-              <div style={{ fontWeight: 500 }}>{checklist.releaseName}</div>
+            <div className="space-y-1">
+              <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Release</p>
+              <p className="font-medium">{checklist.releaseName}</p>
             </div>
-            <div>
-              <div style={{ fontSize: 12, color: "var(--text-secondary)", marginBottom: 4 }}>Status</div>
+            <div className="space-y-1">
+              <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Status</p>
               <div>
-                <span className={`badge ${checklist.status === "active" ? "badge-success" : "badge-default"}`}>
+                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${checklist.status === "active" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300" : "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300"}`}>
                   {checklist.status}
                 </span>
               </div>
             </div>
-            <div>
-              <div style={{ fontSize: 12, color: "var(--text-secondary)", marginBottom: 4 }}>Item Count</div>
-              <div style={{ fontWeight: 500 }}>{items.length} items</div>
+            <div className="space-y-1">
+              <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Item Count</p>
+              <p className="font-medium">{items.length} items</p>
             </div>
           </div>
         </div>
 
         {/* Progress Stats (only show for active checklists) */}
         {checklist?.status === "active" && progress && (
-          <div className="card" style={{ marginBottom: 24 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-              <h3 style={{ margin: 0 }}>Progress Overview</h3>
+          <div className="bg-card text-card-foreground border rounded-xl shadow-sm p-6 mb-6">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+              <h3 className="font-semibold text-lg m-0">Progress Overview</h3>
               
               {/* Generate Sign-Off Button (FR-009) */}
-              <div style={{ position: "relative" }}>
+              <div className="flex flex-col sm:flex-row items-end sm:items-center gap-3">
+                {!signoffReadiness.ready && (
+                  <div className="text-sm text-amber-600 dark:text-amber-500 bg-amber-50 dark:bg-amber-950/50 px-3 py-1.5 rounded-md flex items-center gap-1.5">
+                    <span className="font-semibold">Not Ready:</span> {signoffReadiness.reason}
+                  </div>
+                )}
                 <button
-                  className="btn btn-primary"
+                  className="btn btn-primary whitespace-nowrap"
                   onClick={handleGenerateSignoff}
                   disabled={!signoffReadiness.ready || generatingSignoff}
                   style={{ opacity: !signoffReadiness.ready ? 0.6 : 1 }}
-                  title={signoffReadiness.ready ? "Generate AI sign-off summary" : signoffReadiness.reason}
                 >
                   {generatingSignoff ? "Generating..." : "Generate Sign-Off"}
                 </button>
-                
-                {/* Tooltip explaining why button is disabled (BR-001 validation) */}
-                {!signoffReadiness.ready && (
-                  <div style={{
-                    position: "absolute",
-                    top: "100%",
-                    right: 0,
-                    marginTop: 8,
-                    padding: "8px 12px",
-                    background: "var(--warning)",
-                    color: "var(--text)",
-                    borderRadius: "var(--radius)",
-                    fontSize: 12,
-                    maxWidth: 300,
-                    boxShadow: "var(--shadow)",
-                    zIndex: 10,
-                    lineHeight: 1.4,
-                  }}>
-                    <strong>⚠️ Not Ready:</strong> {signoffReadiness.reason}
-                  </div>
-                )}
               </div>
             </div>
             
             {/* Progress Bar */}
-            <div style={{ marginBottom: 20 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
-                <span style={{ fontSize: 14, fontWeight: 500 }}>Completion</span>
-                <span style={{ fontSize: 14, fontWeight: 600, color: "var(--primary)" }}>
+            <div className="mb-8">
+              <div className="flex justify-between items-center mb-2">
+                <span className="text-sm font-medium">Completion</span>
+                <span className="text-sm font-bold text-primary">
                   {progress.percentComplete}%
                 </span>
               </div>
-              <div style={{ 
-                width: "100%", 
-                height: 12, 
-                background: "var(--border)", 
-                borderRadius: 6, 
-                overflow: "hidden" 
-              }}>
-                <div style={{ 
-                  width: `${progress.percentComplete}%`, 
-                  height: "100%", 
-                  background: "linear-gradient(90deg, var(--success) 0%, var(--primary) 100%)",
-                  transition: "width 0.3s ease",
-                }} />
+              <div className="w-full h-3 bg-secondary rounded-full overflow-hidden">
+                <div 
+                  className="h-full bg-primary transition-all duration-500 ease-out"
+                  style={{ width: `${progress.percentComplete}%` }} 
+                />
               </div>
             </div>
 
             {/* Status Counts */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 12 }}>
-              <div style={{ padding: 12, background: "var(--bg)", borderRadius: "var(--radius)", textAlign: "center" }}>
-                <div style={{ fontSize: 24, fontWeight: 600 }}>{progress.completed}</div>
-                <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>Completed</div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div className="p-4 bg-muted/50 rounded-lg text-center">
+                <div className="text-3xl font-bold text-emerald-600">{progress.completed}</div>
+                <div className="text-xs text-muted-foreground mt-1 uppercase tracking-wider font-medium">Completed</div>
               </div>
-              <div style={{ padding: 12, background: "var(--bg)", borderRadius: "var(--radius)", textAlign: "center" }}>
-                <div style={{ fontSize: 24, fontWeight: 600 }}>{progress.in_progress}</div>
-                <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>In Progress</div>
+              <div className="p-4 bg-muted/50 rounded-lg text-center">
+                <div className="text-3xl font-bold text-blue-600">{progress.in_progress}</div>
+                <div className="text-xs text-muted-foreground mt-1 uppercase tracking-wider font-medium">In Progress</div>
               </div>
-              <div style={{ padding: 12, background: "var(--bg)", borderRadius: "var(--radius)", textAlign: "center" }}>
-                <div style={{ fontSize: 24, fontWeight: 600 }}>{progress.pending}</div>
-                <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>Pending</div>
+              <div className="p-4 bg-muted/50 rounded-lg text-center">
+                <div className="text-3xl font-bold text-slate-600">{progress.pending}</div>
+                <div className="text-xs text-muted-foreground mt-1 uppercase tracking-wider font-medium">Pending</div>
               </div>
-              <div style={{ padding: 12, background: "var(--bg)", borderRadius: "var(--radius)", textAlign: "center" }}>
-                <div style={{ fontSize: 24, fontWeight: 600 }}>{progress.blocked}</div>
-                <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>Blocked</div>
+              <div className="p-4 bg-muted/50 rounded-lg text-center">
+                <div className="text-3xl font-bold text-amber-600">{progress.blocked}</div>
+                <div className="text-xs text-muted-foreground mt-1 uppercase tracking-wider font-medium">Blocked</div>
               </div>
             </div>
           </div>
         )}
 
         {/* Checklist Items */}
-        <div className="card">
-          <h3 style={{ marginBottom: 16 }}>Checklist Items ({items.length})</h3>
+        <div className="bg-card text-card-foreground border rounded-xl shadow-sm p-6">
+          <h3 className="font-semibold text-lg mb-6">Checklist Items ({items.length})</h3>
           
           {items.length === 0 ? (
-            <div style={{ textAlign: "center", padding: 40 }}>
-              <p style={{ color: "var(--text-secondary)" }}>
+            <div className="text-center py-12 px-4 border-2 border-dashed rounded-lg">
+              <p className="text-muted-foreground">
                 No items in this checklist. All items may have been deleted.
               </p>
             </div>
           ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            <div className="flex flex-col gap-4">
               {items.map((item, index) => (
                 <div
                   key={item.id}
-                  style={{
-                    border: "1px solid var(--border)",
-                    borderRadius: "var(--radius)",
-                    padding: 16,
-                    background: editingId === item.id ? "var(--primary-light)" : "var(--bg-card)",
-                  }}
+                  className={`border rounded-xl p-5 transition-colors ${
+                    editingId === item.id ? "border-primary bg-primary/5 dark:bg-primary/10 shadow-sm" : "bg-card hover:bg-muted/30"
+                  }`}
                 >
                   {editingId === item.id ? (
                     // Edit mode
-                    <>
-                      <div style={{ marginBottom: 12 }}>
-                        <label className="form-label" style={{ marginBottom: 4 }}>
+                    <div className="space-y-4">
+                      <div>
+                        <label className="text-sm font-medium mb-1.5 block">
                           Description
                         </label>
                         <textarea
-                          className="form-input"
+                          className="form-input min-h-[80px]"
                           value={editDescription}
                           onChange={(e) => setEditDescription(e.target.value)}
                           rows={3}
-                          style={{ width: "100%" }}
                         />
                       </div>
-                      <div style={{ marginBottom: 12 }}>
-                        <label className="form-label" style={{ marginBottom: 4 }}>
+                      <div>
+                        <label className="text-sm font-medium mb-1.5 block">
                           Source Reference (required for traceability)
                         </label>
                         <input
                           className="form-input"
                           value={editSourceRef}
                           onChange={(e) => setEditSourceRef(e.target.value)}
-                          style={{ width: "100%" }}
                         />
                       </div>
-                      <div style={{ marginBottom: 12 }}>
-                        <label className="form-label" style={{ marginBottom: 4 }}>
+                      <div>
+                        <label className="text-sm font-medium mb-1.5 block">
                           Due Date (optional)
                         </label>
                         <input
@@ -497,36 +467,35 @@ export function ChecklistReview() {
                           className="form-input"
                           value={editDueAt}
                           onChange={(e) => setEditDueAt(e.target.value)}
-                          style={{ width: "100%" }}
                         />
                       </div>
-                      <div style={{ display: "flex", gap: 8 }}>
-                        <button className="btn btn-sm btn-primary" onClick={() => saveEdit(item.id)}>
-                          Save
+                      <div className="flex gap-2 pt-2">
+                        <button className="btn btn-primary" onClick={() => saveEdit(item.id)}>
+                          Save Changes
                         </button>
-                        <button className="btn btn-sm btn-outline" onClick={cancelEditing}>
+                        <button className="btn btn-outline" onClick={cancelEditing}>
                           Cancel
                         </button>
                       </div>
-                    </>
+                    </div>
                   ) : (
                     // View mode
-                    <>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", marginBottom: 12 }}>
-                        <div style={{ fontWeight: 600, color: "var(--text-secondary)", fontSize: 12 }}>
+                    <div className="space-y-4">
+                      <div className="flex justify-between items-start">
+                        <div className="font-semibold text-muted-foreground text-xs uppercase tracking-wider">
                           Item #{index + 1}
                         </div>
-                        <div style={{ display: "flex", gap: 8 }}>
+                        <div className="flex gap-2">
                           {checklist?.status === "draft" && (
                             <>
                               <button
-                                className="btn btn-sm btn-outline"
+                                className="btn btn-outline h-8 px-3 text-xs"
                                 onClick={() => startEditing(item)}
                               >
                                 Edit
                               </button>
                               <button
-                                className="btn btn-sm btn-danger"
+                                className="btn btn-error h-8 px-3 text-xs"
                                 onClick={() => deleteItem(item.id)}
                               >
                                 Delete
@@ -536,25 +505,24 @@ export function ChecklistReview() {
                         </div>
                       </div>
                       
-                      <div style={{ marginBottom: 12 }}>
-                        <div style={{ fontSize: 14, lineHeight: 1.6 }}>
+                      <div>
+                        <div className="text-sm leading-relaxed whitespace-pre-wrap">
                           {item.description}
                         </div>
                       </div>
                       
                       {/* Assignment and Due Date (only for active checklists) */}
                       {checklist?.status === "active" && (
-                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 12 }}>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-2">
                           <div>
-                            <label className="form-label" style={{ fontSize: 12, marginBottom: 4 }}>
+                            <label className="text-xs font-medium mb-1.5 block text-muted-foreground uppercase tracking-wider">
                               Assigned To
                             </label>
                             <select
-                              className="form-input"
+                              className="form-input text-sm"
                               value={item.assignedTo || ""}
                               onChange={(e) => handleAssign(item.id, e.target.value)}
                               disabled={assigningId === item.id}
-                              style={{ fontSize: 13 }}
                             >
                               <option value="">— Not Assigned —</option>
                               {businessUsers.map((user) => (
@@ -565,33 +533,25 @@ export function ChecklistReview() {
                             </select>
                           </div>
                           <div>
-                            <label className="form-label" style={{ fontSize: 12, marginBottom: 4 }}>
+                            <label className="text-xs font-medium mb-1.5 block text-muted-foreground uppercase tracking-wider">
                               Due Date
                             </label>
-                            <div style={{ fontSize: 13, padding: "8px 12px", background: "var(--bg)", borderRadius: "var(--radius)" }}>
+                            <div className="text-sm px-3 py-2 bg-muted rounded-md border border-border flex items-center min-h-9">
                               {item.dueAt ? new Date(item.dueAt).toLocaleString() : "Not set"}
                             </div>
                           </div>
                         </div>
                       )}
                       
-                      <div
-                        style={{
-                          background: "var(--primary-light)",
-                          border: "1px solid var(--primary)",
-                          borderRadius: "var(--radius)",
-                          padding: 12,
-                          marginTop: 12,
-                        }}
-                      >
-                        <div style={{ fontSize: 12, fontWeight: 600, color: "var(--primary)", marginBottom: 4 }}>
+                      <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-3 mt-4">
+                        <div className="text-xs font-bold text-blue-700 dark:text-blue-400 mb-1 flex items-center gap-1.5">
                           📌 Source Reference (Traceability)
                         </div>
-                        <div style={{ fontSize: 13, fontStyle: "italic", color: "var(--text)" }}>
+                        <div className="text-sm italic text-blue-800 dark:text-blue-300">
                           "{item.sourceAcReference}"
                         </div>
                       </div>
-                    </>
+                    </div>
                   )}
                 </div>
               ))}
@@ -601,9 +561,9 @@ export function ChecklistReview() {
 
         {/* Instructions */}
         {checklist?.status === "draft" && (
-          <div className="card" style={{ marginTop: 24, background: "var(--bg)" }}>
-            <h4 style={{ marginBottom: 8 }}>Human Review Required</h4>
-            <p style={{ fontSize: 14, color: "var(--text-secondary)", lineHeight: 1.6 }}>
+          <div className="bg-slate-50 dark:bg-slate-900 border rounded-xl shadow-sm p-6 mt-6">
+            <h4 className="font-semibold text-base mb-2">Human Review Required</h4>
+            <p className="text-sm text-muted-foreground leading-relaxed">
               Review each checklist item for accuracy and completeness. The <strong>source reference</strong> shows 
               which part of the BRD each item came from - this is your safeguard against AI hallucination. 
               Edit or delete items as needed before finalizing.

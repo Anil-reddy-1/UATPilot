@@ -6,6 +6,39 @@
 
 import { useState, useEffect } from "react";
 import { api } from "../utils/api";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { 
+  DataTable, 
+  DataTableHeader, 
+  DataTableBody, 
+  DataTableRow, 
+  DataTableHead, 
+  DataTableCell 
+} from "@/components/ui/data-table";
+import { EmptyState } from "@/components/ui/empty-state";
+import { LoadingState } from "@/components/ui/loading-state";
+import { ErrorState } from "@/components/ui/error-state";
+import { StatusBadge, statusVariants } from "@/components/ui/status-badge";
+import {
+  Bug,
+  RefreshCw,
+  ExternalLink,
+  AlertCircle,
+  CheckCircle2,
+  Clock,
+  AlertTriangle,
+  Zap,
+  X,
+} from "lucide-react";
 
 interface Issue {
   id: string;
@@ -39,14 +72,28 @@ interface Issue {
   } | null;
 }
 
+const severityConfig = {
+  low: { icon: AlertCircle, variant: "neutral" as const },
+  medium: { icon: Clock, variant: "info" as const },
+  high: { icon: AlertTriangle, variant: "warning" as const },
+  critical: { icon: Zap, variant: "error" as const },
+};
+
+const statusConfig = {
+  open: { icon: AlertCircle, variant: "error" as const },
+  assigned: { icon: Clock, variant: "warning" as const },
+  resolved: { icon: CheckCircle2, variant: "success" as const },
+  closed: { icon: CheckCircle2, variant: "neutral" as const },
+};
+
 export function IssuesTab() {
   const [issues, setIssues] = useState<Issue[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   
   // Filters
-  const [statusFilter, setStatusFilter] = useState<string>("");
-  const [severityFilter, setSeverityFilter] = useState<string>("");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [severityFilter, setSeverityFilter] = useState<string>("all");
 
   useEffect(() => {
     fetchIssues();
@@ -58,8 +105,8 @@ export function IssuesTab() {
       setError("");
       
       const params: any = {};
-      if (statusFilter) params.status = statusFilter;
-      if (severityFilter) params.severity = severityFilter;
+      if (statusFilter !== "all") params.status = statusFilter;
+      if (severityFilter !== "all") params.severity = severityFilter;
       
       const response = await api.getIssues(params);
       setIssues(response.data.issues);
@@ -67,49 +114,6 @@ export function IssuesTab() {
       setError(err.message || "Failed to load issues");
     } finally {
       setLoading(false);
-    }
-  };
-
-  const getSeverityBadgeClass = (severity: string) => {
-    switch (severity) {
-      case "low":
-        return "badge-default";
-      case "medium":
-        return "badge-info";
-      case "high":
-        return "badge-warning";
-      case "critical":
-        return "badge-error";
-      default:
-        return "badge-default";
-    }
-  };
-
-  const getStatusBadgeClass = (status: string) => {
-    switch (status) {
-      case "open":
-        return "badge-error";
-      case "assigned":
-        return "badge-warning";
-      case "resolved":
-        return "badge-success";
-      case "closed":
-        return "badge-default";
-      default:
-        return "badge-default";
-    }
-  };
-
-  const getSyncStatusBadgeClass = (syncStatus: string | null) => {
-    switch (syncStatus) {
-      case "success":
-        return "badge-success";
-      case "failed":
-        return "badge-error";
-      case "pending":
-        return "badge-warning";
-      default:
-        return "badge-default";
     }
   };
 
@@ -124,222 +128,269 @@ export function IssuesTab() {
   };
 
   const getJiraUrl = (baseUrl: string | undefined, issueKey: string) => {
-    // Construct Jira URL - in production, baseUrl should come from config
-    // For now, we'll just create a placeholder
     if (baseUrl) {
       return `${baseUrl}/browse/${issueKey}`;
     }
     return `https://jira.example.com/browse/${issueKey}`;
   };
 
+  const clearFilters = () => {
+    setStatusFilter("all");
+    setSeverityFilter("all");
+  };
+
+  const hasActiveFilters = statusFilter !== "all" || severityFilter !== "all";
+
+  const stats = {
+    total: issues.length,
+    open: issues.filter((i) => i.status === "open" || i.status === "assigned").length,
+    resolved: issues.filter((i) => i.status === "resolved").length,
+    failedSync: issues.filter((i) => i.jiraSyncStatus === "failed").length,
+  };
+
   return (
-    <div className="card">
-      <div style={{ marginBottom: 16, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h2>Reported Issues</h2>
-        <button className="btn btn-sm btn-outline" onClick={fetchIssues}>
-          <span style={{ marginRight: 4 }}>🔄</span> Refresh
-        </button>
-      </div>
-
-      {/* Filters */}
-      <div style={{ marginBottom: 16, display: "flex", gap: 12, flexWrap: "wrap" }}>
-        <div style={{ flex: "1 1 200px" }}>
-          <label className="form-label" style={{ fontSize: 12, marginBottom: 4 }}>
-            Filter by Status
-          </label>
-          <select
-            className="form-input"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value="">All Statuses</option>
-            <option value="open">Open</option>
-            <option value="assigned">Assigned</option>
-            <option value="resolved">Resolved</option>
-            <option value="closed">Closed</option>
-          </select>
-        </div>
-
-        <div style={{ flex: "1 1 200px" }}>
-          <label className="form-label" style={{ fontSize: 12, marginBottom: 4 }}>
-            Filter by Severity
-          </label>
-          <select
-            className="form-input"
-            value={severityFilter}
-            onChange={(e) => setSeverityFilter(e.target.value)}
-          >
-            <option value="">All Severities</option>
-            <option value="low">Low</option>
-            <option value="medium">Medium</option>
-            <option value="high">High</option>
-            <option value="critical">Critical</option>
-          </select>
-        </div>
-      </div>
-
-      {error && (
-        <div className="alert alert-error" style={{ marginBottom: 16 }}>
-          {error}
-        </div>
-      )}
-
-      {loading ? (
-        <div style={{ textAlign: "center", padding: 60 }}>
-          <div className="spinner" />
-          <p style={{ marginTop: 16 }}>Loading issues...</p>
-        </div>
-      ) : issues.length === 0 ? (
-        <div style={{ textAlign: "center", padding: 60 }}>
-          <div style={{ fontSize: 48, marginBottom: 16 }}>✅</div>
-          <p style={{ color: "var(--text-secondary)", marginBottom: 8 }}>
-            {statusFilter || severityFilter
-              ? "No issues match the selected filters."
-              : "No issues reported yet."}
-          </p>
-          <p style={{ fontSize: 14, color: "var(--text-secondary)" }}>
-            Issues reported by business users during UAT will appear here.
-          </p>
-        </div>
-      ) : (
-        <div className="table-container">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Description</th>
-                <th>Release</th>
-                <th>BRD</th>
-                <th>Severity</th>
-                <th>Status</th>
-                <th>Jira</th>
-                <th>Sync Status</th>
-                <th>Reported By</th>
-                <th>Created</th>
-              </tr>
-            </thead>
-            <tbody>
-              {issues.map((issue) => (
-                <tr key={issue.id}>
-                  <td>
-                    <div style={{ maxWidth: 300 }}>
-                      <div style={{ fontSize: 14, marginBottom: 4 }}>
-                        {issue.description.substring(0, 100)}
-                        {issue.description.length > 100 ? "..." : ""}
-                      </div>
-                      {issue.checklistItem && (
-                        <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                          Item: {issue.checklistItem.description.substring(0, 60)}
-                          {issue.checklistItem.description.length > 60 ? "..." : ""}
-                        </div>
-                      )}
-                    </div>
-                  </td>
-                  <td>
-                    <div style={{ fontSize: 13 }}>
-                      {issue.checklist?.releaseName || "N/A"}
-                    </div>
-                  </td>
-                  <td>
-                    <div style={{ fontSize: 13, maxWidth: 150 }}>
-                      {issue.brd?.title || "N/A"}
-                    </div>
-                  </td>
-                  <td>
-                    <span className={`badge ${getSeverityBadgeClass(issue.severity)}`}>
-                      {issue.severity}
-                    </span>
-                  </td>
-                  <td>
-                    <span className={`badge ${getStatusBadgeClass(issue.status)}`}>
-                      {issue.status}
-                    </span>
-                    {issue.jiraStatus && (
-                      <div style={{ fontSize: 11, color: "var(--text-secondary)", marginTop: 2 }}>
-                        Jira: {issue.jiraStatus}
-                      </div>
-                    )}
-                  </td>
-                  <td>
-                    {issue.jiraIssueKey ? (
-                      <a
-                        href={getJiraUrl(undefined, issue.jiraIssueKey)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="btn btn-sm btn-outline"
-                        style={{ fontSize: 12 }}
-                      >
-                        {issue.jiraIssueKey}
-                      </a>
-                    ) : (
-                      <span style={{ color: "var(--text-secondary)", fontSize: 13 }}>
-                        No Jira
-                      </span>
-                    )}
-                  </td>
-                  <td>
-                    {issue.jiraSyncStatus ? (
-                      <span className={`badge ${getSyncStatusBadgeClass(issue.jiraSyncStatus)}`}>
-                        {issue.jiraSyncStatus}
-                      </span>
-                    ) : (
-                      <span style={{ color: "var(--text-secondary)", fontSize: 13 }}>—</span>
-                    )}
-                  </td>
-                  <td>
-                    <div style={{ fontSize: 13 }}>
-                      {issue.reporter?.displayName || issue.reporter?.email || "Unknown"}
-                    </div>
-                  </td>
-                  <td>
-                    <div style={{ fontSize: 12, whiteSpace: "nowrap" }}>
-                      {formatDate(issue.createdAt)}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* Summary Stats */}
-      {!loading && issues.length > 0 && (
-        <div
-          style={{
-            marginTop: 16,
-            padding: 12,
-            background: "var(--bg)",
-            borderRadius: "var(--radius)",
-            display: "flex",
-            gap: 24,
-            fontSize: 13,
-          }}
-        >
-          <div>
-            <strong>Total Issues:</strong> {issues.length}
-          </div>
-          <div>
-            <strong>Open:</strong>{" "}
-            {issues.filter((i) => i.status === "open" || i.status === "assigned").length}
-          </div>
-          <div>
-            <strong>Resolved:</strong>{" "}
-            {issues.filter((i) => i.status === "resolved").length}
-          </div>
-          <div>
-            <strong>Failed Sync:</strong>{" "}
-            <span
-              style={{
-                color: issues.filter((i) => i.jiraSyncStatus === "failed").length > 0
-                  ? "var(--danger)"
-                  : "inherit",
-              }}
+    <div className="space-y-4">
+      <Card>
+        <CardHeader className="pb-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Bug className="h-5 w-5 text-primary" />
+              <CardTitle className="text-base">Reported Issues</CardTitle>
+            </div>
+            <Button 
+              onClick={fetchIssues} 
+              variant="outline" 
+              size="sm"
+              disabled={loading}
             >
-              {issues.filter((i) => i.jiraSyncStatus === "failed").length}
-            </span>
+              <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
+              Refresh
+            </Button>
           </div>
-        </div>
-      )}
+        </CardHeader>
+
+        <CardContent className="space-y-4">
+          {/* Filters */}
+          <div className="flex flex-col sm:flex-row gap-4">
+            <div className="flex-1 space-y-2">
+              <Label htmlFor="status-filter" className="text-xs">Filter by Status</Label>
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger id="status-filter">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Statuses</SelectItem>
+                  <SelectItem value="open">Open</SelectItem>
+                  <SelectItem value="assigned">Assigned</SelectItem>
+                  <SelectItem value="resolved">Resolved</SelectItem>
+                  <SelectItem value="closed">Closed</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex-1 space-y-2">
+              <Label htmlFor="severity-filter" className="text-xs">Filter by Severity</Label>
+              <Select value={severityFilter} onValueChange={setSeverityFilter}>
+                <SelectTrigger id="severity-filter">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Severities</SelectItem>
+                  <SelectItem value="low">Low</SelectItem>
+                  <SelectItem value="medium">Medium</SelectItem>
+                  <SelectItem value="high">High</SelectItem>
+                  <SelectItem value="critical">Critical</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {hasActiveFilters && (
+              <div className="flex items-end">
+                <Button variant="outline" size="sm" onClick={clearFilters}>
+                  <X className="h-4 w-4 mr-2" />
+                  Clear Filters
+                </Button>
+              </div>
+            )}
+          </div>
+
+          {/* Error State */}
+          {error && (
+            <ErrorState 
+              message={error}
+              onRetry={fetchIssues}
+            />
+          )}
+
+          {/* Loading State */}
+          {loading && !error && (
+            <LoadingState message="Loading issues…" />
+          )}
+
+          {/* Empty State */}
+          {!loading && !error && issues.length === 0 && (
+            <EmptyState
+              icon={hasActiveFilters ? AlertCircle : CheckCircle2}
+              title={hasActiveFilters ? "No issues match filters" : "No issues reported yet"}
+              description={
+                hasActiveFilters
+                  ? "Try adjusting your filters to see more results."
+                  : "Issues reported by business users during UAT will appear here."
+              }
+              action={hasActiveFilters ? { label: "Clear Filters", onClick: clearFilters } : undefined}
+            />
+          )}
+
+          {/* Issues Table */}
+          {!loading && !error && issues.length > 0 && (
+            <>
+              <DataTable>
+                <DataTableHeader>
+                  <tr>
+                    <DataTableHead>Description</DataTableHead>
+                    <DataTableHead hideOnMobile>Release</DataTableHead>
+                    <DataTableHead hideOnMobile>BRD</DataTableHead>
+                    <DataTableHead>Severity</DataTableHead>
+                    <DataTableHead>Status</DataTableHead>
+                    <DataTableHead hideOnMobile>Jira</DataTableHead>
+                    <DataTableHead hideOnMobile>Sync</DataTableHead>
+                    <DataTableHead hideOnMobile>Reported By</DataTableHead>
+                    <DataTableHead hideOnMobile>Created</DataTableHead>
+                  </tr>
+                </DataTableHeader>
+                <DataTableBody>
+                  {issues.map((issue) => {
+                    const sevConfig = severityConfig[issue.severity];
+                    const statConfig = statusConfig[issue.status];
+                    
+                    return (
+                      <DataTableRow key={issue.id}>
+                        <DataTableCell className="max-w-xs">
+                          <div className="space-y-1">
+                            <p className="text-sm font-medium leading-snug line-clamp-2">
+                              {issue.description}
+                            </p>
+                            {issue.checklistItem && (
+                              <p className="text-xs text-muted-foreground line-clamp-1">
+                                Item: {issue.checklistItem.description}
+                              </p>
+                            )}
+                            {/* Mobile-only additional info */}
+                            <div className="flex flex-wrap gap-2 mt-2 sm:hidden">
+                              <span className="text-xs text-muted-foreground">
+                                {issue.checklist?.releaseName || "N/A"}
+                              </span>
+                              {issue.jiraIssueKey && (
+                                <span className="text-xs text-primary">
+                                  {issue.jiraIssueKey}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </DataTableCell>
+                        <DataTableCell hideOnMobile>
+                          <span className="text-sm">
+                            {issue.checklist?.releaseName || "N/A"}
+                          </span>
+                        </DataTableCell>
+                        <DataTableCell className="max-w-[150px]" hideOnMobile>
+                          <span className="text-sm truncate block">
+                            {issue.brd?.title || "N/A"}
+                          </span>
+                        </DataTableCell>
+                        <DataTableCell>
+                          <StatusBadge
+                            status={issue.severity}
+                            icon={sevConfig.icon}
+                            variant={sevConfig.variant}
+                          />
+                        </DataTableCell>
+                        <DataTableCell>
+                          <div className="space-y-1">
+                            <StatusBadge
+                              status={issue.status}
+                              icon={statConfig.icon}
+                              variant={statConfig.variant}
+                            />
+                            {issue.jiraStatus && (
+                              <p className="text-xs text-muted-foreground hidden sm:block">
+                                Jira: {issue.jiraStatus}
+                              </p>
+                            )}
+                          </div>
+                        </DataTableCell>
+                        <DataTableCell hideOnMobile>
+                          {issue.jiraIssueKey ? (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              asChild
+                            >
+                              <a
+                                href={getJiraUrl(undefined, issue.jiraIssueKey)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1"
+                              >
+                                {issue.jiraIssueKey}
+                                <ExternalLink className="h-3 w-3" />
+                              </a>
+                            </Button>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">
+                              No Jira
+                            </span>
+                          )}
+                        </DataTableCell>
+                        <DataTableCell hideOnMobile>
+                          {issue.jiraSyncStatus ? (
+                            <StatusBadge
+                              status={issue.jiraSyncStatus}
+                              variant={statusVariants[issue.jiraSyncStatus].variant}
+                            />
+                          ) : (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          )}
+                        </DataTableCell>
+                        <DataTableCell hideOnMobile>
+                          <span className="text-sm">
+                            {issue.reporter?.displayName || issue.reporter?.email || "Unknown"}
+                          </span>
+                        </DataTableCell>
+                        <DataTableCell className="text-xs text-muted-foreground whitespace-nowrap" hideOnMobile>
+                          {formatDate(issue.createdAt)}
+                        </DataTableCell>
+                      </DataTableRow>
+                    );
+                  })}
+                </DataTableBody>
+              </DataTable>
+
+              {/* Summary Stats */}
+              <div className="flex flex-wrap gap-6 px-4 py-3 bg-muted/30 rounded-lg text-sm">
+                <div className="flex items-center gap-2">
+                  <span className="font-medium text-muted-foreground">Total:</span>
+                  <span className="font-semibold">{stats.total}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="font-medium text-muted-foreground">Open:</span>
+                  <span className="font-semibold">{stats.open}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="font-medium text-muted-foreground">Resolved:</span>
+                  <span className="font-semibold text-emerald-600">{stats.resolved}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="font-medium text-muted-foreground">Failed Sync:</span>
+                  <span className={`font-semibold ${stats.failedSync > 0 ? "text-rose-600" : ""}`}>
+                    {stats.failedSync}
+                  </span>
+                </div>
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

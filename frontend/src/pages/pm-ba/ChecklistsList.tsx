@@ -2,20 +2,20 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "@/utils/api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { PageHeader } from "@/components/ui/page-header";
+import { StatCard } from "@/components/ui/stat-card";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { LoadingState } from "@/components/ui/loading-state";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
+import { InfoCard } from "@/components/ui/info-card";
 import {
   ClipboardList,
   Search,
-  Loader2,
   Eye,
   Calendar,
   FileText,
@@ -57,20 +57,20 @@ interface PaginatedResponse {
   };
 }
 
-const statusConfig: Record<string, { label: string; color: string; icon: typeof Clock }> = {
+const statusConfig: Record<string, { label: string; variant: "default" | "success" | "neutral" | "info"; icon: typeof Clock }> = {
   draft: {
     label: "Draft",
-    color: "bg-slate-100 text-slate-700 border-slate-200",
+    variant: "neutral",
     icon: FileText,
   },
   active: {
     label: "Active",
-    color: "bg-blue-100 text-blue-700 border-blue-200",
+    variant: "info",
     icon: Clock,
   },
   archived: {
     label: "Archived",
-    color: "bg-slate-100 text-slate-600 border-slate-200",
+    variant: "neutral",
     icon: Archive,
   },
 };
@@ -149,42 +149,61 @@ export function ChecklistsList() {
   return (
     <div className="p-6 space-y-6 max-w-7xl mx-auto">
       {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold">UAT Checklists</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Manage all UAT checklists across releases
-        </p>
-      </div>
+      <PageHeader
+        title="UAT Checklists"
+        description="Manage all UAT checklists across releases"
+      />
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          { label: "Total Checklists", value: stats.total, filter: "all", icon: ClipboardList, color: "text-slate-600", bg: "bg-slate-50" },
-          { label: "Draft", value: stats.draft, filter: "draft", icon: FileText, color: "text-slate-600", bg: "bg-slate-50" },
-          { label: "Active", value: stats.active, filter: "active", icon: Clock, color: "text-blue-600", bg: "bg-blue-50" },
-          { label: "Archived", value: stats.archived, filter: "archived", icon: Archive, color: "text-slate-500", bg: "bg-slate-50" },
-        ].map((stat) => (
-          <Card
-            key={stat.filter}
-            className={`cursor-pointer transition-all ${statusFilter === stat.filter ? "ring-2 ring-primary" : ""}`}
-            onClick={() => {
-              setStatusFilter(stat.filter);
-              setCurrentPage(1);
-            }}
-          >
-            <CardContent className="pt-4 pb-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-muted-foreground font-medium">{stat.label}</p>
-                  <p className="text-2xl font-bold mt-1">{stat.value}</p>
-                </div>
-                <div className={`h-10 w-10 rounded-lg ${stat.bg} flex items-center justify-center`}>
-                  <stat.icon className={`h-5 w-5 ${stat.color}`} />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard
+          label="Total Checklists"
+          value={stats.total}
+          icon={ClipboardList}
+          iconColor="text-slate-600"
+          iconBg="bg-slate-50"
+          onClick={() => {
+            setStatusFilter("all");
+            setCurrentPage(1);
+          }}
+          selected={statusFilter === "all"}
+        />
+        <StatCard
+          label="Draft"
+          value={stats.draft}
+          icon={FileText}
+          iconColor="text-slate-600"
+          iconBg="bg-slate-50"
+          onClick={() => {
+            setStatusFilter("draft");
+            setCurrentPage(1);
+          }}
+          selected={statusFilter === "draft"}
+        />
+        <StatCard
+          label="Active"
+          value={stats.active}
+          icon={Clock}
+          iconColor="text-blue-600"
+          iconBg="bg-blue-50"
+          onClick={() => {
+            setStatusFilter("active");
+            setCurrentPage(1);
+          }}
+          selected={statusFilter === "active"}
+        />
+        <StatCard
+          label="Archived"
+          value={stats.archived}
+          icon={Archive}
+          iconColor="text-slate-500"
+          iconBg="bg-slate-50"
+          onClick={() => {
+            setStatusFilter("archived");
+            setCurrentPage(1);
+          }}
+          selected={statusFilter === "archived"}
+        />
       </div>
 
       {/* Filters */}
@@ -192,23 +211,31 @@ export function ChecklistsList() {
         <CardContent className="pt-6">
           <div className="flex flex-col sm:flex-row gap-4">
             {/* Search */}
-            <div className="flex-1 relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search by release name, BRD title, or ID..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9"
-              />
+            <div className="flex-1 space-y-2">
+              <Label htmlFor="search" className="text-xs">Search Checklists</Label>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                <Input
+                  id="search"
+                  placeholder="Search by release name, BRD title, or ID..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-9"
+                />
+              </div>
             </div>
 
             {/* Status Filter */}
-            <div className="w-full sm:w-48">
-              <Select value={statusFilter} onValueChange={(value) => {
-                setStatusFilter(value);
-                setCurrentPage(1);
-              }}>
-                <SelectTrigger>
+            <div className="w-full sm:w-56 space-y-2">
+              <Label htmlFor="status-filter" className="text-xs">Filter by Status</Label>
+              <Select 
+                value={statusFilter} 
+                onValueChange={(value) => {
+                  setStatusFilter(value);
+                  setCurrentPage(1);
+                }}
+              >
+                <SelectTrigger id="status-filter">
                   <Filter className="h-4 w-4 mr-2" />
                   <SelectValue placeholder="Filter by status" />
                 </SelectTrigger>
@@ -223,27 +250,25 @@ export function ChecklistsList() {
 
             {/* Clear Filters */}
             {(statusFilter !== "all" || searchQuery) && (
-              <Button variant="outline" onClick={clearFilters}>
-                <X className="h-4 w-4 mr-2" />
-                Clear
-              </Button>
+              <div className="flex items-end">
+                <Button variant="outline" onClick={clearFilters}>
+                  <X className="h-4 w-4 mr-2" />
+                  Clear Filters
+                </Button>
+              </div>
             )}
           </div>
         </CardContent>
       </Card>
 
-      {/* Error Message */}
+      {/* Error State */}
       {error && (
-        <Card className="border-rose-200 bg-rose-50">
-          <CardContent className="pt-4 pb-4">
-            <p className="text-sm text-rose-700">{error}</p>
-          </CardContent>
-        </Card>
+        <ErrorState message={error} onRetry={fetchChecklists} />
       )}
 
       {/* Checklists List */}
       <Card>
-        <CardHeader className="pb-3">
+        <CardHeader className="pb-4">
           <CardTitle className="text-base flex items-center gap-2">
             <ClipboardList className="h-4 w-4 text-primary" />
             Checklists ({filteredChecklists.length})
@@ -251,66 +276,71 @@ export function ChecklistsList() {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-              <Loader2 className="h-6 w-6 animate-spin mb-2" />
-              <p className="text-sm">Loading checklists…</p>
-            </div>
+            <LoadingState message="Loading checklists…" />
           ) : filteredChecklists.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-              <ClipboardList className="h-12 w-12 mb-3 opacity-20" />
-              <p className="font-medium">No checklists found</p>
-              <p className="text-xs mt-1">
-                {searchQuery || statusFilter !== "all"
-                  ? "Try adjusting your filters"
-                  : "Upload a BRD and generate a checklist to get started"}
-              </p>
-            </div>
+            <EmptyState
+              icon={ClipboardList}
+              title="No checklists found"
+              description={
+                searchQuery || statusFilter !== "all"
+                  ? "Try adjusting your filters to see more results."
+                  : "Upload a BRD and generate a checklist to get started."
+              }
+              action={
+                (searchQuery || statusFilter !== "all")
+                  ? { label: "Clear Filters", onClick: clearFilters }
+                  : undefined
+              }
+            />
           ) : (
             <div className="space-y-4">
-              {filteredChecklists.map((checklist) => {
+              {filteredChecklists.map((checklist, index) => {
                 const config = statusConfig[checklist.status];
                 return (
                   <div
                     key={checklist.id}
-                    className="border rounded-lg p-4 hover:bg-muted/30 transition-colors"
+                    className="group border rounded-lg p-5 hover:bg-muted/30 hover:shadow-sm transition-all duration-200 stagger-item"
+                    style={{ animationDelay: `${index * 0.05}s` }}
                   >
                     <div className="flex items-start justify-between gap-4">
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-2">
-                          <h3 className="font-semibold text-lg">
+                      <div className="flex-1 min-w-0 space-y-3">
+                        <div className="flex items-center gap-3 flex-wrap">
+                          <h3 className="font-semibold text-base">
                             {checklist.releaseName}
                           </h3>
-                          <Badge variant="secondary" className={config.color}>
-                            <config.icon className="h-3 w-3 mr-1" />
-                            {config.label}
-                          </Badge>
+                          <StatusBadge
+                            status={config.label}
+                            icon={config.icon}
+                            variant={config.variant}
+                          />
                         </div>
 
-                        <div className="flex items-center gap-4 text-sm text-muted-foreground mb-3">
-                          <div className="flex items-center gap-1.5">
-                            <FileText className="h-3.5 w-3.5" />
-                            <span>{checklist.brd?.title || "Unknown BRD"}</span>
+                        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
+                          <div className="flex items-center gap-2">
+                            <FileText className="h-4 w-4 shrink-0" />
+                            <span className="truncate max-w-xs">
+                              {checklist.brd?.title || "Unknown BRD"}
+                            </span>
                           </div>
-                          <div className="flex items-center gap-1.5">
-                            <ClipboardList className="h-3.5 w-3.5" />
-                            <span>{checklist.itemCount} items</span>
+                          <div className="flex items-center gap-2">
+                            <ClipboardList className="h-4 w-4 shrink-0" />
+                            <span className="font-medium">{checklist.itemCount} items</span>
                           </div>
-                          <div className="flex items-center gap-1.5">
-                            <Calendar className="h-3.5 w-3.5" />
-                            <span className="text-xs">Created {formatDate(checklist.createdAt)}</span>
+                          <div className="flex items-center gap-2">
+                            <Calendar className="h-4 w-4 shrink-0" />
+                            <span className="text-xs">{formatDate(checklist.createdAt)}</span>
                           </div>
                         </div>
 
                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                          <Sparkles className="h-3 w-3" />
+                          <Sparkles className="h-3.5 w-3.5 shrink-0" />
                           <span>Generated by {checklist.generatedByModel}</span>
                         </div>
                       </div>
 
                       <Button
-                        onClick={() =>
-                          navigate(`/checklist/${checklist.id}/review`)
-                        }
+                        onClick={() => navigate(`/checklist/${checklist.id}/review`)}
+                        className="shrink-0"
                       >
                         <Eye className="h-4 w-4 mr-2" />
                         Review
@@ -328,7 +358,7 @@ export function ChecklistsList() {
       {totalPages > 1 && (
         <Card>
           <CardContent className="py-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
               <p className="text-sm text-muted-foreground">
                 Showing {Math.min((currentPage - 1) * limit + 1, totalCount)} to{" "}
                 {Math.min(currentPage * limit, totalCount)} of {totalCount} checklists
@@ -343,9 +373,11 @@ export function ChecklistsList() {
                   <ChevronLeft className="h-4 w-4 mr-1" />
                   Previous
                 </Button>
-                <span className="text-sm text-muted-foreground px-2">
-                  Page {currentPage} of {totalPages}
-                </span>
+                <div className="flex items-center gap-1 px-3">
+                  <span className="text-sm font-medium">{currentPage}</span>
+                  <span className="text-sm text-muted-foreground">of</span>
+                  <span className="text-sm font-medium">{totalPages}</span>
+                </div>
                 <Button
                   variant="outline"
                   size="sm"
@@ -362,21 +394,11 @@ export function ChecklistsList() {
       )}
 
       {/* Info Note */}
-      <Card className="bg-muted/30 border-dashed">
-        <CardContent className="py-4">
-          <div className="flex items-start gap-3">
-            <ClipboardList className="h-5 w-5 text-muted-foreground mt-0.5 shrink-0" />
-            <div>
-              <p className="text-sm font-medium">Checklist Management</p>
-              <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                Draft checklists can be edited, assigned, and finalized. Active checklists are
-                being worked on by business users. Archive completed checklists to keep your
-                workspace organized.
-              </p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      <InfoCard
+        icon={ClipboardList}
+        title="Checklist Management"
+        description="Draft checklists can be edited, assigned, and finalized. Active checklists are being worked on by business users. Archive completed checklists to keep your workspace organized."
+      />
     </div>
   );
 }
