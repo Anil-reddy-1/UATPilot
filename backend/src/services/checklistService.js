@@ -324,6 +324,7 @@ async function updateChecklistItem(itemId, updateFields, actorId) {
     entityType: "checklist_item",
     entityId: itemId,
     metadata: {
+      checklist_id: existingItem.checklistId,
       updated_fields: Object.keys(updateFields),
     },
   });
@@ -428,6 +429,7 @@ async function assignChecklistItem(itemId, assignedTo, actorId) {
     entityType: "checklist_item",
     entityId: itemId,
     metadata: {
+      checklist_id: item.checklistId,
       assigned_to: assignedTo,
       assigned_to_email: targetUser.email,
       previous_assignee: item.assignedTo,
@@ -557,6 +559,7 @@ async function updateChecklistItemStatus(itemId, updateData, user) {
     entityType: "checklist_item",
     entityId: itemId,
     metadata: {
+      checklist_id: item.checklistId,
       old_status: item.status,
       new_status: status,
       comment: comment || null,

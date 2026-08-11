@@ -108,21 +108,44 @@ async function findAuditLogs(filters = {}) {
   const queryParams = [];
   let paramIndex = 1;
 
-  // Determine if we need to join with checklists/signoffs for BRD filtering
+  // Determine if we need to join with checklists/signoffs/issues for BRD filtering
   let joinClause = '';
   if (brdId) {
-    // Join with checklists for checklist-related entities
-    // Join with signoffs -> checklists for signoff-related entities
     joinClause = `
       LEFT JOIN checklists ON (
-        (audit_logs.entity_type = 'checklist' AND audit_logs.entity_id = checklists.id)
-        OR (audit_logs.entity_type = 'checklist_item' AND audit_logs.metadata->>'checklist_id' = checklists.id::text)
+        audit_logs.entity_type = 'checklist' AND audit_logs.entity_id = checklists.id
       )
-      LEFT JOIN signoffs ON (audit_logs.entity_type = 'signoff' AND audit_logs.entity_id = signoffs.id)
-      LEFT JOIN checklists AS signoff_checklists ON (signoffs.checklist_id = signoff_checklists.id)
+      LEFT JOIN checklist_items ON (
+        audit_logs.entity_type = 'checklist_item' AND audit_logs.entity_id = checklist_items.id
+      )
+      LEFT JOIN checklists AS item_checklists ON (
+        (audit_logs.entity_type = 'checklist_item' AND checklist_items.checklist_id = item_checklists.id)
+        OR (audit_logs.entity_type = 'checklist_item' AND audit_logs.metadata->>'checklist_id' = item_checklists.id::text)
+      )
+      LEFT JOIN signoffs ON (
+        audit_logs.entity_type = 'signoff' AND audit_logs.entity_id = signoffs.id
+      )
+      LEFT JOIN checklists AS signoff_checklists ON (
+        signoffs.checklist_id = signoff_checklists.id
+      )
+      LEFT JOIN issues ON (
+        audit_logs.entity_type = 'issue' AND audit_logs.entity_id = issues.id
+      )
+      LEFT JOIN checklist_items AS issue_items ON (
+        (issues.checklist_item_id = issue_items.id)
+        OR (audit_logs.entity_type = 'issue' AND audit_logs.metadata->>'checklistItemId' = issue_items.id::text)
+      )
+      LEFT JOIN checklists AS issue_checklists ON (
+        issue_items.checklist_id = issue_checklists.id
+      )
     `;
     
-    whereClauses.push(`(checklists.brd_id = $${paramIndex} OR signoff_checklists.brd_id = $${paramIndex})`);
+    whereClauses.push(`(
+      checklists.brd_id = $${paramIndex} 
+      OR item_checklists.brd_id = $${paramIndex}
+      OR signoff_checklists.brd_id = $${paramIndex}
+      OR issue_checklists.brd_id = $${paramIndex}
+    )`);
     queryParams.push(brdId);
     paramIndex++;
   }

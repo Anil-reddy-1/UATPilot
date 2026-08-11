@@ -110,19 +110,6 @@ describe('BRD Workflow Integration Tests', () => {
     });
   });
 
-  afterAll(async () => {
-    // Clean up test data
-    await pool.query('DELETE FROM audit_logs WHERE 1=1');
-    await pool.query('DELETE FROM signoffs WHERE 1=1');
-    await pool.query('DELETE FROM issues WHERE 1=1');
-    await pool.query('DELETE FROM checklist_items WHERE 1=1');
-    await pool.query('DELETE FROM checklists WHERE 1=1');
-    await pool.query('DELETE FROM brds WHERE 1=1');
-    await pool.query('DELETE FROM users WHERE email LIKE \'%@test.com\'');
-    
-    // Close database connection
-    await pool.end();
-  });
 
   describe('Full Workflow: BRD Upload → Checklist → Assign → Complete → Signoff → Approve', () => {
     let brdId, checklistId, checklistItemIds = [];
