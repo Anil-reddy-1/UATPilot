@@ -7,7 +7,6 @@ import { Progress } from "@/components/ui/progress";
 import {
   BarChart3,
   CheckSquare,
-  Loader2,
   Eye,
   TrendingUp,
   AlertTriangle,
