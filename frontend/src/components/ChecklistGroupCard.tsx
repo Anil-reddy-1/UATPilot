@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 
 interface ChecklistGroup {
-  id: string;
+  id:  string;
   checklistId: string;
   name: string;
   description?: string;
