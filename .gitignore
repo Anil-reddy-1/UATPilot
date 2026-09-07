@@ -5,6 +5,11 @@ node_modules/
 .env
 .env.local
 .env.*.local
+.env.development
+.env.*
+
+.skills/
+models/
 
 # Firebase
 firebase-service-account.json
