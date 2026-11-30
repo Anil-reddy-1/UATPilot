@@ -1,8 +1,9 @@
 # UATPilot - Production Deployment Guide
 
 This guide covers deploying UATPilot to production using Docker Compose with multi-stage builds, nginx reverse proxy, and persistent volumes.
+--- 
 
----  
+
 
 
 ## Table of Contents

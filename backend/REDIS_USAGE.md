@@ -6,7 +6,6 @@ Redis is configured in Docker and used for three specific use-cases in UATPilot.
 
 ## Use-Cases
 
-
 ### 1. Session/Token Cache
 
 **Purpose**: Cache verified Firebase ID token → user record mappings to avoid hitting Postgres on every authenticated request.
