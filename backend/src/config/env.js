@@ -6,6 +6,7 @@ const env = process.env.NODE_ENV || "development";
 const config = {
   env,
   PORT: process.env.PORT || 4000,
+  clientUrl: process.env.CLIENT_URL || process.env.FRONTEND_URL || "http://localhost:5173",
   isDevelopment: () => env === "development",
   isProduction: () => env === "production",
   isTest: () => env === "test",
@@ -37,6 +38,23 @@ const config = {
     apiKey: process.env.BREVO_API_KEY,
     senderEmail: process.env.BREVO_SENDER_EMAIL || 'noreply@uatpilot.com',
     senderName: process.env.BREVO_SENDER_NAME || 'UAT Pilot',
+    maxRetries: process.env.BREVO_MAX_RETRIES
+      ? parseInt(process.env.BREVO_MAX_RETRIES, 10)
+      : 3,
+    retryBaseDelayMs: process.env.BREVO_RETRY_BASE_DELAY_MS
+      ? parseInt(process.env.BREVO_RETRY_BASE_DELAY_MS, 10)
+      : 1000,
+    templates: {
+      uatAssignment: process.env.BREVO_TEMPLATE_UAT_ASSIGNMENT || null,
+      assignmentConfirmation: process.env.BREVO_TEMPLATE_ASSIGNMENT_CONFIRMATION || null,
+      deadlineReminder: process.env.BREVO_TEMPLATE_DEADLINE_REMINDER || null,
+      urgentEscalation: process.env.BREVO_TEMPLATE_URGENT_ESCALATION || null,
+      issueReported: process.env.BREVO_TEMPLATE_ISSUE_REPORTED || null,
+      jiraCreated: process.env.BREVO_TEMPLATE_JIRA_CREATED || null,
+      retesting: process.env.BREVO_TEMPLATE_RETESTING || null,
+      signoffReady: process.env.BREVO_TEMPLATE_SIGNOFF_READY || null,
+      signoffDecision: process.env.BREVO_TEMPLATE_SIGNOFF_DECISION || null,
+    },
   },
   jira: {
     baseUrl: process.env.JIRA_BASE_URL,

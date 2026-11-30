@@ -627,6 +627,7 @@ module.exports = {
   initializeRedis,
   disconnectRedis,
   isRedisAvailable,
+  getClient: () => redisClient,
   healthCheck,
 
   // Session/Token Cache (Use-case 1)

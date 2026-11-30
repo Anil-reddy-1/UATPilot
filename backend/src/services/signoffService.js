@@ -292,6 +292,22 @@ All checklist items have been completed and all issues have been resolved. There
     status: signoff.status,
   });
 
+  // Workflow H: Notify Business Owner(s) & Coordinator that Sign-Off is ready for human review
+  try {
+    const notificationService = require("./notificationService");
+    await notificationService.notifySignoffReady({
+      signoff,
+      checklist,
+      completionStats: validation.completionStats,
+      actorId,
+    });
+  } catch (notifyErr) {
+    logger.error("Sign-off ready notification failed (non-blocking)", {
+      signoffId: signoff.id,
+      error: notifyErr.message,
+    });
+  }
+
   // Return signoff with checklist context
   return {
     ...signoff,
@@ -449,6 +465,25 @@ async function approveOrRejectSignoff(
     decision,
     deciderId,
   });
+
+  // Workflow I: Notify PM/BA Coordinator of Business Owner's decision
+  try {
+    const userModel = require("../models/userModel");
+    const notificationService = require("./notificationService");
+    const decider = await userModel.findUserById(deciderId);
+    await notificationService.notifySignoffDecision({
+      signoff: updatedSignoff,
+      checklist: signoff.checklist,
+      decider,
+      decision,
+      comments: decision === "rejected" ? rejectionReason.trim() : null,
+    });
+  } catch (notifyErr) {
+    logger.error("Sign-off decision notification failed (non-blocking)", {
+      signoffId,
+      error: notifyErr.message,
+    });
+  }
 
   return updatedSignoff;
 }

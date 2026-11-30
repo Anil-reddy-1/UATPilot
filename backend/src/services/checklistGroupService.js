@@ -408,6 +408,33 @@ async function bulkAssignGroupToUsers(groupId, actorId) {
     actorId,
   });
 
+  if (assignedIds.length > 0 && users[0]) {
+    try {
+      const notificationService = require('./notificationService');
+      const targetUser = await userModel.findUserById(users[0].id);
+      if (targetUser) {
+        const earliestDue = items
+          .map((i) => i.dueAt)
+          .filter(Boolean)
+          .sort((a, b) => new Date(a) - new Date(b))[0] || null;
+        const minuteBucket = new Date().toISOString().slice(0, 16);
+        await notificationService.notifyAssignment({
+          checklistId: group.checklistId,
+          assignee: targetUser,
+          actorId,
+          assignedCount: assignedIds.length,
+          dueAt: earliestDue,
+          idempotencyBase: `group_assign:${groupId}:${targetUser.id}:${minuteBucket}`,
+        });
+      }
+    } catch (notifyErr) {
+      logger.error('Bulk assignment notification failed (non-blocking)', {
+        groupId,
+        error: notifyErr.message,
+      });
+    }
+  }
+
   return {
     groupId,
     assignedItemCount: assignedIds.length,

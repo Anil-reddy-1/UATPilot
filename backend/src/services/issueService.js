@@ -46,13 +46,17 @@ async function reportIssue({ checklistItemId, reportedBy, description, severity 
     throw new AppError('Associated checklist or BRD not found', 404);
   }
 
-  // Get reporter details for Jira
+  // Get reporter details for Jira & notifications
   const pool = require('../config/db');
-  const userResult = await pool.query('SELECT email, display_name FROM users WHERE id = $1', [reportedBy]);
+  const userResult = await pool.query('SELECT id, email, display_name FROM users WHERE id = $1', [reportedBy]);
   if (userResult.rows.length === 0) {
     throw new AppError('Reporter user not found', 404);
   }
-  const reporter = userResult.rows[0];
+  const reporter = {
+    id: userResult.rows[0].id,
+    email: userResult.rows[0].email,
+    displayName: userResult.rows[0].display_name,
+  };
 
   logger.info('Reporting issue for checklist item', {
     checklistItemId,
@@ -65,6 +69,7 @@ async function reportIssue({ checklistItemId, reportedBy, description, severity 
   let jiraIssueKey = null;
   let jiraStatus = null;
   let jiraSyncStatus = null;
+  let jiraSyncError = null;
 
   // 2. Attempt to create Jira issue
   try {
@@ -95,6 +100,7 @@ async function reportIssue({ checklistItemId, reportedBy, description, severity 
     });
 
     jiraSyncStatus = 'failed';
+    jiraSyncError = jiraError.message;
     // Continue with local issue creation
   }
 
@@ -133,7 +139,7 @@ async function reportIssue({ checklistItemId, reportedBy, description, severity 
     },
   });
 
-  // 6. Create audit log entry for Jira issue creation (FR-011: traceability to external system)
+  // 6. Create audit log entry for Jira issue creation or failure
   if (jiraSyncStatus === 'success' && jiraIssueKey) {
     await auditLogModel.createAuditLog({
       actorId: null, // System action
@@ -148,10 +154,62 @@ async function reportIssue({ checklistItemId, reportedBy, description, severity 
         releaseName: checklist.releaseName,
       },
     });
+  } else if (jiraSyncStatus === 'failed') {
+    await auditLogModel.createAuditLog({
+      actorId: null,
+      action: 'issue.jira_sync_failed',
+      entityType: 'issue',
+      entityId: issue.id,
+      metadata: {
+        checklistItemId,
+        severity,
+        error: jiraSyncError,
+        brdTitle: checklist.brd.title,
+        releaseName: checklist.releaseName,
+      },
+    });
+  }
+
+  const fullIssue = await issueModel.findIssueById(issue.id);
+
+  // 7. Send Workflow E (Issue Reported) and Workflow F (Jira Confirmation or Failure Alert)
+  try {
+    const notificationService = require('./notificationService');
+    await notificationService.notifyIssueReported({
+      issue: fullIssue,
+      checklistItem,
+      checklist,
+      brd: checklist.brd,
+      reporter,
+    });
+
+    if (jiraSyncStatus === 'success' && jiraIssueKey) {
+      await notificationService.notifyJiraTicketCreated({
+        issue: fullIssue,
+        checklistItem,
+        checklist,
+        brd: checklist.brd,
+        reporter,
+      });
+    } else if (jiraSyncStatus === 'failed') {
+      await notificationService.notifyJiraCreationFailed({
+        issue: fullIssue,
+        checklistItem,
+        checklist,
+        brd: checklist.brd,
+        errorMessage: jiraSyncError,
+        attemptKey: 'initial',
+      });
+    }
+  } catch (notifyErr) {
+    logger.error('Issue notification failed (non-blocking)', {
+      issueId: issue.id,
+      error: notifyErr.message,
+    });
   }
 
   // Return issue with full context
-  return issueModel.findIssueById(issue.id);
+  return fullIssue;
 }
 
 /**
@@ -235,27 +293,38 @@ async function syncIssueStatusFromJira(issueId, newJiraStatus, jiraStatusCategor
     status: newInternalStatus,
   });
 
-  // If issue transitioned to resolved, update checklist and notify
-  if (newInternalStatus === 'resolved' && issue.status !== 'resolved') {
-    const checklistModel = require('../models/checklistModel');
+  // If issue transitioned to resolved/closed, revert item to in_progress (never Passed) and notify for retesting
+  const becameResolved =
+    ['resolved', 'closed'].includes(newInternalStatus) &&
+    !['resolved', 'closed'].includes(issue.status);
+
+  if (becameResolved) {
     const notificationService = require('./notificationService');
-    
-    // Update checklist item to in_progress
+    const userModel = require('../models/userModel');
+
+    let checklistItem = null;
     if (issue.checklistItemId) {
+      checklistItem = await checklistModel.findChecklistItemById(issue.checklistItemId);
       await checklistModel.updateChecklistItem(issue.checklistItemId, { status: 'in_progress' });
     }
-    
-    // Notify reporter
-    if (issue.reportedBy) {
-      await notificationService.createNotification({
-        userId: issue.reportedBy,
-        title: 'Issue Resolved',
-        message: `Your issue "${issue.summary || issue.jiraIssueKey}" has been marked as Done in Jira. The checklist item is back in progress.`,
-        type: 'issue_resolved',
-        relatedEntityType: 'issue',
-        relatedEntityId: issue.id,
-      });
-    }
+
+    const assignee = checklistItem?.assignedTo
+      ? await userModel.findUserById(checklistItem.assignedTo)
+      : issue.reportedBy
+        ? await userModel.findUserById(issue.reportedBy)
+        : null;
+
+    const checklist = checklistItem?.checklistId
+      ? await checklistModel.findChecklistById(checklistItem.checklistId)
+      : issue.checklist || null;
+
+    await notificationService.notifyIssueResolvedForRetesting({
+      issue: updatedIssue,
+      checklistItem,
+      checklist,
+      brd: checklist?.brd || issue.brd || null,
+      assignee,
+    });
   }
 
   // Create audit log entry
@@ -375,7 +444,7 @@ async function retryFailedJiraSyncs() {
       });
 
       // Update issue with Jira details
-      await issueModel.updateIssue(issue.id, {
+      const updatedIssue = await issueModel.updateIssue(issue.id, {
         jiraIssueKey: jiraResult.issueKey,
         jiraStatus: 'Open',
         jiraSyncStatus: 'success',
@@ -385,6 +454,30 @@ async function retryFailedJiraSyncs() {
         issueId: issue.id,
         jiraIssueKey: jiraResult.issueKey,
       });
+
+      try {
+        const notificationService = require('./notificationService');
+        const userModel = require('../models/userModel');
+        const checklistItem = issue.checklistItemId
+          ? await checklistModel.findChecklistItemById(issue.checklistItemId)
+          : null;
+        const checklist = checklistItem?.checklistId
+          ? await checklistModel.findChecklistById(checklistItem.checklistId)
+          : issue.checklist || null;
+        const reporter = issue.reportedBy ? await userModel.findUserById(issue.reportedBy) : null;
+        await notificationService.notifyJiraTicketCreated({
+          issue: updatedIssue,
+          checklistItem,
+          checklist,
+          brd: checklist?.brd || issue.brd || null,
+          reporter,
+        });
+      } catch (notifyErr) {
+        logger.error('Jira retry confirmation notification failed (non-blocking)', {
+          issueId: issue.id,
+          error: notifyErr.message,
+        });
+      }
 
       results.succeeded++;
     } catch (error) {
@@ -516,7 +609,7 @@ async function retryJiraSyncForIssue(issueId, actorId) {
     },
   });
 
-  // Create jira_created audit entry if successful
+  // Create jira_created audit entry if successful, and notify accordingly
   if (jiraSyncStatus === 'success' && jiraIssueKey) {
     await auditLogModel.createAuditLog({
       actorId: null, // System action (triggered by admin)
@@ -531,6 +624,38 @@ async function retryJiraSyncForIssue(issueId, actorId) {
         releaseName: checklist.releaseName,
         manual_retry: true,
       },
+    });
+  }
+
+  try {
+    const notificationService = require('./notificationService');
+    const reporterObj = {
+      id: issue.reportedBy,
+      email: reporter.email,
+      displayName: reporter.display_name,
+    };
+    if (jiraSyncStatus === 'success' && jiraIssueKey) {
+      await notificationService.notifyJiraTicketCreated({
+        issue: updatedIssue,
+        checklistItem,
+        checklist,
+        brd: checklist.brd,
+        reporter: reporterObj,
+      });
+    } else if (jiraSyncStatus === 'failed') {
+      await notificationService.notifyJiraCreationFailed({
+        issue: updatedIssue,
+        checklistItem,
+        checklist,
+        brd: checklist.brd,
+        errorMessage: syncError,
+        attemptKey: `manual_retry_${Date.now()}`,
+      });
+    }
+  } catch (notifyErr) {
+    logger.error('Manual Jira retry notification failed (non-blocking)', {
+      issueId,
+      error: notifyErr.message,
     });
   }
 

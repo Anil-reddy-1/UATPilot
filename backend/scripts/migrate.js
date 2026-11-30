@@ -16,8 +16,11 @@ const path = require('path');
 require('dotenv').config({ path: path.resolve(__dirname, '../../.env') });
 require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 
-// Required for Supabase pooler connections
-process.env.PGSSLMODE = process.env.PGSSLMODE || 'no-verify';
+// Required for Supabase pooler connections; disable SSL for local Postgres
+const isLocalDb =
+  !process.env.DATABASE_URL ||
+  /(@(localhost|127\.0\.0\.1|db)[:/])|sslmode=disable/i.test(process.env.DATABASE_URL);
+process.env.PGSSLMODE = process.env.PGSSLMODE || (isLocalDb ? 'disable' : 'no-verify');
 
 const args = process.argv.slice(2).join(' ') || 'up';
 const migrationsDir = path.resolve(__dirname, '../migrations');

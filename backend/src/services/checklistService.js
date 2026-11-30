@@ -443,6 +443,29 @@ async function assignChecklistItem(itemId, assignedTo, actorId) {
     actorId,
   });
 
+  // Trigger UAT Assignment (A) + Assignment Confirmation (B) emails after DB persistence
+  if (item.assignedTo !== assignedTo) {
+    try {
+      const notificationService = require("./notificationService");
+      const minuteBucket = new Date().toISOString().slice(0, 16);
+      await notificationService.notifyAssignment({
+        checklistId: item.checklistId,
+        assignee: targetUser,
+        actorId,
+        assignedCount: 1,
+        dueAt: updatedItem.dueAt,
+        itemDescription: updatedItem.description,
+        idempotencyBase: `assign:${itemId}:${assignedTo}:${minuteBucket}`,
+      });
+    } catch (notifyErr) {
+      logger.error("Assignment notification failed (non-blocking)", {
+        itemId,
+        assignedTo,
+        error: notifyErr.message,
+      });
+    }
+  }
+
   return updatedItem;
 }
 
