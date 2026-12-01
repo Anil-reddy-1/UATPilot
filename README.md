@@ -145,6 +145,10 @@ Every BRD belongs to a **project** (one client app).
 - Approval re-checks that every item passed and no issue is open. Only one sign-off can be in progress per checklist.
 - A PM can **resolve an issue manually** with a note (e.g. when Jira is down); failed Jira creations retry every 30 minutes.
 
+### Jira webhooks
+
+Jira sends status changes to `POST /api/v1/webhooks/jira` (signed with `JIRA_WEBHOOK_SECRET`), so resolutions, reopens and deletions reach UATPilot within seconds. A reopened issue blocks sign-off again; a deleted Jira ticket leaves the UAT issue open for the PM to resolve. A check every 6 hours catches anything a webhook missed. Setup steps are in [DEPLOY.md](./DEPLOY.md#jira-webhook-setup) and on the admin **Integrations** page.
+
 ### File storage
 
 BRD files are stored privately in **Cloudinary** when `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` are set, otherwise on local disk under `backend/uploads/brds`.

@@ -64,9 +64,10 @@ const config = {
     uatLabel: process.env.JIRA_UAT_LABEL || 'uat-origin',
     apiEmail: process.env.JIRA_EMAIL,
     apiToken: process.env.JIRA_API_TOKEN,
+    webhookSecret: process.env.JIRA_WEBHOOK_SECRET || "",
     pollIntervalMs: process.env.JIRA_POLL_INTERVAL_MS 
       ? parseInt(process.env.JIRA_POLL_INTERVAL_MS, 10) 
-      : 10 * 60 * 1000, // Default: 10 minutes
+      : 6 * 60 * 60 * 1000, // Default: 6 hours (safety net; webhooks deliver changes live)
   },
 };
 

@@ -1,4 +1,5 @@
 import { auth } from "../firebase";
+import { apiErrorMessage } from "./apiError";
 
 const API_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:4001";
 
@@ -23,8 +24,7 @@ async function fetchWithAuth(endpoint: string, options: RequestInit = {}) {
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    const errorMessage = errorData.error?.message || errorData.message || `API error: ${response.statusText}`;
-    throw new Error(errorMessage);
+    throw new Error(apiErrorMessage(errorData, response.statusText));
   }
 
   return response.json();
@@ -52,8 +52,7 @@ async function fetchWithAuthMultipart(endpoint: string, formData: FormData) {
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    const errorMessage = errorData.error?.message || errorData.message || `API error: ${response.statusText}`;
-    throw new Error(errorMessage);
+    throw new Error(apiErrorMessage(errorData, response.statusText));
   }
 
   return response.json();
@@ -277,4 +276,5 @@ export const api = {
 
   // Health check endpoint
   getHealth: () => fetchWithAuth("/api/v1/health"),
+  getJiraWebhookStatus: () => fetchWithAuth("/api/v1/webhooks/jira/status"),
 };

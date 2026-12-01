@@ -226,7 +226,11 @@ export function PmBaDashboard() {
                 <EmptyState
                   icon={FileText}
                   title="No BRDs uploaded yet"
-                  description="Upload your first BRD above to get started with automated checklist generation."
+                  description={
+                    projects.length === 0
+                      ? "Once you've created a project, its BRDs will be listed here."
+                      : "Upload your first BRD above to get started with automated checklist generation."
+                  }
                 />
               ) : (
                 <DataTable>

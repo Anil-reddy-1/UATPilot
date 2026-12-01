@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { JiraWebhookPanel } from "@/components/JiraWebhookPanel";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -296,6 +297,8 @@ export function Integrations() {
           </Button>
         }
       />
+
+      <JiraWebhookPanel />
 
       {/* Overview Card */}
       <Card>

@@ -136,7 +136,19 @@ const issueReportLimiter = createUserRateLimiter(
   "issue report",
 );
 
+/**
+ * Jira webhooks: keyed by IP, generous (Jira can burst during bulk edits).
+ */
+const jiraWebhookLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 600,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: { code: "RATE_LIMIT_EXCEEDED", message: "Too many webhook deliveries" } },
+});
+
 module.exports = {
+  jiraWebhookLimiter,
   generalApiLimiter,
   geminiEndpointLimiter,
   signoffDecisionLimiter,
