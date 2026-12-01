@@ -21,11 +21,25 @@ async function createUser(role = 'business_user', overrides = {}) {
   return rows[0];
 }
 
-async function createBrdChain({ uploader, itemCount = 2, assignee = null, checklistStatus = 'active', releaseName = 'R1' } = {}) {
+async function createProject({ pm, members = [], name } = {}) {
+  const project = (await pool.query(
+    `INSERT INTO projects (name, pm_id, created_by) VALUES ($1, $2, $2) RETURNING *`,
+    [name || `Project ${next()}`, pm.id]
+  )).rows[0];
+  for (const m of members) {
+    await pool.query(
+      `INSERT INTO project_members (project_id, user_id, added_by) VALUES ($1, $2, $3)`,
+      [project.id, m.id, pm.id]
+    );
+  }
+  return project;
+}
+
+async function createBrdChain({ project, uploader, itemCount = 2, assignee = null, checklistStatus = 'active', releaseName = 'R1' } = {}) {
   const brd = (await pool.query(
-    `INSERT INTO brds (title, original_filename, storage_path, raw_text, uploaded_by, release_name, status)
-     VALUES ($1, 'brd.txt', '/tmp/brd.txt', 'text', $2, $3, 'processed') RETURNING *`,
-    [`BRD ${next()}`, uploader.id, releaseName]
+    `INSERT INTO brds (title, original_filename, storage_path, raw_text, uploaded_by, release_name, status, project_id)
+     VALUES ($1, 'brd.txt', '/tmp/brd.txt', 'text', $2, $3, 'processed', $4) RETURNING *`,
+    [`BRD ${next()}`, uploader ? uploader.id : project.pm_id, releaseName, project.id]
   )).rows[0];
   const checklist = (await pool.query(
     `INSERT INTO checklists (brd_id, release_name, generated_by_model, status)
@@ -61,4 +75,4 @@ async function createSignoff({ checklist, status = 'ready' }) {
   return rows[0];
 }
 
-module.exports = { createUser, createBrdChain, createIssue, createSignoff };
+module.exports = { createUser, createProject, createBrdChain, createIssue, createSignoff };
