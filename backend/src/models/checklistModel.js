@@ -342,11 +342,14 @@ async function findMyChecklistItems(userId, filters = {}) {
       checklists.release_name as checklist_release_name,
       checklists.status as checklist_status,
       brds.title as brd_title,
-      brds.id as brd_id
+      brds.id as brd_id,
+      projects.id as project_id,
+      projects.name as project_name
     FROM checklist_items
     LEFT JOIN users ON checklist_items.assigned_to = users.id
     LEFT JOIN checklists ON checklist_items.checklist_id = checklists.id
     LEFT JOIN brds ON checklists.brd_id = brds.id
+    LEFT JOIN projects ON brds.project_id = projects.id
     WHERE checklist_items.assigned_to = $1
       AND checklists.status <> 'draft'
   `;
@@ -387,6 +390,7 @@ async function findMyChecklistItems(userId, filters = {}) {
           title: row.brd_title,
         }
       : null,
+    project: row.project_id ? { id: row.project_id, name: row.project_name } : null,
   }));
 }
 

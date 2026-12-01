@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useProjectFilter } from "@/context/ProjectFilterContext";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/utils/api";
 import { ReportIssueModal } from "@/components/ReportIssueModal";
@@ -84,7 +85,9 @@ export function BusinessUserDashboard() {
   // Issue reporting
   const [reportingIssueForItem, setReportingIssueForItem] = useState<ChecklistItem | null>(null);
 
-  useEffect(() => { fetchMyItems(); }, []);
+  const { selectedProjectId } = useProjectFilter();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { fetchMyItems(); }, [selectedProjectId]);
 
   const fetchMyItems = async () => {
     try {
@@ -92,7 +95,7 @@ export function BusinessUserDashboard() {
       setError("");
       const [itemsRes, statsRes] = await Promise.all([
         api.getMyItems(),
-        api.getBusinessUserStats()
+        api.getBusinessUserStats(selectedProjectId)
       ]);
       setItems(itemsRes.data || []);
       if (statsRes.success) {

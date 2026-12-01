@@ -20,6 +20,8 @@ function mapBrdRow(row) {
     releaseName: row.release_name,
     status: row.status,
     projectId: row.project_id,
+    projectName: row.project_name,
+    checklistId: row.checklist_id,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     // Include uploader details if joined
@@ -121,9 +123,12 @@ async function findAllBrds({ page = 1, limit = 10, status, releaseName, uploaded
     SELECT 
       brds.*,
       users.email as uploader_email,
-      users.display_name as uploader_name
+      users.display_name as uploader_name,
+      projects.name as project_name,
+      (SELECT c.id FROM checklists c WHERE c.brd_id = brds.id ORDER BY c.created_at DESC LIMIT 1) as checklist_id
     FROM brds
     LEFT JOIN users ON brds.uploaded_by = users.id
+    LEFT JOIN projects ON brds.project_id = projects.id
     ${whereString}
     ORDER BY brds.created_at DESC
     LIMIT $${dataParams.length - 1} OFFSET $${dataParams.length};

@@ -22,6 +22,8 @@ import { Integrations } from "./pages/admin/Integrations";
 import { ChecklistsList } from "./pages/pm-ba/ChecklistsList";
 import { ProgressMonitoring } from "./pages/pm-ba/ProgressMonitoring";
 import { SignoffsTracking } from "./pages/pm-ba/SignoffsTracking";
+import { ProjectsList } from "./pages/projects/ProjectsList";
+import { ProjectDetail } from "./pages/projects/ProjectDetail";
 
 function PublicOnlyRoute({ children }: { children: React.ReactNode }) {
   const { firebaseUser, loading } = useAuth();
@@ -63,6 +65,11 @@ function App() {
             <Route index element={<RoleBasedHome />} />
             <Route path="/" element={<RoleBasedHome />} />
             <Route path="/unauthorized" element={<Unauthorized />} />
+
+            {/* Projects & notifications — every role; membership is enforced by the API */}
+            <Route path="/projects" element={<ProjectsList />} />
+            <Route path="/projects/:id" element={<ProjectDetail />} />
+            <Route path="/notifications" element={<Notifications />} />
 
             {/* Role dashboards */}
             <Route

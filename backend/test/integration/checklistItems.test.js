@@ -132,6 +132,7 @@ describe('scoping', () => {
     await createBrdChain({ project, assignee: bu, checklistStatus: 'draft' });
     const res = await as(bu).get('/api/v1/my-items');
     expect(res.body.data.map((i) => i.id).sort()).toEqual(chain.items.map((i) => i.id).sort());
+    expect(res.body.data[0].project).toEqual({ id: project.id, name: project.name });
   });
 
   test('tester status update outside their project → 404', async () => {

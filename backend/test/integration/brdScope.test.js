@@ -57,6 +57,7 @@ describe('list', () => {
     const res = await request(app).get('/api/v1/brds').set('Authorization', bearer(boA));
     expect(res.status).toBe(200);
     expect(res.body.data.map((b) => b.id)).toEqual([chainA.brd.id]);
+    expect(res.body.data[0]).toMatchObject({ projectId: projA.id, projectName: projA.name, checklistId: chainA.checklist.id });
     const all = await request(app).get('/api/v1/brds').set('Authorization', bearer(admin));
     expect(all.body.data).toHaveLength(2);
   });

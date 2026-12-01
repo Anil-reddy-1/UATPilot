@@ -1,0 +1,183 @@
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { AlertTriangle, FolderKanban, Loader2, Plus } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import { useProjectFilter } from "@/context/ProjectFilterContext";
+import { api } from "@/utils/api";
+import { PageHeader } from "@/components/ui/page-header";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Progress } from "@/components/ui/progress";
+import { EmptyState } from "@/components/ui/empty-state";
+import { LoadingState } from "@/components/ui/loading-state";
+import { Notice } from "@/components/ui/notice";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { completionPercent, isUnassignedProject, type ProjectSummary } from "@/types/project";
+
+function NewProjectDialog({ open, onOpenChange, onCreated }: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  onCreated: (p: ProjectSummary) => void;
+}) {
+  const [name, setName] = useState("");
+  const [clientName, setClientName] = useState("");
+  const [description, setDescription] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const create = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    setSaving(true);
+    setError("");
+    try {
+      const res = await api.createProject({
+        name: name.trim(),
+        client_name: clientName.trim() || undefined,
+        description: description.trim() || undefined,
+      });
+      onCreated(res.data);
+      setName("");
+      setClientName("");
+      setDescription("");
+      onOpenChange(false);
+    } catch (err: any) {
+      setError(err.message || "Couldn't create the project.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <form onSubmit={create} className="space-y-4">
+          <DialogHeader>
+            <DialogTitle>New project</DialogTitle>
+            <DialogDescription>
+              One project per client app. You'll be its project manager and decide who can see it.
+            </DialogDescription>
+          </DialogHeader>
+          {error && <Notice tone="error">{error}</Notice>}
+          <div className="space-y-2">
+            <Label htmlFor="project-name">App name</Label>
+            <Input id="project-name" autoFocus placeholder="Acme Mobile Banking" value={name} onChange={(e) => setName(e.target.value)} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="project-client">Client (optional)</Label>
+            <Input id="project-client" placeholder="Acme Bank" value={clientName} onChange={(e) => setClientName(e.target.value)} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="project-description">Notes (optional)</Label>
+            <Textarea id="project-description" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button type="submit" disabled={!name.trim() || saving}>
+              {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              Create project
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ProjectRow({ project, onOpen }: { project: ProjectSummary; onOpen: () => void }) {
+  const pct = completionPercent(project);
+  const openIssues = project.openIssueCount ?? 0;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="group w-full text-left grid grid-cols-1 md:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_auto] gap-3 md:gap-6 items-center px-5 py-4 hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg transition-colors"
+    >
+      <div className="min-w-0">
+        <p className="font-semibold truncate group-hover:text-primary transition-colors">{project.name}</p>
+        <p className="text-sm text-muted-foreground truncate">
+          {[project.clientName, project.pm ? `PM ${project.pm.displayName || project.pm.email}` : null].filter(Boolean).join(", ")}
+        </p>
+      </div>
+      <div className="min-w-0">
+        <div className="flex items-baseline justify-between text-xs text-muted-foreground mb-1.5">
+          <span>{project.itemCount ? `${project.completedItemCount} of ${project.itemCount} items passed` : "No checklist items yet"}</span>
+          {project.itemCount ? <span className="tabular-nums font-medium text-foreground">{pct}%</span> : null}
+        </div>
+        <Progress value={pct} className="h-1.5" aria-label={`${pct}% of items passed`} />
+      </div>
+      <div className="flex items-center gap-4 text-sm text-muted-foreground md:justify-end">
+        <span className="tabular-nums">{project.brdCount ?? 0} BRD{project.brdCount === 1 ? "" : "s"}</span>
+        <span className="tabular-nums">{project.memberCount ?? 0} member{project.memberCount === 1 ? "" : "s"}</span>
+        {openIssues > 0 ? (
+          <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200 tabular-nums">
+            <AlertTriangle className="h-3.5 w-3.5" /> {openIssues} open
+          </span>
+        ) : (
+          <span className="text-emerald-700 dark:text-emerald-400">No open issues</span>
+        )}
+      </div>
+    </button>
+  );
+}
+
+export function ProjectsList() {
+  const { profile } = useAuth();
+  const navigate = useNavigate();
+  const { projects, loading, reloadProjects } = useProjectFilter();
+  const [creating, setCreating] = useState(false);
+  const canCreate = profile?.role === "pm_ba" || profile?.role === "admin";
+
+  const real = projects.filter((p) => !isUnassignedProject(p));
+  const unassigned = projects.filter(isUnassignedProject);
+
+  return (
+    <div className="p-6 space-y-6 max-w-6xl mx-auto">
+      <PageHeader
+        title="Projects"
+        description={canCreate ? "Each client app you're running UAT for." : "Client apps you've been added to."}
+        action={
+          canCreate ? (
+            <Button onClick={() => setCreating(true)}>
+              <Plus className="h-4 w-4 mr-2" /> New project
+            </Button>
+          ) : undefined
+        }
+      />
+
+      {unassigned.length > 0 && canCreate && (
+        <Notice tone="warning">
+          Some BRDs from before projects existed are waiting in “Unassigned” projects. Open one and move each BRD into the right client project.
+        </Notice>
+      )}
+
+      {loading && projects.length === 0 ? (
+        <LoadingState message="Loading projects…" />
+      ) : projects.length === 0 ? (
+        <EmptyState
+          icon={FolderKanban}
+          title={canCreate ? "Create your first project" : "You're not on any project yet"}
+          description={canCreate ? "Start with the client app you're testing, then add your testers and business owners." : "Ask your project manager to add you."}
+          action={canCreate ? { label: "New project", onClick: () => setCreating(true) } : undefined}
+        />
+      ) : (
+        <div className="rounded-xl border bg-card divide-y">
+          {[...real, ...unassigned].map((p) => (
+            <ProjectRow key={p.id} project={p} onOpen={() => navigate(`/projects/${p.id}`)} />
+          ))}
+        </div>
+      )}
+
+      <NewProjectDialog
+        open={creating}
+        onOpenChange={setCreating}
+        onCreated={async (p) => {
+          await reloadProjects();
+          navigate(`/projects/${p.id}`);
+        }}
+      />
+    </div>
+  );
+}

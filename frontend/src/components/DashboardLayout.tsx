@@ -27,8 +27,6 @@ import {
 import {
   LayoutDashboard,
   ClipboardList,
-  FileText,
-  Bug,
   CheckSquare,
   Users,
   ScrollText,
@@ -37,32 +35,37 @@ import {
   LogOut,
   ChevronDown,
   Bell,
+  FolderKanban,
 } from "lucide-react";
+import { ProjectFilterProvider } from "@/context/ProjectFilterContext";
+import { ProjectSwitcher } from "@/components/ProjectSwitcher";
 
 /* ── Nav items per role ── */
 type NavItem = { label: string; icon: React.ElementType; href: string };
 
 const navByRole: Record<string, NavItem[]> = {
   business_user: [
-    { label: "Dashboard",   icon: LayoutDashboard, href: "/dashboard/business-user" },
-    { label: "My Tasks",    icon: ClipboardList,   href: "/dashboard/business-user" },
-    { label: "Notifications",icon: Bell,            href: "/dashboard/business-user/notifications" },
+    { label: "My tasks",      icon: ClipboardList,   href: "/dashboard/business-user" },
+    { label: "Projects",      icon: FolderKanban,    href: "/projects" },
+    { label: "Notifications", icon: Bell,            href: "/notifications" },
   ],
   pm_ba: [
-    { label: "Dashboard",  icon: LayoutDashboard, href: "/dashboard/pm-ba" },
-    { label: "Checklists", icon: ClipboardList,   href: "/dashboard/pm-ba/checklists" },
-    { label: "Progress",   icon: BarChart3,        href: "/dashboard/pm-ba/progress" },
-    { label: "Sign-offs",  icon: CheckSquare,      href: "/dashboard/pm-ba/signoffs" },
-    { label: "BRDs",       icon: FileText,         href: "/dashboard/pm-ba" },
-    { label: "Issues",     icon: Bug,              href: "/dashboard/pm-ba" },
+    { label: "Dashboard",     icon: LayoutDashboard, href: "/dashboard/pm-ba" },
+    { label: "Projects",      icon: FolderKanban,    href: "/projects" },
+    { label: "Checklists",    icon: ClipboardList,   href: "/dashboard/pm-ba/checklists" },
+    { label: "Progress",      icon: BarChart3,       href: "/dashboard/pm-ba/progress" },
+    { label: "Sign-offs",     icon: CheckSquare,     href: "/dashboard/pm-ba/signoffs" },
+    { label: "Notifications", icon: Bell,            href: "/notifications" },
   ],
   business_owner: [
-    { label: "Dashboard",        icon: LayoutDashboard, href: "/dashboard/business-owner" },
-    { label: "Progress Overview",icon: BarChart3,        href: "/dashboard/business-owner" },
-    { label: "Sign-offs",        icon: CheckSquare,      href: "/dashboard/business-owner/signoffs" },
+    { label: "Dashboard",     icon: LayoutDashboard, href: "/dashboard/business-owner" },
+    { label: "Projects",      icon: FolderKanban,    href: "/projects" },
+    { label: "Sign-offs",     icon: CheckSquare,     href: "/dashboard/business-owner/signoffs" },
+    { label: "Notifications", icon: Bell,            href: "/notifications" },
   ],
   admin: [
     { label: "Dashboard",         icon: LayoutDashboard, href: "/dashboard/admin" },
+    { label: "Projects",          icon: FolderKanban,    href: "/projects" },
     { label: "User Management",   icon: Users,           href: "/dashboard/admin/users" },
     { label: "Audit Log",         icon: ScrollText,      href: "/dashboard/admin/audit-log" },
     { label: "Integrations",      icon: Plug,            href: "/dashboard/admin/integrations" },
@@ -120,7 +123,9 @@ function AppSidebar() {
           <SidebarGroupContent>
             <SidebarMenu className="gap-1">
               {navItems.map((item) => {
-                const isActive = location.pathname === item.href;
+                const isActive =
+                  location.pathname === item.href ||
+                  (item.href === "/projects" && location.pathname.startsWith("/projects/"));
                 return (
                   <SidebarMenuItem key={item.label}>
                     <SidebarMenuButton
@@ -191,18 +196,27 @@ function TopBar() {
     "/dashboard/business-owner": "Dashboard",
     "/dashboard/admin":          "Dashboard",
     "/unauthorized":             "Access Denied",
+    "/projects":                 "Projects",
+    "/notifications":            "Notifications",
   };
 
   const title =
     titleMap[location.pathname] ??
     (location.pathname.includes("/review") ? "Checklist Review" :
-     location.pathname.includes("/signoff") ? "Sign-off Review" : "UATPilot");
+     location.pathname.includes("/signoff") ? "Sign-off Review" :
+     location.pathname.startsWith("/projects/") ? "Project" : "UATPilot");
+  const showSwitcher = location.pathname.startsWith("/dashboard/");
 
   return (
     <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b bg-background/80 backdrop-blur-sm px-4">
       <SidebarTrigger className="text-muted-foreground hover:text-foreground" />
       <Separator orientation="vertical" className="h-5" />
       <h1 className="text-sm font-semibold text-foreground">{title}</h1>
+      {showSwitcher && (
+        <div className="ml-auto">
+          <ProjectSwitcher />
+        </div>
+      )}
     </header>
   );
 }
@@ -211,6 +225,7 @@ function TopBar() {
 export function DashboardLayout() {
   return (
     <TooltipProvider delayDuration={300}>
+      <ProjectFilterProvider>
       <SidebarProvider defaultOpen={true}>
         <div className="flex min-h-screen w-full">
           <AppSidebar />
@@ -224,6 +239,7 @@ export function DashboardLayout() {
           </div>
         </div>
       </SidebarProvider>
+      </ProjectFilterProvider>
     </TooltipProvider>
   );
 }
