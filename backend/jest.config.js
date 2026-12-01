@@ -24,7 +24,9 @@ module.exports = {
   coverageReporters: ['text', 'lcov', 'html'],
 
   // Setup files
+  globalSetup: '<rootDir>/test/globalSetup.js',
   setupFilesAfterEnv: ['<rootDir>/test/setup.js'],
+  maxWorkers: 1,
 
   // Module paths
   roots: ['<rootDir>/src', '<rootDir>/test'],

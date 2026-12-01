@@ -45,6 +45,7 @@ function mapChecklistItemRow(row) {
     dueAt: row.due_at,
     completedAt: row.completed_at,
     remindedAt: row.reminded_at,
+    groupId: row.group_id,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     // Include assignee details if joined
@@ -94,10 +95,12 @@ async function createChecklistItem({
   description,
   assignedTo = null,
   status = "pending",
+  dueAt = null,
+  groupId = null,
 }) {
   const query = `
-    INSERT INTO checklist_items (checklist_id, source_ac_reference, description, assigned_to, status)
-    VALUES ($1, $2, $3, $4, $5)
+    INSERT INTO checklist_items (checklist_id, source_ac_reference, description, assigned_to, status, due_at, group_id)
+    VALUES ($1, $2, $3, $4, $5, $6, $7)
     RETURNING *;
   `;
   const values = [
@@ -106,6 +109,8 @@ async function createChecklistItem({
     description,
     assignedTo,
     status,
+    dueAt,
+    groupId,
   ];
   const result = await pool.query(query, values);
   return mapChecklistItemRow(result.rows[0]);
@@ -209,6 +214,7 @@ async function updateChecklistItem(id, updateFields) {
     dueAt: "due_at",
     completedAt: "completed_at",
     remindedAt: "reminded_at",
+    groupId: "group_id",
   };
 
   Object.keys(updateFields).forEach((key) => {
@@ -328,7 +334,7 @@ async function getChecklistProgress(checklistId) {
  * @param {string} userId - User ID (UUID)
  * @param {object} filters - Optional filters: status, checklistId
  */
-async function findMyChecklistItems(userId, filters = {}) {
+async function findMyChecklistItems(userId, filters = {}, scope = null) {
   let query = `
     SELECT 
       checklist_items.*,
@@ -337,15 +343,24 @@ async function findMyChecklistItems(userId, filters = {}) {
       checklists.release_name as checklist_release_name,
       checklists.status as checklist_status,
       brds.title as brd_title,
-      brds.id as brd_id
+      brds.id as brd_id,
+      projects.id as project_id,
+      projects.name as project_name
     FROM checklist_items
     LEFT JOIN users ON checklist_items.assigned_to = users.id
     LEFT JOIN checklists ON checklist_items.checklist_id = checklists.id
     LEFT JOIN brds ON checklists.brd_id = brds.id
+    LEFT JOIN projects ON brds.project_id = projects.id
     WHERE checklist_items.assigned_to = $1
+      AND checklists.status <> 'draft'
   `;
   const params = [userId];
 
+  if (scope) {
+    const s = scope(params.length + 1);
+    params.push(...s.params);
+    query += ` AND (${s.clause})`;
+  }
   // Optional status filter
   if (filters.status) {
     params.push(filters.status);
@@ -381,6 +396,7 @@ async function findMyChecklistItems(userId, filters = {}) {
           title: row.brd_title,
         }
       : null,
+    project: row.project_id ? { id: row.project_id, name: row.project_name } : null,
   }));
 }
 
@@ -402,10 +418,19 @@ module.exports = {
  * Find all checklists with pagination and filtering
  * Returns checklists with BRD and item count info
  */
-async function findAllChecklists({ page = 1, limit = 20, filters = {} }) {
+async function findAllChecklists({ page = 1, limit = 20, filters = {}, scope = null }) {
   const offset = (page - 1) * limit;
   const whereClauses = [];
   const params = [];
+  if (scope) {
+    const s = scope(params.length + 1);
+    params.push(...s.params);
+    whereClauses.push(`(${s.clause})`);
+  }
+  if (filters.projectId) {
+    params.push(filters.projectId);
+    whereClauses.push(`brds.project_id = $${params.length}`);
+  }
 
   if (filters.status) {
     params.push(filters.status);
@@ -455,24 +480,35 @@ async function findAllChecklists({ page = 1, limit = 20, filters = {} }) {
 /**
  * Count total checklists matching filters
  */
-async function countChecklists(filters = {}) {
+async function countChecklists(filters = {}, scope = null) {
   const whereClauses = [];
   const params = [];
+  if (scope) {
+    const s = scope(params.length + 1);
+    params.push(...s.params);
+    whereClauses.push(`(${s.clause})`);
+  }
+  if (filters.projectId) {
+    params.push(filters.projectId);
+    whereClauses.push(`brds.project_id = $${params.length}`);
+  }
 
   if (filters.status) {
     params.push(filters.status);
-    whereClauses.push(`status = $${params.length}::checklist_status`);
+    whereClauses.push(`checklists.status = $${params.length}::checklist_status`);
   }
 
   if (filters.releaseName) {
     params.push(`%${filters.releaseName}%`);
-    whereClauses.push(`release_name ILIKE $${params.length}`);
+    whereClauses.push(`checklists.release_name ILIKE $${params.length}`);
   }
 
   const whereClause =
     whereClauses.length > 0 ? `WHERE ${whereClauses.join(" AND ")}` : "";
 
-  const query = `SELECT COUNT(*) as total FROM checklists ${whereClause};`;
+  const query = `SELECT COUNT(*) as total FROM checklists
+    LEFT JOIN brds ON checklists.brd_id = brds.id
+    ${whereClause};`;
   const result = await pool.query(query, params);
   return parseInt(result.rows[0].total) || 0;
 }

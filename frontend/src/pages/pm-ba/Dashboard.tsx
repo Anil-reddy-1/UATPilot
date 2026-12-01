@@ -3,10 +3,11 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/utils/api";
 import { IssuesTab } from "@/components/IssuesTab";
+import { BrdUploadForm } from "@/components/BrdUploadForm";
+import { Notice } from "@/components/ui/notice";
+import { useProjectFilter } from "@/context/ProjectFilterContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
@@ -21,8 +22,8 @@ import {
   ClipboardList,
   Sparkles,
   Loader2,
-  FileUp,
   CheckCircle2,
+  FolderKanban,
   AlertCircle,
   Trash2,
   Eye,
@@ -35,6 +36,9 @@ interface BRD {
   releaseName: string;
   status: "uploaded" | "processing" | "processed" | "failed";
   createdAt: string;
+  projectId: string;
+  projectName?: string;
+  checklistId?: string | null;
   uploader?: {
     email: string;
     displayName: string | null;
@@ -60,26 +64,24 @@ export function PmBaDashboard() {
   const navigate = useNavigate();
   const [brds, setBrds] = useState<BRD[]>([]);
   const [loading, setLoading] = useState(true);
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState("");
-  const [uploadSuccess, setUploadSuccess] = useState("");
+  const { projects, selectedProjectId, selectedProject, reloadProjects } = useProjectFilter();
+  const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [generatingId, setGeneratingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [title, setTitle] = useState("");
-  const [releaseName, setReleaseName] = useState("");
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [stats, setStats] = useState({ totalBrds: 0, readyForChecklist: 0, processed: 0, failed: 0 });
 
   useEffect(() => {
     fetchData();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedProjectId]);
 
   const fetchData = async () => {
     try {
       setLoading(true);
       const [brdsRes, statsRes] = await Promise.all([
-        api.getBrds({ page: 1, limit: 50 }),
-        api.getPmBaStats()
+        api.getBrds({ page: 1, limit: 50, project_id: selectedProjectId }),
+        api.getPmBaStats(selectedProjectId)
       ]);
       setBrds(brdsRes.data);
       if (statsRes.success) {
@@ -92,56 +94,6 @@ export function PmBaDashboard() {
     }
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const allowedExtensions = [".pdf", ".docx", ".txt", ".md"];
-      const ext = file.name.substring(file.name.lastIndexOf(".")).toLowerCase();
-      if (!allowedExtensions.includes(ext)) {
-        setUploadError(`Invalid file type. Allowed: PDF, DOCX, TXT, MD.`);
-        setSelectedFile(null);
-        return;
-      }
-      if (file.size > 10 * 1024 * 1024) {
-        setUploadError(`File exceeds 10 MB limit.`);
-        setSelectedFile(null);
-        return;
-      }
-      setSelectedFile(file);
-      setUploadError("");
-    }
-  };
-
-  const handleUpload = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedFile || !title.trim() || !releaseName.trim()) {
-      setUploadError("Please fill in all fields and select a file");
-      return;
-    }
-    setUploading(true);
-    setUploadError("");
-    setUploadSuccess("");
-    try {
-      const formData = new FormData();
-      formData.append("file", selectedFile);
-      formData.append("title", title.trim());
-      formData.append("release_name", releaseName.trim());
-      await api.uploadBrd(formData);
-      setUploadSuccess("BRD uploaded successfully!");
-      setSelectedFile(null);
-      setTitle("");
-      setReleaseName("");
-      const fileInput = document.getElementById("file-input") as HTMLInputElement;
-      if (fileInput) fileInput.value = "";
-      fetchData();
-      setTimeout(() => setUploadSuccess(""), 3000);
-    } catch (error: any) {
-      setUploadError(error.message || "Failed to upload BRD");
-    } finally {
-      setUploading(false);
-    }
-  };
-
   const handleGenerateChecklist = async (brdId: string) => {
     setGeneratingId(brdId);
     try {
@@ -149,26 +101,24 @@ export function PmBaDashboard() {
       const checklistId = response.data.checklist.id;
       navigate(`/checklist/${checklistId}/review`);
     } catch (error: any) {
-      alert(`Failed to generate checklist: ${error.message}`);
+      setNotice({ tone: "error", text: `Couldn't generate the checklist: ${error.message}` });
     } finally {
       setGeneratingId(null);
     }
   };
 
   const handleDeleteBrd = async (brdId: string, brdTitle: string) => {
-    if (!confirm(`Are you sure you want to delete "${brdTitle}"? This action cannot be undone.`)) {
-      return;
-    }
     setDeletingId(brdId);
     try {
       await api.deleteBrd(brdId);
-      setUploadSuccess(`BRD "${brdTitle}" deleted successfully`);
+      setNotice({ tone: "success", text: `"${brdTitle}" deleted.` });
       fetchData();
-      setTimeout(() => setUploadSuccess(""), 3000);
+      reloadProjects();
     } catch (error: any) {
-      alert(`Failed to delete BRD: ${error.message}`);
+      setNotice({ tone: "error", text: `Couldn't delete "${brdTitle}": ${error.message}` });
     } finally {
       setDeletingId(null);
+      setConfirmDeleteId(null);
     }
   };
 
@@ -181,8 +131,14 @@ export function PmBaDashboard() {
       <PageHeader
         greeting={greeting()}
         title={profile?.displayName || profile?.email?.split("@")[0] || "PM / BA"}
-        description="Manage BRDs, checklists, and UAT cycles"
+        description={selectedProject ? `Showing ${selectedProject.name}` : "Manage BRDs, checklists, and UAT cycles across your projects"}
       />
+
+      {notice && (
+        <Notice tone={notice.tone} onDismiss={() => setNotice(null)}>
+          {notice.text}
+        </Notice>
+      )}
 
       {/* Stat cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -233,80 +189,25 @@ export function PmBaDashboard() {
             <CardHeader className="pb-4">
               <CardTitle className="text-base flex items-center gap-2">
                 <Upload className="h-4 w-4 text-primary" />
-                Upload Business Requirements Document
+                Upload a BRD
               </CardTitle>
             </CardHeader>
             <CardContent>
-              {uploadSuccess && (
-                <div className="mb-4 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 dark:bg-emerald-900/20 dark:border-emerald-800 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300">
-                  <CheckCircle2 className="h-4 w-4 shrink-0" /> {uploadSuccess}
-                </div>
+              {projects.length === 0 ? (
+                <EmptyState
+                  icon={FolderKanban}
+                  title="Create a project first"
+                  description="BRDs belong to a client project. Create one, add your testers, then upload."
+                  action={{ label: "Go to projects", onClick: () => navigate("/projects") }}
+                />
+              ) : (
+                <BrdUploadForm
+                  key={selectedProjectId ?? "all"}
+                  projects={projects}
+                  defaultProjectId={selectedProjectId}
+                  onUploaded={() => { fetchData(); reloadProjects(); }}
+                />
               )}
-              {uploadError && (
-                <div className="mb-4 flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 dark:bg-rose-900/20 dark:border-rose-800 px-4 py-3 text-sm text-rose-700 dark:text-rose-300">
-                  <AlertCircle className="h-4 w-4 shrink-0" /> {uploadError}
-                </div>
-              )}
-              <form onSubmit={handleUpload} className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="title">
-                      BRD Title <span className="text-destructive">*</span>
-                    </Label>
-                    <Input
-                      id="title"
-                      placeholder="e.g., User Auth Module Requirements"
-                      value={title}
-                      onChange={(e) => setTitle(e.target.value)}
-                      required
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="release-name">
-                      Release Name <span className="text-destructive">*</span>
-                    </Label>
-                    <Input
-                      id="release-name"
-                      placeholder="e.g., Sprint 23, Release 2.5.0"
-                      value={releaseName}
-                      onChange={(e) => setReleaseName(e.target.value)}
-                      required
-                    />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="file-input">
-                    BRD File <span className="text-destructive">*</span>
-                  </Label>
-                  <Input
-                    id="file-input"
-                    type="file"
-                    accept=".pdf,.docx,.txt,.md"
-                    onChange={handleFileChange}
-                    required
-                    className="file:mr-3 file:rounded-md file:border-0 file:bg-primary/10 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-primary hover:file:bg-primary/20 file:transition-colors cursor-pointer"
-                  />
-                  <p className="text-xs text-muted-foreground">PDF, DOCX, TXT, or MD — max 10 MB</p>
-                  {selectedFile && (
-                    <p className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
-                      <FileUp className="h-3.5 w-3.5" /> {selectedFile.name} ({(selectedFile.size / 1024).toFixed(1)} KB)
-                    </p>
-                  )}
-                </div>
-                <Button type="submit" disabled={uploading || !selectedFile || !title.trim() || !releaseName.trim()}>
-                  {uploading ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                      Uploading…
-                    </>
-                  ) : (
-                    <>
-                      <Upload className="h-4 w-4 mr-2" />
-                      Upload BRD
-                    </>
-                  )}
-                </Button>
-              </form>
             </CardContent>
           </Card>
 
@@ -315,7 +216,7 @@ export function PmBaDashboard() {
             <CardHeader className="pb-4">
               <CardTitle className="text-base flex items-center gap-2">
                 <FileText className="h-4 w-4 text-primary" />
-                Uploaded BRDs
+                {selectedProject ? `BRDs in ${selectedProject.name}` : "Uploaded BRDs"}
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -332,6 +233,7 @@ export function PmBaDashboard() {
                   <DataTableHeader>
                     <tr>
                       <DataTableHead>Title</DataTableHead>
+                      <DataTableHead hideOnMobile>Project</DataTableHead>
                       <DataTableHead hideOnMobile>Release</DataTableHead>
                       <DataTableHead hideOnMobile>File</DataTableHead>
                       <DataTableHead>Status</DataTableHead>
@@ -354,6 +256,11 @@ export function PmBaDashboard() {
                               </div>
                             </div>
                           </DataTableCell>
+                          <DataTableCell hideOnMobile>
+                            <button type="button" className="text-left hover:text-primary hover:underline underline-offset-2" onClick={() => navigate(`/projects/${brd.projectId}`)}>
+                              {brd.projectName}
+                            </button>
+                          </DataTableCell>
                           <DataTableCell hideOnMobile>{brd.releaseName}</DataTableCell>
                           <DataTableCell className="text-muted-foreground text-xs max-w-xs truncate" hideOnMobile>
                             {brd.originalFilename}
@@ -366,11 +273,11 @@ export function PmBaDashboard() {
                           </DataTableCell>
                           <DataTableCell>
                             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                              {brd.status === "processed" ? (
+                              {brd.checklistId ? (
                                 <Button
                                   size="sm"
                                   variant="outline"
-                                  onClick={() => navigate('/dashboard/pm-ba/checklists')}
+                                  onClick={() => navigate(`/checklist/${brd.checklistId}/review`)}
                                   className="w-full sm:w-auto"
                                 >
                                   <Eye className="h-3.5 w-3.5 sm:mr-1.5" />
@@ -398,18 +305,31 @@ export function PmBaDashboard() {
                                   )}
                                 </Button>
                               )}
-                              <Button
-                                size="sm"
-                                variant="destructive"
-                                onClick={() => handleDeleteBrd(brd.id, brd.title)}
-                                disabled={deletingId === brd.id || generatingId === brd.id}
-                              >
-                                {deletingId === brd.id ? (
-                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                ) : (
+                              {confirmDeleteId === brd.id ? (
+                                <>
+                                  <Button
+                                    size="sm"
+                                    variant="destructive"
+                                    onClick={() => handleDeleteBrd(brd.id, brd.title)}
+                                    disabled={deletingId === brd.id}
+                                  >
+                                    {deletingId === brd.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Delete"}
+                                  </Button>
+                                  <Button size="sm" variant="ghost" onClick={() => setConfirmDeleteId(null)}>
+                                    Keep
+                                  </Button>
+                                </>
+                              ) : (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => setConfirmDeleteId(brd.id)}
+                                  disabled={generatingId === brd.id}
+                                  aria-label={`Delete ${brd.title}`}
+                                >
                                   <Trash2 className="h-3.5 w-3.5" />
-                                )}
-                              </Button>
+                                </Button>
+                              )}
                             </div>
                           </DataTableCell>
                         </DataTableRow>

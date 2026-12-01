@@ -59,7 +59,16 @@ const updateIssueSchema = Joi.object({
   'object.min': 'At least one field must be provided for update',
 });
 
+const resolveIssueSchema = Joi.object({
+  status: Joi.string().valid('resolved', 'closed').required(),
+  resolution_note: Joi.string().trim().min(1).max(2000).required().messages({
+    'any.required': 'A resolution note is required',
+    'string.empty': 'A resolution note is required',
+  }),
+});
+
 module.exports = {
+  validateResolveIssue: validate(resolveIssueSchema, 'body'),
   validateReportIssue: validate(reportIssueSchema, 'body'),
   validateQueryIssues: validate(queryIssuesSchema, 'query'),
   validateUpdateIssue: validate(updateIssueSchema, 'body'),

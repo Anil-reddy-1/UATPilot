@@ -12,8 +12,11 @@ const {
   NotFoundError,
   BadRequestError,
   ServiceUnavailableError,
+  ConflictError,
 } = require("../utils/error");
 const logger = require("../utils/logger");
+const checklistLock = require("./checklistLock");
+const projectAccess = require("./projectAccess");
 
 /**
  * Generate checklist from a BRD using Gemini AI
@@ -236,6 +239,13 @@ async function updateChecklist(checklistId, updateFields, actorId) {
     );
   }
 
+  if (updateFields.status === "draft" && checklist.status !== "draft") {
+    throw new BadRequestError("An activated checklist cannot be moved back to draft");
+  }
+  if (checklist.status === "archived") {
+    throw new ConflictError("Checklist is signed off");
+  }
+
   const allowedUpdate = {};
   if (updateFields.status !== undefined)
     allowedUpdate.status = updateFields.status;
@@ -281,8 +291,9 @@ async function updateChecklist(checklistId, updateFields, actorId) {
  * @param {string} actorId - User ID performing the action
  * @returns {Promise<Object>} Updated checklist item
  */
-async function updateChecklistItem(itemId, updateFields, actorId) {
+async function updateChecklistItem(itemId, updateFields, user) {
   const redisService = require("./redisService");
+  const actorId = user.id;
 
   // Fetch existing item to check for changes
   const existingItem = await checklistModel.findChecklistItemById(itemId);
@@ -291,6 +302,20 @@ async function updateChecklistItem(itemId, updateFields, actorId) {
       `Checklist item with ID '${itemId}' not found`,
       "ChecklistItem",
     );
+  }
+
+  if (updateFields.groupId) {
+    await assertGroupBelongsToChecklist(updateFields.groupId, existingItem.checklistId);
+  }
+
+  const changed = diffItemFields(existingItem, updateFields);
+  const groupChanged =
+    updateFields.groupId !== undefined && (updateFields.groupId || null) !== (existingItem.groupId || null);
+  if (Object.keys(changed).length > 0 || groupChanged) {
+    await checklistLock.assertChecklistEditable(existingItem.checklistId, {
+      actor: user,
+      reason: `${actorName(user)} edited item "${existingItem.description}"`,
+    });
   }
 
   const updatedItem = await checklistModel.updateChecklistItem(
@@ -326,12 +351,106 @@ async function updateChecklistItem(itemId, updateFields, actorId) {
     metadata: {
       checklist_id: existingItem.checklistId,
       updated_fields: Object.keys(updateFields),
+      changed,
     },
   });
 
   logger.info("Checklist item updated", { itemId, actorId });
 
-  return updatedItem;
+  try {
+    await require("./itemUpdateNotifier").onItemEdited({
+      item: updatedItem,
+      previousItem: existingItem,
+      changed,
+      editor: user,
+    });
+  } catch (notifyErr) {
+    logger.error("Item-updated notification failed (non-blocking)", { itemId, error: notifyErr.message });
+  }
+
+  return { item: updatedItem, changed, previousItem: existingItem };
+}
+
+const SUBSTANTIVE_ITEM_FIELDS = ["description", "sourceAcReference", "dueAt"];
+
+function normalizeFieldValue(field, value) {
+  if (value === undefined || value === null || value === "") return null;
+  if (field === "dueAt") return new Date(value).toISOString();
+  return String(value);
+}
+
+/**
+ * Substantive fields that actually changed: { field: { from, to } }
+ */
+function diffItemFields(existingItem, updateFields) {
+  const changed = {};
+  for (const field of SUBSTANTIVE_ITEM_FIELDS) {
+    if (updateFields[field] === undefined) continue;
+    const from = normalizeFieldValue(field, existingItem[field]);
+    const to = normalizeFieldValue(field, updateFields[field]);
+    if (from !== to) changed[field] = { from, to };
+  }
+  return changed;
+}
+
+function actorName(user) {
+  return (user && (user.name || user.displayName || user.email)) || "Someone";
+}
+
+async function assertGroupBelongsToChecklist(groupId, checklistId) {
+  const group = await require("../models/checklistGroupModel").findGroupById(groupId);
+  if (!group || group.checklistId !== checklistId) {
+    throw new BadRequestError("Group does not belong to this checklist");
+  }
+}
+
+async function assertProjectMember(checklistId, userId) {
+  const projectId = await projectAccess.projectIdForChecklist(checklistId);
+  const projectModel = require("../models/projectModel");
+  if (!projectId || !(await projectModel.isMember(projectId, userId))) {
+    throw new BadRequestError("Assignee must be a member of this project");
+  }
+}
+
+/**
+ * Add a checklist item (PM/admin). Optional group and member assignee.
+ */
+async function addChecklistItem(checklistId, fields, user) {
+  const checklist = await checklistModel.findChecklistById(checklistId);
+  if (!checklist) {
+    throw new NotFoundError(`Checklist with ID '${checklistId}' not found`, "Checklist");
+  }
+  if (fields.groupId) await assertGroupBelongsToChecklist(fields.groupId, checklistId);
+  if (fields.assignedTo) await assertProjectMember(checklistId, fields.assignedTo);
+
+  await checklistLock.assertChecklistEditable(checklistId, {
+    actor: user,
+    reason: `${actorName(user)} added an item`,
+  });
+
+  const item = await checklistModel.createChecklistItem({
+    checklistId,
+    description: fields.description,
+    sourceAcReference: fields.sourceAcReference || null,
+    dueAt: fields.dueAt || null,
+    groupId: fields.groupId || null,
+  });
+
+  await auditLogModel.createAuditLog({
+    actorId: user.id,
+    action: "checklist_item.created",
+    entityType: "checklist_item",
+    entityId: item.id,
+    metadata: { checklist_id: checklistId, description: item.description },
+  });
+
+  if (fields.assignedTo) {
+    return assignChecklistItem(item.id, fields.assignedTo, user, { skipLock: true });
+  }
+  if (item.dueAt) {
+    // Unassigned items don't get reminders until assigned.
+  }
+  return item;
 }
 
 /**
@@ -342,7 +461,15 @@ async function updateChecklistItem(itemId, updateFields, actorId) {
  * @param {string} actorId - User ID performing the action
  * @returns {Promise<Object>} Deleted checklist item
  */
-async function deleteChecklistItem(itemId, actorId) {
+async function deleteChecklistItem(itemId, user) {
+  const actorId = user.id;
+  const existing = await checklistModel.findChecklistItemById(itemId);
+  if (existing) {
+    await checklistLock.assertChecklistEditable(existing.checklistId, {
+      actor: user,
+      reason: `${actorName(user)} deleted an item`,
+    });
+  }
   const deletedItem = await checklistModel.deleteChecklistItem(itemId);
 
   if (!deletedItem) {
@@ -379,9 +506,11 @@ async function deleteChecklistItem(itemId, actorId) {
  * @param {string} actorId - User ID performing the action
  * @returns {Promise<Object>} Updated checklist item
  */
-async function assignChecklistItem(itemId, assignedTo, actorId) {
+async function assignChecklistItem(itemId, assignedTo, actorOrId, { skipLock = false } = {}) {
   const userModel = require("../models/userModel");
   const redisService = require("./redisService");
+  const actor = typeof actorOrId === "object" && actorOrId ? actorOrId : { id: actorOrId };
+  const actorId = actor.id;
 
   // Fetch the checklist item
   const item = await checklistModel.findChecklistItemById(itemId);
@@ -390,6 +519,17 @@ async function assignChecklistItem(itemId, assignedTo, actorId) {
       `Checklist item with ID '${itemId}' not found`,
       "ChecklistItem",
     );
+  }
+  const parentChecklist = await checklistModel.findChecklistById(item.checklistId);
+  if (parentChecklist && parentChecklist.status === "draft") {
+    throw new ConflictError("Activate the checklist before assigning items");
+  }
+  await assertProjectMember(item.checklistId, assignedTo);
+  if (!skipLock && item.assignedTo !== assignedTo) {
+    await checklistLock.assertChecklistEditable(item.checklistId, {
+      actor,
+      reason: `${actorName(actor)} reassigned an item`,
+    });
   }
 
   // Fetch the target user
@@ -545,6 +685,18 @@ async function updateChecklistItemStatus(itemId, updateData, user) {
   // Validate status transition
   validateStatusTransition(item.status, status);
 
+  if (item.status === "completed" && status !== "completed") {
+    await checklistLock.assertChecklistEditable(item.checklistId, {
+      actor: user,
+      reason: `${actorName(user)} reopened an item`,
+    });
+  } else {
+    const parent = await checklistModel.findChecklistById(item.checklistId);
+    if (parent && parent.status === "archived") {
+      throw new ConflictError("Checklist is signed off");
+    }
+  }
+
   // Prepare update fields
   const updateFields = { status };
   if (comment !== undefined) updateFields.comment = comment;
@@ -646,8 +798,9 @@ async function getChecklistProgress(checklistId) {
  * @param {Object} filters - Optional filters: status, checklistId
  * @returns {Promise<Array>} Array of checklist items with checklist and BRD details
  */
-async function getMyChecklistItems(userId, filters = {}) {
-  const items = await checklistModel.findMyChecklistItems(userId, filters);
+async function getMyChecklistItems(userId, filters = {}, user = null) {
+  const scope = user ? (i) => projectAccess.scopeSql(user, "brds", i) : null;
+  const items = await checklistModel.findMyChecklistItems(userId, filters, scope);
 
   logger.debug("User checklist items retrieved", {
     userId,
@@ -668,13 +821,15 @@ async function getMyChecklistItems(userId, filters = {}) {
  * @param {Object} options.filters - Filter object (status, releaseName)
  * @returns {Promise<Object>} Paginated checklists with item counts
  */
-async function getAllChecklists({ page = 1, limit = 20, filters = {} }) {
+async function getAllChecklists({ page = 1, limit = 20, filters = {}, user = null }) {
+  const scope = user ? (i) => projectAccess.scopeSql(user, "brds", i) : null;
   const checklists = await checklistModel.findAllChecklists({
     page,
     limit,
     filters,
+    scope,
   });
-  const totalCount = await checklistModel.countChecklists(filters);
+  const totalCount = await checklistModel.countChecklists(filters, scope);
 
   const totalPages = Math.ceil(totalCount / limit);
 
@@ -697,6 +852,7 @@ async function getAllChecklists({ page = 1, limit = 20, filters = {} }) {
 }
 
 module.exports = {
+  addChecklistItem,
   generateChecklistFromBrd,
   getChecklistWithItems,
   updateChecklistStatus,
@@ -728,10 +884,11 @@ async function checkAndAutoGenerateSignoff(checklistId, actorId) {
 
     // Check if signoff already exists for this checklist
     const existingSignoffs = await signoffModel.findSignoffsByChecklistId(checklistId);
-    if (existingSignoffs && existingSignoffs.length > 0) {
+    const blocking = (existingSignoffs || []).filter((s) => ["ready", "approved"].includes(s.status));
+    if (blocking.length > 0) {
       logger.debug("Signoff already exists for checklist, skipping auto-generation", {
         checklistId,
-        existingSignoffId: existingSignoffs[0].id,
+        existingSignoffId: blocking[0].id,
       });
       return;
     }

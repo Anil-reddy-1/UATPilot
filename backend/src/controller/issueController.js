@@ -5,6 +5,7 @@
  */
 
 const issueService = require('../services/issueService');
+const access = require('../services/projectAccess');
 const checklistModel = require('../models/checklistModel');
 const responseUtil = require('../utils/response');
 const { AppError } = require('../utils/error');
@@ -26,6 +27,8 @@ async function reportIssue(req, res, next) {
     if (!description || description.trim().length === 0) {
       throw new AppError('Issue description is required', 400);
     }
+
+    await access.assertAccessVia('projectIdForItem', checklistItemId, req.user);
 
     // Verify checklist item exists
     const checklistItem = await checklistModel.findChecklistItemById(checklistItemId);
@@ -108,7 +111,7 @@ async function listIssues(req, res, next) {
       filters,
     });
 
-    const issues = await issueService.listIssues(filters);
+    const issues = await issueService.listIssues(filters, req.user);
 
     return responseUtil.success(res, {
       data: {
@@ -132,6 +135,7 @@ async function getIssue(req, res, next) {
     const userId = req.user.id;
     const userRole = req.user.role;
 
+    await access.assertAccessVia('projectIdForIssue', issueId, req.user);
     const issue = await issueService.getIssueById(issueId);
 
     // Authorization: business_user can only view issues they reported
@@ -155,6 +159,7 @@ async function getChecklistItemIssues(req, res, next) {
     const checklistItemId = req.params.id;
     const userId = req.user.id;
     const userRole = req.user.role;
+    await access.assertAccessVia('projectIdForItem', checklistItemId, req.user);
 
     // Verify checklist item exists
     const checklistItem = await checklistModel.findChecklistItemById(checklistItemId);
@@ -169,7 +174,7 @@ async function getChecklistItemIssues(req, res, next) {
       }
     }
 
-    const issues = await issueService.listIssues({ checklistItemId });
+    const issues = await issueService.listIssues({ checklistItemId }, req.user);
 
     return responseUtil.success(res, {
       data: {
@@ -204,6 +209,7 @@ async function retryJiraSync(req, res, next) {
       actorRole: req.user.role,
     });
 
+    await access.assertAccessVia('projectIdForIssue', issueId, req.user, { manage: true });
     const result = await issueService.retryJiraSyncForIssue(issueId, actorId);
 
     // Return appropriate status based on result
@@ -260,7 +266,28 @@ async function enhanceIssue(req, res, next) {
   }
 }
 
+/**
+ * PATCH /api/v1/issues/:id/status
+ * Manually resolve/close an issue (project PM or admin)
+ */
+async function resolveIssueStatus(req, res, next) {
+  try {
+    const issueId = req.params.id;
+    await access.assertAccessVia('projectIdForIssue', issueId, req.user, { manage: true });
+    const issue = await issueService.resolveIssue(issueId, {
+      status: req.body.status,
+      note: req.body.resolution_note,
+      actor: req.user,
+      source: 'manual',
+    });
+    return responseUtil.success(res, { data: { issue }, message: 'Issue updated' });
+  } catch (error) {
+    next(error);
+  }
+}
+
 module.exports = {
+  resolveIssueStatus,
   reportIssue,
   listIssues,
   getIssue,

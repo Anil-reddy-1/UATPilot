@@ -10,6 +10,8 @@ node_modules/
 
 .skills/
 models/
+# ...but the backend's data-access layer lives in src/models
+!backend/src/models/
 
 # Firebase
 firebase-service-account.json

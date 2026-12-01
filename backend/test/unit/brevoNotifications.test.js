@@ -12,6 +12,17 @@ jest.mock('../../src/config/brevo', () => ({
   verifyConnection: jest.fn().mockResolvedValue(true),
 }));
 jest.mock('../../src/models/notificationModel');
+// Sign-off lock and project membership are covered by integration tests
+jest.mock("../../src/services/checklistLock", () => ({
+  assertChecklistEditable: async () => {},
+  cancelSignoff: async () => null,
+}));
+jest.mock('../../src/models/projectModel', () => ({ isMember: async () => true }));
+jest.mock('../../src/services/projectAccess', () => ({
+  ...jest.requireActual('../../src/services/projectAccess'),
+  projectIdForChecklist: async () => 'project-1',
+  projectIdForBrd: async () => 'project-1',
+}));
 jest.mock('../../src/models/userModel');
 jest.mock('../../src/models/checklistModel');
 jest.mock('../../src/models/checklistGroupModel');
@@ -126,6 +137,19 @@ describe('BREVO Email & Notification Workflows (A-I)', () => {
       id,
       ...patch,
     }));
+
+    // Recipients are project-based: the project PM is the coordinator and
+    // business owners are project members. Route those queries by SQL.
+    pool.query.mockImplementation(async (sql) => {
+      const text = String(sql);
+      if (text.includes('JOIN users u ON u.id = p.pm_id')) {
+        return { rows: [{ id: pmUser.id, email: pmUser.email, display_name: pmUser.displayName, role: 'pm_ba' }] };
+      }
+      if (text.includes('project_members m JOIN users u') && text.includes('business_owner')) {
+        return { rows: [{ id: businessOwner.id, email: businessOwner.email, display_name: businessOwner.displayName, role: 'business_owner' }] };
+      }
+      return { rows: [] };
+    });
 
     userModel.findUserById.mockImplementation(async (id) => {
       if (id === pmUser.id) return pmUser;
@@ -452,20 +476,7 @@ describe('BREVO Email & Notification Workflows (A-I)', () => {
       { id: 'item-1', description: 'Test A', status: 'completed' },
       { id: 'item-2', description: 'Test B', status: 'completed' },
     ]);
-    // 1st pool.query: issues check in validateChecklistReadyForSignoff
-    // 2nd pool.query: resolveBusinessOwners in notifySignoffReady
-    pool.query
-      .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({
-        rows: [
-          {
-            id: businessOwner.id,
-            email: businessOwner.email,
-            display_name: businessOwner.displayName,
-            role: 'business_owner',
-          },
-        ],
-      });
+    // Issues check returns no rows; recipients come from the SQL router in beforeEach.
 
     signoffModel.createSignoff.mockResolvedValue({
       id: 'signoff-1',

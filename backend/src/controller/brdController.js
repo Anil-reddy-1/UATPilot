@@ -12,7 +12,7 @@ const response = require('../utils/response');
  */
 async function uploadBrd(req, res, next) {
   try {
-    const { title, release_name: releaseName } = req.body;
+    const { title, release_name: releaseName, project_id: projectId } = req.body;
     const file = req.file;
     const uploadedBy = req.user.id; // From authenticate middleware
 
@@ -21,6 +21,8 @@ async function uploadBrd(req, res, next) {
       title,
       releaseName,
       uploadedBy,
+      projectId,
+      user: req.user,
     });
 
     return response.created(res, {
@@ -38,13 +40,15 @@ async function uploadBrd(req, res, next) {
  */
 async function getBrds(req, res, next) {
   try {
-    const { page, limit, status, release_name: releaseName } = req.query;
+    const { page, limit, status, release_name: releaseName, project_id: projectId } = req.query;
 
     const result = await brdService.getBrds({
       page,
       limit,
       status,
       releaseName,
+      projectId,
+      user: req.user,
     });
 
     return response.paginated(res, {
@@ -66,7 +70,7 @@ async function getBrds(req, res, next) {
 async function getBrd(req, res, next) {
   try {
     const { id } = req.params;
-    const brd = await brdService.getBrdById(id);
+    const brd = await brdService.getBrdById(id, req.user);
 
     return response.success(res, {
       data: brd,
@@ -84,8 +88,7 @@ async function getBrd(req, res, next) {
 async function deleteBrd(req, res, next) {
   try {
     const { id } = req.params;
-    const actorId = req.user.id; // For audit logging
-    await brdService.deleteBrd(id, actorId);
+    await brdService.deleteBrd(id, req.user);
 
     return response.success(res, {
       data: null,

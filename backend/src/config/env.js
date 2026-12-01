@@ -54,6 +54,8 @@ const config = {
       retesting: process.env.BREVO_TEMPLATE_RETESTING || null,
       signoffReady: process.env.BREVO_TEMPLATE_SIGNOFF_READY || null,
       signoffDecision: process.env.BREVO_TEMPLATE_SIGNOFF_DECISION || null,
+      signoffCancelled: process.env.BREVO_TEMPLATE_SIGNOFF_CANCELLED || null,
+      checklistItemUpdated: process.env.BREVO_TEMPLATE_CHECKLIST_ITEM_UPDATED || null,
     },
   },
   jira: {

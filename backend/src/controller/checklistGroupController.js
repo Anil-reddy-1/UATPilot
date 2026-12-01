@@ -4,6 +4,7 @@
  */
 
 const checklistGroupService = require('../services/checklistGroupService');
+const access = require('../services/projectAccess');
 const response = require('../utils/response');
 
 /**
@@ -16,6 +17,7 @@ async function createGroup(req, res, next) {
     const { checklistId } = req.params;
     const { name, description } = req.body;
     const actorId = req.user.id;
+    await access.assertAccessVia('projectIdForChecklist', checklistId, req.user, { manage: true });
 
     const group = await checklistGroupService.createGroup(
       checklistId,
@@ -40,6 +42,7 @@ async function createGroup(req, res, next) {
 async function getGroup(req, res, next) {
   try {
     const { id } = req.params;
+    await access.assertAccessVia('projectIdForGroup', id, req.user);
     const group = await checklistGroupService.getGroupById(id);
 
     return response.success(res, {
@@ -59,6 +62,7 @@ async function getGroup(req, res, next) {
 async function getChecklistGroups(req, res, next) {
   try {
     const { checklistId } = req.params;
+    await access.assertAccessVia('projectIdForChecklist', checklistId, req.user);
     const groups = await checklistGroupService.getGroupsByChecklistId(checklistId);
 
     return response.success(res, {
@@ -80,6 +84,7 @@ async function updateGroup(req, res, next) {
     const { id } = req.params;
     const updateData = req.body;
     const actorId = req.user.id;
+    await access.assertAccessVia('projectIdForGroup', id, req.user, { manage: true });
 
     const updatedGroup = await checklistGroupService.updateGroup(id, updateData, actorId);
 
@@ -101,6 +106,7 @@ async function deleteGroup(req, res, next) {
   try {
     const { id } = req.params;
     const actorId = req.user.id;
+    await access.assertAccessVia('projectIdForGroup', id, req.user, { manage: true });
 
     await checklistGroupService.deleteGroup(id, actorId);
 
@@ -124,6 +130,7 @@ async function assignUserToGroup(req, res, next) {
     const { id } = req.params;
     const { user_id } = req.body;
     const actorId = req.user.id;
+    await access.assertAccessVia('projectIdForGroup', id, req.user, { manage: true });
 
     if (!user_id) {
       return response.error(res, {
@@ -152,6 +159,7 @@ async function removeUserFromGroup(req, res, next) {
   try {
     const { id, userId } = req.params;
     const actorId = req.user.id;
+    await access.assertAccessVia('projectIdForGroup', id, req.user, { manage: true });
 
     const group = await checklistGroupService.removeUserFromGroup(id, userId, actorId);
 
@@ -175,6 +183,7 @@ async function assignItemsToGroup(req, res, next) {
     const { id } = req.params;
     const { item_ids } = req.body;
     const actorId = req.user.id;
+    await access.assertAccessVia('projectIdForGroup', id, req.user, { manage: true });
 
     if (!item_ids || !Array.isArray(item_ids)) {
       return response.error(res, {
@@ -204,6 +213,9 @@ async function removeItemsFromGroup(req, res, next) {
   try {
     const { item_ids } = req.body;
     const actorId = req.user.id;
+    for (const itemId of item_ids || []) {
+      await access.assertAccessVia('projectIdForItem', itemId, req.user, { manage: true });
+    }
 
     if (!item_ids || !Array.isArray(item_ids)) {
       return response.error(res, {
@@ -231,6 +243,7 @@ async function removeItemsFromGroup(req, res, next) {
 async function getGroupItems(req, res, next) {
   try {
     const { id } = req.params;
+    await access.assertAccessVia('projectIdForGroup', id, req.user);
     const items = await checklistGroupService.getGroupItems(id);
 
     return response.success(res, {
@@ -251,8 +264,9 @@ async function bulkAssignGroup(req, res, next) {
   try {
     const { id } = req.params;
     const actorId = req.user.id;
+    await access.assertAccessVia('projectIdForGroup', id, req.user, { manage: true });
 
-    const result = await checklistGroupService.bulkAssignGroupToUsers(id, actorId);
+    const result = await checklistGroupService.bulkAssignGroupToUsers(id, req.user);
 
     return response.success(res, {
       data: result,

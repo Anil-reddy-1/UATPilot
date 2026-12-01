@@ -7,8 +7,8 @@
 const express = require('express');
 const issueController = require('../controller/issueController');
 const { authenticate, requireRole } = require('../middleware/auth');
-const { issueReportLimiter } = require('../middleware/rateLimiter');
-const { validateReportIssue, validateQueryIssues } = require('../middleware/issueValidation');
+const { issueReportLimiter, geminiEndpointLimiter } = require('../middleware/rateLimiter');
+const { validateReportIssue, validateQueryIssues, validateResolveIssue } = require('../middleware/issueValidation');
 
 const router = express.Router();
 
@@ -64,7 +64,26 @@ router.get(
 );
 
 // Enhance issue description with AI
-router.post('/issues/enhance', authenticate, issueController.enhanceIssue);
+router.post(
+  '/issues/enhance',
+  authenticate,
+  requireRole('business_user', 'pm_ba', 'admin'),
+  geminiEndpointLimiter,
+  issueController.enhanceIssue
+);
+
+/**
+ * PATCH /api/v1/issues/:id/status
+ * Manually resolve/close an issue with a note (project PM or admin).
+ * Unblocks sign-off when Jira is down or not used.
+ */
+router.patch(
+  '/issues/:id/status',
+  authenticate,
+  requireRole('pm_ba', 'admin'),
+  validateResolveIssue,
+  issueController.resolveIssueStatus
+);
 
 /**
  * GET /api/v1/issues/:id
@@ -84,6 +103,6 @@ module.exports = router;
 router.post(
   '/issues/:id/retry-jira-sync',
   authenticate,
-  requireRole('admin'),
+  requireRole('pm_ba', 'admin'),
   issueController.retryJiraSync
 );

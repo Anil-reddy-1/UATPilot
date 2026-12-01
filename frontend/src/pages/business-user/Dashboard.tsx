@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, Fragment } from "react";
+import { useProjectFilter } from "@/context/ProjectFilterContext";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/utils/api";
 import { ReportIssueModal } from "@/components/ReportIssueModal";
@@ -42,7 +43,16 @@ interface ChecklistItem {
   completedAt: string | null;
   createdAt: string;
   checklist?: { id: string; releaseName: string; status: string };
+  project?: { id: string; name: string } | null;
 }
+
+const STATUS_LABEL: Record<string, string> = {
+  pending: "Not started",
+  in_progress: "Testing",
+  completed: "Passed",
+  blocked: "Blocked",
+  issue_raised: "Issue raised",
+};
 
 const STATUS_TRANSITIONS: Record<string, string[]> = {
   pending: ["in_progress", "blocked"],
@@ -84,7 +94,14 @@ export function BusinessUserDashboard() {
   // Issue reporting
   const [reportingIssueForItem, setReportingIssueForItem] = useState<ChecklistItem | null>(null);
 
-  useEffect(() => { fetchMyItems(); }, []);
+  const { selectedProjectId } = useProjectFilter();
+  // Group by project; the switcher narrows to one project
+  const visibleItems = items
+    .filter((i) => !selectedProjectId || i.project?.id === selectedProjectId)
+    .slice()
+    .sort((a, b) => (a.project?.name ?? "").localeCompare(b.project?.name ?? ""));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { fetchMyItems(); }, [selectedProjectId]);
 
   const fetchMyItems = async () => {
     try {
@@ -92,7 +109,7 @@ export function BusinessUserDashboard() {
       setError("");
       const [itemsRes, statsRes] = await Promise.all([
         api.getMyItems(),
-        api.getBusinessUserStats()
+        api.getBusinessUserStats(selectedProjectId)
       ]);
       setItems(itemsRes.data || []);
       if (statsRes.success) {
@@ -194,7 +211,7 @@ export function BusinessUserDashboard() {
         <CardContent>
           {loading ? (
             <LoadingState message="Loading your tasks…" />
-          ) : items.length === 0 ? (
+          ) : visibleItems.length === 0 ? (
             <EmptyState
               icon={ClipboardList}
               title="No tasks assigned yet"
@@ -212,10 +229,20 @@ export function BusinessUserDashboard() {
                 </tr>
               </DataTableHeader>
               <DataTableBody>
-                {items.map((item) => {
+                {visibleItems.map((item, index) => {
                   const cfg = statusBadge[item.status] || statusBadge.pending;
+                  const projectName = item.project?.name ?? "Other";
+                  const startsProject = index === 0 || (visibleItems[index - 1].project?.name ?? "Other") !== projectName;
                   return (
-                    <DataTableRow key={item.id}>
+                    <Fragment key={item.id}>
+                    {startsProject && (
+                      <tr>
+                        <th colSpan={5} scope="colgroup" className="bg-muted/40 px-4 py-2 text-left text-sm font-semibold">
+                          {projectName}
+                        </th>
+                      </tr>
+                    )}
+                    <DataTableRow>
                       <DataTableCell className="max-w-md">
                         <div>
                           <span className="text-sm whitespace-pre-wrap block">{item.description}</span>
@@ -231,7 +258,7 @@ export function BusinessUserDashboard() {
                       </DataTableCell>
                       <DataTableCell>
                         <StatusBadge
-                          status={item.status}
+                          status={STATUS_LABEL[item.status] ?? item.status}
                           icon={cfg.icon}
                           variant={statusVariants[item.status]?.variant || "neutral"}
                         />
@@ -263,6 +290,7 @@ export function BusinessUserDashboard() {
                         </div>
                       </DataTableCell>
                     </DataTableRow>
+                    </Fragment>
                   );
                 })}
               </DataTableBody>
@@ -287,10 +315,10 @@ export function BusinessUserDashboard() {
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value={selectedItem?.status || "pending"}>
-                    {(selectedItem?.status || "pending").replace("_", " ")} (current)
+                    {STATUS_LABEL[selectedItem?.status || "pending"]} (current)
                   </SelectItem>
                   {(STATUS_TRANSITIONS[selectedItem?.status || ""] || []).map((s) => (
-                    <SelectItem key={s} value={s}>{s.replace("_", " ")}</SelectItem>
+                    <SelectItem key={s} value={s}>{STATUS_LABEL[s] ?? s}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>

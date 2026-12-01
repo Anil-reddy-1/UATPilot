@@ -11,10 +11,10 @@ const validate = require("./validate");
  */
 const updateChecklistSchema = Joi.object({
   status: Joi.string()
-    .valid("draft", "active", "completed")
+    .valid("draft", "active")
     .optional()
     .messages({
-      "any.only": "Status must be one of: draft, active, completed",
+      "any.only": "Status must be one of: draft, active",
     }),
   description: Joi.string().trim().max(2000).optional().allow(null, ""),
 })
@@ -26,16 +26,17 @@ const updateChecklistSchema = Joi.object({
 /**
  * Validation schema for updating checklist item
  */
+// PM/admin only. Status, comment and evidence go through /status (tester);
+// assignment goes through /assign (membership check + notification).
 const updateChecklistItemSchema = Joi.object({
   description: Joi.string().trim().min(1).max(1000).optional(),
   sourceAcReference: Joi.string().trim().max(255).optional().allow(null, ""),
-  assignedTo: Joi.string().uuid().optional().allow(null),
-  status: Joi.string()
-    .valid("pending", "in_progress", "completed", "blocked", "issue_raised")
-    .optional(),
-  comment: Joi.string().trim().max(2000).optional().allow(null, ""),
-  evidenceUrl: Joi.string().uri().max(500).optional().allow(null, ""),
   dueAt: Joi.date().iso().optional().allow(null),
+  groupId: Joi.string().uuid().optional().allow(null),
+  assignedTo: Joi.forbidden().messages({ "any.unknown": "Use the assign endpoint to change the assignee" }),
+  status: Joi.forbidden().messages({ "any.unknown": "Status is updated by the tester via the status endpoint" }),
+  comment: Joi.forbidden(),
+  evidenceUrl: Joi.forbidden(),
 })
   .min(1)
   .messages({
@@ -75,7 +76,22 @@ const queryProgressSchema = Joi.object({
   // No query params expected, but validate params structure
 });
 
+/**
+ * Validation schema for adding a checklist item (PM/admin)
+ */
+const createChecklistItemSchema = Joi.object({
+  description: Joi.string().trim().min(1).max(1000).required().messages({
+    "any.required": "Description is required",
+    "string.empty": "Description is required",
+  }),
+  sourceAcReference: Joi.string().trim().max(255).optional().allow(null, ""),
+  dueAt: Joi.date().iso().optional().allow(null),
+  groupId: Joi.string().uuid().optional().allow(null),
+  assignedTo: Joi.string().uuid().optional().allow(null),
+});
+
 module.exports = {
+  validateCreateChecklistItem: validate(createChecklistItemSchema, "body"),
   validateUpdateChecklist: validate(updateChecklistSchema, "body"),
   validateUpdateChecklistItem: validate(updateChecklistItemSchema, "body"),
   validateAssignChecklistItem: validate(assignChecklistItemSchema, "body"),

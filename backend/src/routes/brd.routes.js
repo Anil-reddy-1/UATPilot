@@ -13,6 +13,8 @@ const {
 } = require("../middleware/brdValidation");
 const { upload, handleMulterError } = require("../middleware/upload");
 const { geminiEndpointLimiter } = require("../middleware/rateLimiter");
+const projectController = require("../controller/projectController");
+const { validateMoveBrd } = require("../middleware/projectValidation");
 
 const router = express.Router();
 
@@ -83,6 +85,19 @@ router.delete(
   authenticate,
   requireRole("pm_ba", "admin"),
   brdController.deleteBrd,
+);
+
+/**
+ * PATCH /api/v1/brds/:id/project
+ * Move a BRD to another project (must manage both projects)
+ * Role: pm_ba, admin
+ */
+router.patch(
+  "/:id/project",
+  authenticate,
+  requireRole("pm_ba", "admin"),
+  validateMoveBrd,
+  projectController.moveBrd,
 );
 
 module.exports = router;

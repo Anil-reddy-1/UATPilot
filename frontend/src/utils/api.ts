@@ -59,6 +59,8 @@ async function fetchWithAuthMultipart(endpoint: string, formData: FormData) {
   return response.json();
 }
 
+const projectQuery = (projectId?: string | null) => (projectId ? `?project_id=${encodeURIComponent(projectId)}` : "");
+
 export const api = {
   // User endpoints
   syncUser: () => fetchWithAuth("/api/users/sync", { method: "POST" }),
@@ -79,18 +81,37 @@ export const api = {
   
   // Stats endpoints
   getAdminStats: () => fetchWithAuth("/api/v1/stats/admin", { method: "GET" }),
-  getPmBaStats: () => fetchWithAuth("/api/v1/stats/pm-ba", { method: "GET" }),
-  getBusinessOwnerStats: () => fetchWithAuth("/api/v1/stats/business-owner", { method: "GET" }),
-  getBusinessUserStats: () => fetchWithAuth("/api/v1/stats/business-user", { method: "GET" }),
+  getPmBaStats: (projectId?: string | null) =>
+    fetchWithAuth(`/api/v1/stats/pm-ba${projectQuery(projectId)}`, { method: "GET" }),
+  getBusinessOwnerStats: (projectId?: string | null) =>
+    fetchWithAuth(`/api/v1/stats/business-owner${projectQuery(projectId)}`, { method: "GET" }),
+  getBusinessUserStats: (projectId?: string | null) =>
+    fetchWithAuth(`/api/v1/stats/business-user${projectQuery(projectId)}`, { method: "GET" }),
+
+  // Project endpoints
+  getProjects: () => fetchWithAuth("/api/v1/projects"),
+  getProject: (id: string) => fetchWithAuth(`/api/v1/projects/${id}`),
+  createProject: (body: { name: string; client_name?: string; description?: string }) =>
+    fetchWithAuth("/api/v1/projects", { method: "POST", body: JSON.stringify(body) }),
+  updateProject: (id: string, body: { name?: string; client_name?: string | null; description?: string | null; pm_id?: string }) =>
+    fetchWithAuth(`/api/v1/projects/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  getProjectMembers: (id: string) => fetchWithAuth(`/api/v1/projects/${id}/members`),
+  addProjectMembers: (id: string, userIds: string[]) =>
+    fetchWithAuth(`/api/v1/projects/${id}/members`, { method: "POST", body: JSON.stringify({ userIds }) }),
+  removeProjectMember: (id: string, userId: string) =>
+    fetchWithAuth(`/api/v1/projects/${id}/members/${userId}`, { method: "DELETE" }),
+  moveBrd: (brdId: string, projectId: string) =>
+    fetchWithAuth(`/api/v1/brds/${brdId}/project`, { method: "PATCH", body: JSON.stringify({ project_id: projectId }) }),
 
   // BRD endpoints
   uploadBrd: (formData: FormData) => fetchWithAuthMultipart("/api/v1/brds", formData),
-  getBrds: (params?: { page?: number; limit?: number; status?: string; release_name?: string }) => {
+  getBrds: (params?: { page?: number; limit?: number; status?: string; release_name?: string; project_id?: string | null }) => {
     const query = new URLSearchParams();
     if (params?.page) query.set("page", params.page.toString());
     if (params?.limit) query.set("limit", params.limit.toString());
     if (params?.status) query.set("status", params.status);
     if (params?.release_name) query.set("release_name", params.release_name);
+    if (params?.project_id) query.set("project_id", params.project_id);
     const queryString = query.toString();
     return fetchWithAuth(`/api/v1/brds${queryString ? `?${queryString}` : ""}`);
   },
@@ -124,6 +145,25 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ status, comment, evidence_url }),
     }),
+  addChecklistItem: (
+    checklistId: string,
+    body: { description: string; sourceAcReference?: string; dueAt?: string; groupId?: string; assignedTo?: string }
+  ) => fetchWithAuth(`/api/v1/checklists/${checklistId}/items`, { method: "POST", body: JSON.stringify(body) }),
+
+  // Checklist groups
+  getChecklistGroups: (checklistId: string) => fetchWithAuth(`/api/v1/checklists/${checklistId}/groups`),
+  createChecklistGroup: (checklistId: string, body: { name: string; description?: string }) =>
+    fetchWithAuth(`/api/v1/checklists/${checklistId}/groups`, { method: "POST", body: JSON.stringify(body) }),
+  updateChecklistGroup: (groupId: string, body: { name?: string; description?: string }) =>
+    fetchWithAuth(`/api/v1/checklist-groups/${groupId}`, { method: "PATCH", body: JSON.stringify(body) }),
+  deleteChecklistGroup: (groupId: string) => fetchWithAuth(`/api/v1/checklist-groups/${groupId}`, { method: "DELETE" }),
+  assignUserToGroup: (groupId: string, userId: string) =>
+    fetchWithAuth(`/api/v1/checklist-groups/${groupId}/assign-user`, { method: "POST", body: JSON.stringify({ user_id: userId }) }),
+  removeUserFromGroup: (groupId: string, userId: string) =>
+    fetchWithAuth(`/api/v1/checklist-groups/${groupId}/users/${userId}`, { method: "DELETE" }),
+  bulkAssignGroup: (groupId: string) =>
+    fetchWithAuth(`/api/v1/checklist-groups/${groupId}/bulk-assign`, { method: "POST", body: JSON.stringify({}) }),
+
   getChecklistProgress: (id: string) => fetchWithAuth(`/api/v1/checklists/${id}/progress`),
   
   // My Items endpoint for business users
@@ -146,12 +186,13 @@ export const api = {
   },
 
   // Checklists list endpoint
-  getChecklists: (params?: { page?: number; limit?: number; status?: string; release_name?: string }) => {
+  getChecklists: (params?: { page?: number; limit?: number; status?: string; release_name?: string; project_id?: string | null }) => {
     const query = new URLSearchParams();
     if (params?.page) query.set("page", params.page.toString());
     if (params?.limit) query.set("limit", params.limit.toString());
     if (params?.status) query.set("status", params.status);
     if (params?.release_name) query.set("release_name", params.release_name);
+    if (params?.project_id) query.set("project_id", params.project_id);
     const queryString = query.toString();
     return fetchWithAuth(`/api/v1/checklists${queryString ? `?${queryString}` : ""}`);
   },
@@ -186,6 +227,9 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ text })
     }),
+  resolveIssue: (id: string, body: { status: "resolved" | "closed"; resolution_note: string }) =>
+    fetchWithAuth(`/api/v1/issues/${id}/status`, { method: "PATCH", body: JSON.stringify(body) }),
+  retryJiraSync: (id: string) => fetchWithAuth(`/api/v1/issues/${id}/retry-jira-sync`, { method: "POST" }),
   getIssue: (id: string) => fetchWithAuth(`/api/v1/issues/${id}`),
   getChecklistItemIssues: (checklistItemId: string) =>
     fetchWithAuth(`/api/v1/checklist-items/${checklistItemId}/issues`),

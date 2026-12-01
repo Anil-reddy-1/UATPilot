@@ -3,7 +3,6 @@
  * Handles BRD file uploads, text extraction, and retrieval
  */
 
-const path = require("path");
 const fs = require("fs").promises;
 const brdModel = require("../models/brdModel");
 const auditLogModel = require("../models/auditLogModel");
@@ -14,24 +13,8 @@ const {
   UnprocessableEntityError,
 } = require("../utils/error");
 const logger = require("../utils/logger");
-
-/**
- * Upload directory for BRD files
- * Stored in backend/uploads/brds/
- */
-const UPLOAD_DIR = path.join(__dirname, "../../uploads/brds");
-
-/**
- * Ensure upload directory exists
- */
-async function ensureUploadDir() {
-  try {
-    await fs.access(UPLOAD_DIR);
-  } catch {
-    await fs.mkdir(UPLOAD_DIR, { recursive: true });
-    logger.info("Created BRD upload directory", { path: UPLOAD_DIR });
-  }
-}
+const access = require("./projectAccess");
+const fileStorageService = require("./fileStorageService");
 
 /**
  * Upload and process a new BRD
@@ -41,7 +24,17 @@ async function ensureUploadDir() {
  * @param {string} uploadedBy - User ID (UUID)
  * @returns {Promise<Object>} Created BRD record
  */
-async function uploadBrd({ file, title, releaseName, uploadedBy }) {
+async function uploadBrd({ file, title, releaseName, uploadedBy, projectId, user }) {
+  if (!projectId) {
+    throw new BadRequestError("Project is required");
+  }
+  try {
+    await access.assertCanManageProject(user, projectId);
+  } catch (err) {
+    if (file && file.path) await fs.unlink(file.path).catch(() => {});
+    throw err;
+  }
+
   // Validate required fields
   if (!file) {
     throw new BadRequestError("File is required");
@@ -72,15 +65,8 @@ async function uploadBrd({ file, title, releaseName, uploadedBy }) {
     );
   }
 
-  await ensureUploadDir();
-
-  // Generate unique filename: timestamp_uuid_originalname
-  const timestamp = Date.now();
-  const ext = path.extname(file.originalname);
-  const baseName = path.basename(file.originalname, ext);
-  const sanitizedBaseName = baseName.replace(/[^a-zA-Z0-9_-]/g, "_");
-  const uniqueFilename = `${timestamp}_${sanitizedBaseName}${ext}`;
-  const storagePath = path.join(UPLOAD_DIR, uniqueFilename);
+  // Set once the file is persisted by fileStorageService
+  let storagePath = null;
 
   try {
     // Ensure uploaded temp file exists before moving
@@ -96,21 +82,14 @@ async function uploadBrd({ file, title, releaseName, uploadedBy }) {
       );
     }
 
-    // Move uploaded file to permanent location
-    await fs.rename(file.path, storagePath);
-    logger.info("File saved to storage", {
-      originalname: file.originalname,
-      storagePath,
-    });
-
-    // Extract text from file
+    // Extract text from the uploaded temp file
     let rawText;
     let status = "uploaded";
     let extractionError = null;
 
     try {
       rawText = await fileExtractionService.extractText(
-        storagePath,
+        file.path,
         file.originalname,
       );
       status = "uploaded"; // Extraction successful
@@ -129,6 +108,13 @@ async function uploadBrd({ file, title, releaseName, uploadedBy }) {
       });
     }
 
+    // Persist the file (Cloudinary when configured, else local disk)
+    ({ storagePath } = await fileStorageService.saveBrdFile(file.path, file.originalname));
+    logger.info("File saved to storage", {
+      originalname: file.originalname,
+      storagePath,
+    });
+
     // Create BRD record in database
     const brd = await brdModel.createBrd({
       title: title.trim(),
@@ -138,6 +124,7 @@ async function uploadBrd({ file, title, releaseName, uploadedBy }) {
       uploadedBy,
       releaseName: releaseName.trim(),
       status,
+      projectId,
     });
 
     // Audit log entry for BRD upload (FR-011: document trails)
@@ -167,15 +154,12 @@ async function uploadBrd({ file, title, releaseName, uploadedBy }) {
 
     return brd;
   } catch (error) {
-    // Clean up file if database operation fails
-    try {
-      await fs.unlink(storagePath);
+    // Clean up the stored (or still temporary) file if anything failed
+    if (storagePath) {
+      await fileStorageService.deleteBrdFile(storagePath);
       logger.warn("Cleaned up file after error", { storagePath });
-    } catch (unlinkError) {
-      logger.error("Failed to clean up file after error", {
-        storagePath,
-        error: unlinkError.message,
-      });
+    } else if (file && file.path) {
+      await fileStorageService.deleteBrdFile(file.path);
     }
     throw error;
   }
@@ -190,6 +174,8 @@ async function getBrds({
   status,
   releaseName,
   uploadedBy,
+  projectId,
+  user,
 }) {
   const parsedPage = Math.max(1, parseInt(page, 10) || 1);
   const parsedLimit = Math.min(100, Math.max(1, parseInt(limit, 10) || 10));
@@ -200,6 +186,8 @@ async function getBrds({
     status,
     releaseName,
     uploadedBy,
+    projectId,
+    scope: (i) => access.scopeSql(user, 'brds', i),
   });
 
   return {
@@ -213,9 +201,12 @@ async function getBrds({
 /**
  * Get single BRD by ID
  */
-async function getBrdById(id) {
+async function getBrdById(id, user) {
   if (!id) {
     throw new BadRequestError("BRD ID is required");
+  }
+  if (user) {
+    await access.assertAccessVia("projectIdForBrd", id, user);
   }
 
   const brd = await brdModel.findBrdById(id);
@@ -239,24 +230,15 @@ async function updateBrdStatus(id, status) {
  * @param {string} id - BRD UUID
  * @param {string} actorId - User ID performing deletion (for audit)
  */
-async function deleteBrd(id, actorId) {
+async function deleteBrd(id, user) {
+  await access.assertAccessVia("projectIdForBrd", id, user, { manage: true });
+  const actorId = user.id;
   const brd = await getBrdById(id);
 
-  // Delete file from storage
-  try {
-    await fs.unlink(brd.storagePath);
-    logger.info("Deleted BRD file from storage", {
-      storagePath: brd.storagePath,
-    });
-  } catch (error) {
-    logger.warn("Failed to delete BRD file from storage", {
-      storagePath: brd.storagePath,
-      error: error.message,
-    });
-  }
-
-  // Delete database record
+  // Delete database record first, then the stored file (a dangling file is
+  // harmless; a record pointing at a deleted file is not)
   await brdModel.deleteBrd(id);
+  await fileStorageService.deleteBrdFile(brd.storagePath);
 
   // Audit log entry for BRD deletion (FR-011: document trails)
   await auditLogModel.createAuditLog({

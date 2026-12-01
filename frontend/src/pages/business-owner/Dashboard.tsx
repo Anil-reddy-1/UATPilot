@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useProjectFilter } from "@/context/ProjectFilterContext";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/utils/api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -57,9 +58,12 @@ export function BusinessOwnerDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const { selectedProjectId } = useProjectFilter();
+
   useEffect(() => {
     fetchData();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedProjectId]);
 
   const fetchData = async () => {
     try {
@@ -67,15 +71,17 @@ export function BusinessOwnerDashboard() {
       setError("");
       
       // Fetch all active checklists with progress data
-      const checklistsResponse = await api.getChecklists({ status: "active", limit: 50 });
+      const checklistsResponse = await api.getChecklists({ status: "active", limit: 50, project_id: selectedProjectId });
       const activeChecklists = checklistsResponse.data || [];
       
-      // For each checklist, fetch its progress
+      // Fetch progress for every checklist in parallel (was one request at a time)
+      const results = await Promise.allSettled(
+        activeChecklists.map((checklist: any) => api.getChecklistProgress(checklist.id))
+      );
       const checklistsData: ChecklistProgress[] = [];
-      
-      for (const checklist of activeChecklists) {
-        try {
-          const progressResponse = await api.getChecklistProgress(checklist.id);
+      results.forEach((r, i) => {
+        const checklist = activeChecklists[i];
+        if (r.status === "fulfilled") {
           checklistsData.push({
             checklist: {
               id: checklist.id,
@@ -83,16 +89,14 @@ export function BusinessOwnerDashboard() {
               status: checklist.status,
               createdAt: checklist.createdAt,
             },
-            progress: progressResponse.data.progress,
+            progress: r.value.data.progress,
           });
-        } catch (err) {
-          console.error(`Failed to fetch progress for checklist ${checklist.id}:`, err);
         }
-      }
-      
+      });
+
       setChecklists(checklistsData);
-      
-      const statsRes = await api.getBusinessOwnerStats();
+
+      const statsRes = await api.getBusinessOwnerStats(selectedProjectId);
       if (statsRes.success) {
         setStats(statsRes.data);
       }

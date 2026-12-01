@@ -18,6 +18,8 @@ const EMAIL_TYPES = {
   RETESTING_REQUIRED: 'retesting_required',
   SIGNOFF_READY: 'signoff_ready',
   SIGNOFF_DECISION: 'signoff_decision',
+  SIGNOFF_CANCELLED: 'signoff_cancelled',
+  CHECKLIST_ITEM_UPDATED: 'checklist_item_updated',
 };
 
 const CATEGORY_THEMES = {
@@ -678,6 +680,96 @@ function buildEmail(type, data) {
         templateId: getConfiguredTemplateId('signoffDecision'),
         params,
         summaryMessage: `UAT sign-off for ${data.projectName} was ${decisionLabel} by ${data.deciderName}.`,
+      };
+    }
+
+    // J. Sign-Off Withdrawn (to Business Owners)
+    case EMAIL_TYPES.SIGNOFF_CANCELLED: {
+      const signoffUrl = data.signoffUrl || `${clientUrl}/dashboard/business-owner/signoffs`;
+      const subject = `Sign-Off Withdrawn: ${data.projectName}`;
+      const params = {
+        recipientName: data.recipientName,
+        projectName: data.projectName,
+        reason: data.reason,
+        signoffUrl,
+      };
+      const htmlContent = renderLayout({
+        themeKey: 'signoffRejected',
+        headerSubtitle: 'Sign-Off Withdrawn',
+        heading: 'A pending sign-off was withdrawn',
+        greetingName: data.recipientName,
+        introHtml: `<p style="margin:0 0 12px 0;">The sign-off for <strong>${escapeHtml(data.projectName)}</strong> is no longer waiting for your decision because the checklist changed.</p>`,
+        detailRows: [
+          { label: 'Project / Release', value: data.projectName, bold: true },
+          { label: 'Reason', value: data.reason, bold: true },
+        ],
+        bodyHtml: '<p style="margin:12px 0 0 0;">A fresh sign-off summary will be generated once every item is passed again and no issues are open.</p>',
+        ctaText: 'View Sign-Offs',
+        ctaUrl: signoffUrl,
+        footerNote: 'You do not need to take any action right now.',
+      });
+      return {
+        subject,
+        htmlContent,
+        templateId: getConfiguredTemplateId('signoffCancelled'),
+        params,
+        summaryMessage: `Sign-off for ${data.projectName} was withdrawn: ${data.reason}`,
+      };
+    }
+
+    // K. Checklist Item Updated (to the assigned tester)
+    case EMAIL_TYPES.CHECKLIST_ITEM_UPDATED: {
+      const itemUrl = data.itemUrl || `${clientUrl}/dashboard/business-user`;
+      const changes = Array.isArray(data.changes) ? data.changes : [];
+      const subject = `Checklist item updated: ${data.checklistItemTitle}`;
+      const params = {
+        recipientName: data.recipientName,
+        projectName: data.projectName,
+        checklistItemTitle: data.checklistItemTitle,
+        editorName: data.editorName,
+        changes,
+        revertedToPending: Boolean(data.revertedToPending),
+        itemUrl,
+      };
+      const changeRows = changes
+        .map(
+          (c) => `<tr>
+            <td style="padding:8px 10px; border-bottom:1px solid #e5e7eb; font-weight:600; color:#374151; vertical-align:top;">${escapeHtml(c.field)}</td>
+            <td style="padding:8px 10px; border-bottom:1px solid #e5e7eb; color:#9ca3af; text-decoration:line-through; vertical-align:top;">${escapeHtml(c.from)}</td>
+            <td style="padding:8px 10px; border-bottom:1px solid #e5e7eb; color:#111827; vertical-align:top;">${escapeHtml(c.to)}</td>
+          </tr>`
+        )
+        .join('');
+      const htmlContent = renderLayout({
+        themeKey: 'normal',
+        headerSubtitle: 'Checklist Item Updated',
+        heading: 'A checklist item you own has changed',
+        greetingName: data.recipientName,
+        introHtml: `<p style="margin:0 0 12px 0;"><strong>${escapeHtml(data.editorName || 'Your project manager')}</strong> updated <strong>${escapeHtml(data.checklistItemTitle)}</strong> in <strong>${escapeHtml(data.projectName)}</strong>.</p>`,
+        detailRows: [{ label: 'Project', value: data.projectName, bold: true }],
+        bodyHtml: `
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse; margin:12px 0; font-size:14px;">
+            <tr>
+              <th align="left" style="padding:8px 10px; background:#f9fafb; color:#6b7280; font-size:12px; text-transform:uppercase;">Field</th>
+              <th align="left" style="padding:8px 10px; background:#f9fafb; color:#6b7280; font-size:12px; text-transform:uppercase;">Was</th>
+              <th align="left" style="padding:8px 10px; background:#f9fafb; color:#6b7280; font-size:12px; text-transform:uppercase;">Now</th>
+            </tr>
+            ${changeRows}
+          </table>
+          ${data.revertedToPending
+            ? '<div style="background-color:#fef3c7; border:1px solid #fcd34d; padding:12px 14px; border-radius:6px; margin:12px 0;"><p style="margin:0; color:#92400e; font-size:14px;"><strong>Please retest:</strong> you had marked this item as passed, so it has been moved back to pending.</p></div>'
+            : ''}
+        `,
+        ctaText: 'Open My Checklist',
+        ctaUrl: itemUrl,
+        footerNote: 'Several quick edits are combined into one email.',
+      });
+      return {
+        subject,
+        htmlContent,
+        templateId: getConfiguredTemplateId('checklistItemUpdated'),
+        params,
+        summaryMessage: `${data.editorName || 'Your PM'} updated "${data.checklistItemTitle}" (${changes.map((c) => c.field).join(', ')}).${data.revertedToPending ? ' Please retest.' : ''}`,
       };
     }
 

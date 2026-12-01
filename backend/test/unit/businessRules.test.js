@@ -381,6 +381,10 @@ describe("BR-002: Business Owner Approval Gate (Prompt 15)", () => {
     });
 
     checklistModel.updateChecklist.mockResolvedValue({});
+
+    // A3: approval re-checks readiness — checklist complete, no open issues
+    checklistModel.findChecklistItems.mockResolvedValue([{ id: "item-1", status: "completed" }]);
+    pool.query.mockResolvedValue({ rows: [] });
   });
 
   describe("BR-002 Valid Cases - business_owner Role", () => {
@@ -432,7 +436,7 @@ describe("BR-002: Business Owner Approval Gate (Prompt 15)", () => {
       );
     });
 
-    test("should NOT rollback checklist on approval", async () => {
+    test("approval archives (locks) the checklist instead of rolling it back", async () => {
       await signoffService.approveOrRejectSignoff(
         mockSignoffId,
         { decision: "approved" },
@@ -440,8 +444,9 @@ describe("BR-002: Business Owner Approval Gate (Prompt 15)", () => {
         "business_owner",
       );
 
-      // Checklist should not be modified on approval
-      expect(checklistModel.updateChecklist).not.toHaveBeenCalled();
+      // A5: approval locks the checklist; it is never rolled back to active
+      expect(checklistModel.updateChecklist).toHaveBeenCalledWith("checklist-123", { status: "archived" });
+      expect(checklistModel.updateChecklist).not.toHaveBeenCalledWith("checklist-123", { status: "active" });
     });
   });
 

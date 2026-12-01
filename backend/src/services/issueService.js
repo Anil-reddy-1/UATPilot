@@ -58,6 +58,11 @@ async function reportIssue({ checklistItemId, reportedBy, description, severity 
     displayName: userResult.rows[0].display_name,
   };
 
+  await require('./checklistLock').assertChecklistEditable(checklist.id, {
+    actor: { id: reporter.id, name: reporter.displayName },
+    reason: `${reporter.displayName || reporter.email} raised an issue`,
+  });
+
   logger.info('Reporting issue for checklist item', {
     checklistItemId,
     reportedBy,
@@ -222,10 +227,11 @@ async function reportIssue({ checklistItemId, reportedBy, description, severity 
  * @param {string} [filters.reportedBy] - Filter by reporter
  * @returns {Promise<Array>} List of issues with related data
  */
-async function listIssues(filters = {}) {
+async function listIssues(filters = {}, user = null) {
   logger.debug('Listing issues', { filters });
-  
-  const issues = await issueModel.findIssues(filters);
+
+  const scope = user ? (i) => require('./projectAccess').scopeSql(user, 'brds', i) : null;
+  const issues = await issueModel.findIssues(filters, scope);
   
   logger.info('Issues retrieved', {
     count: issues.length,
@@ -287,47 +293,24 @@ async function syncIssueStatusFromJira(issueId, newJiraStatus, jiraStatusCategor
     jiraStatusCategory,
   });
 
-  // Update issue status
-  const updatedIssue = await issueModel.updateIssue(issueId, {
-    jiraStatus: newJiraStatus,
-    status: newInternalStatus,
-  });
-
-  // If issue transitioned to resolved/closed, revert item to in_progress (never Passed) and notify for retesting
   const becameResolved =
     ['resolved', 'closed'].includes(newInternalStatus) &&
     !['resolved', 'closed'].includes(issue.status);
 
   if (becameResolved) {
-    const notificationService = require('./notificationService');
-    const userModel = require('../models/userModel');
-
-    let checklistItem = null;
-    if (issue.checklistItemId) {
-      checklistItem = await checklistModel.findChecklistItemById(issue.checklistItemId);
-      await checklistModel.updateChecklistItem(issue.checklistItemId, { status: 'in_progress' });
-    }
-
-    const assignee = checklistItem?.assignedTo
-      ? await userModel.findUserById(checklistItem.assignedTo)
-      : issue.reportedBy
-        ? await userModel.findUserById(issue.reportedBy)
-        : null;
-
-    const checklist = checklistItem?.checklistId
-      ? await checklistModel.findChecklistById(checklistItem.checklistId)
-      : issue.checklist || null;
-
-    await notificationService.notifyIssueResolvedForRetesting({
-      issue: updatedIssue,
-      checklistItem,
-      checklist,
-      brd: checklist?.brd || issue.brd || null,
-      assignee,
+    return resolveIssue(issueId, {
+      status: newInternalStatus,
+      jiraStatus: newJiraStatus,
+      jiraStatusCategory,
+      source: 'jira',
     });
   }
 
-  // Create audit log entry
+  const updatedIssue = await issueModel.updateIssue(issueId, {
+    jiraStatus: newJiraStatus,
+    status: newInternalStatus,
+  });
+
   await auditLogModel.createAuditLog({
     actorId: null, // System action
     action: 'issue.status_synced',
@@ -341,11 +324,59 @@ async function syncIssueStatusFromJira(issueId, newJiraStatus, jiraStatusCategor
     },
   });
 
-  // If issue is now resolved or closed, check if checklist item can be reverted
-  if (newInternalStatus === 'resolved' || newInternalStatus === 'closed') {
-    await handleIssueResolution(issue.checklistItemId);
+  return updatedIssue;
+}
+
+/**
+ * Resolve or close an issue — the single resolution path for both Jira sync
+ * and manual PM triage. Reopens the checklist item for retesting only when it
+ * has no other open issues (A1).
+ *
+ * @param {string} issueId
+ * @param {Object} opts
+ * @param {'resolved'|'closed'} opts.status
+ * @param {string} [opts.note] - required for manual triage
+ * @param {Object} [opts.actor] - user resolving manually (null for Jira)
+ * @param {'manual'|'jira'} opts.source
+ */
+async function resolveIssue(issueId, { status, note = null, actor = null, source, jiraStatus, jiraStatusCategory } = {}) {
+  const issue = await issueModel.findIssueById(issueId);
+  if (!issue) throw new AppError('Issue not found', 404);
+  if (!['resolved', 'closed'].includes(status)) {
+    throw new AppError("Status must be 'resolved' or 'closed'", 400);
   }
 
+  const fields = { status };
+  if (note) fields.resolutionNote = note;
+  if (jiraStatus) fields.jiraStatus = jiraStatus;
+  const updatedIssue = await issueModel.updateIssue(issueId, fields);
+
+  await auditLogModel.createAuditLog({
+    actorId: actor ? actor.id : null,
+    action: source === 'manual' ? 'issue.resolved_manually' : 'issue.status_synced',
+    entityType: 'issue',
+    entityId: issueId,
+    metadata: {
+      oldStatus: issue.status,
+      newStatus: status,
+      resolutionNote: note,
+      jiraStatus: jiraStatus || null,
+      jiraStatusCategory: jiraStatusCategory || null,
+    },
+  });
+
+  if (source === 'manual' && issue.jiraIssueKey) {
+    try {
+      const name = actor ? actor.name || actor.displayName || actor.email || 'a PM' : 'a PM';
+      await jiraService.addJiraComment(issue.jiraIssueKey, `Resolved in UATPilot by ${name}: ${note}`);
+    } catch (err) {
+      logger.warn('Failed to add Jira comment for manual resolution', { issueId, error: err.message });
+    }
+  }
+
+  if (issue.checklistItemId) {
+    await handleIssueResolution(issue.checklistItemId, updatedIssue);
+  }
   return updatedIssue;
 }
 
@@ -355,7 +386,7 @@ async function syncIssueStatusFromJira(issueId, newJiraStatus, jiraStatusCategor
  * 
  * @param {string} checklistItemId - Checklist item UUID
  */
-async function handleIssueResolution(checklistItemId) {
+async function handleIssueResolution(checklistItemId, resolvedIssue = null) {
   const checklistItem = await checklistModel.findChecklistItemById(checklistItemId);
   
   if (!checklistItem) {
@@ -385,6 +416,29 @@ async function handleIssueResolution(checklistItemId) {
     logger.info('Checklist item reverted to in_progress after all issues resolved', {
       checklistItemId,
     });
+
+    if (resolvedIssue) {
+      try {
+        const notificationService = require('./notificationService');
+        const userModel = require('../models/userModel');
+        const assignee = checklistItem.assignedTo
+          ? await userModel.findUserById(checklistItem.assignedTo)
+          : null;
+        const checklist = await checklistModel.findChecklistById(checklistItem.checklistId);
+        await notificationService.notifyIssueResolvedForRetesting({
+          issue: resolvedIssue,
+          checklistItem,
+          checklist,
+          brd: checklist?.brd || null,
+          assignee,
+        });
+      } catch (notifyErr) {
+        logger.error('Retest notification failed (non-blocking)', {
+          checklistItemId,
+          error: notifyErr.message,
+        });
+      }
+    }
 
     // Create audit log
     await auditLogModel.createAuditLog({
@@ -673,6 +727,7 @@ async function retryJiraSyncForIssue(issueId, actorId) {
 }
 
 module.exports = {
+  resolveIssue,
   reportIssue,
   listIssues,
   getIssueById,

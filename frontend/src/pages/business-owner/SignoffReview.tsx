@@ -3,6 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/utils/api";
 import { Loader2 } from "lucide-react";
+import { Notice } from "@/components/ui/notice";
 
 interface Signoff {
   id: string;
@@ -30,6 +31,7 @@ interface Signoff {
   decidedBy: string | null;
   decidedAt: string | null;
   rejectionReason: string | null;
+  cancelledReason?: string | null;
   createdAt: string;
   decider?: {
     id: string;
@@ -56,6 +58,7 @@ export function SignoffReview() {
   // Decision state
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [rejectionReason, setRejectionReason] = useState("");
+  const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -84,10 +87,11 @@ export function SignoffReview() {
     setSubmitting(true);
     try {
       await api.decideSignoff(signoff!.id, "approved");
-      alert("Sign-off approved successfully!");
+      setNotice({ tone: "success", text: "Sign-off approved. The checklist is now locked." });
       await fetchSignoff(); // Refresh to show updated status
     } catch (error: any) {
-      alert(`Failed to approve sign-off: ${error.message}`);
+      setNotice({ tone: "error", text: `Couldn't approve: ${error.message}` });
+      await fetchSignoff();
     } finally {
       setSubmitting(false);
     }
@@ -95,18 +99,18 @@ export function SignoffReview() {
 
   const handleReject = async () => {
     if (!rejectionReason.trim()) {
-      alert("Rejection reason is required");
+      setNotice({ tone: "error", text: "Add a reason so the project manager knows what to fix." });
       return;
     }
 
     setSubmitting(true);
     try {
       await api.decideSignoff(signoff!.id, "rejected", rejectionReason.trim());
-      alert("Sign-off rejected. The checklist has been set back to active status for rework.");
+      setNotice({ tone: "success", text: "Sign-off rejected. The checklist is back in testing for rework." });
       setShowRejectModal(false);
       await fetchSignoff(); // Refresh to show updated status
     } catch (error: any) {
-      alert(`Failed to reject sign-off: ${error.message}`);
+      setNotice({ tone: "error", text: `Couldn't reject: ${error.message}` });
     } finally {
       setSubmitting(false);
     }
@@ -151,6 +155,12 @@ export function SignoffReview() {
 
   return (
     <div className="p-6 max-w-6xl mx-auto space-y-6">
+        {notice && <Notice tone={notice.tone} onDismiss={() => setNotice(null)}>{notice.text}</Notice>}
+        {signoff.status === "draft" && signoff.cancelledReason && (
+          <Notice tone="error">
+            This sign-off was withdrawn: {signoff.cancelledReason}. A new summary will be generated once every item passes again.
+          </Notice>
+        )}
         <div className="dashboard-header">
           <div>
             <h1>UAT Sign-Off Review</h1>
