@@ -11,6 +11,7 @@ const {
   validateUpdateChecklistItem,
   validateAssignChecklistItem,
   validateUpdateChecklistItemStatus,
+  validateCreateChecklistItem,
 } = require('../middleware/checklistValidation');
 
 const router = express.Router();
@@ -54,14 +55,26 @@ router.patch(
 );
 
 /**
+ * POST /api/v1/checklists/:id/items
+ * Add a checklist item (project PM or admin)
+ */
+router.post(
+  '/checklists/:id/items',
+  authenticate,
+  requireRole('pm_ba', 'admin'),
+  validateCreateChecklistItem,
+  checklistController.addChecklistItem
+);
+
+/**
  * PATCH /api/v1/checklist-items/:id
- * Update checklist item
- * Role: pm_ba, admin (for draft editing), business_user (for assigned items)
+ * Edit item content (description, BRD reference, due date, group)
+ * Role: pm_ba, admin — testers update status via /status
  */
 router.patch(
   '/checklist-items/:id',
   authenticate,
-  requireRole('pm_ba', 'business_user', 'admin'),
+  requireRole('pm_ba', 'admin'),
   validateUpdateChecklistItem,
   checklistController.updateChecklistItem
 );

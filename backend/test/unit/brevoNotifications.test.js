@@ -12,6 +12,16 @@ jest.mock('../../src/config/brevo', () => ({
   verifyConnection: jest.fn().mockResolvedValue(true),
 }));
 jest.mock('../../src/models/notificationModel');
+// Sign-off lock and project membership are covered by integration tests
+jest.mock("../../src/services/checklistLock", () => ({
+  assertChecklistEditable: async () => {},
+  cancelSignoff: async () => null,
+}));
+jest.mock('../../src/models/projectModel', () => ({ isMember: async () => true }));
+jest.mock('../../src/services/projectAccess', () => ({
+  ...jest.requireActual('../../src/services/projectAccess'),
+  projectIdForChecklist: async () => 'project-1',
+}));
 jest.mock('../../src/models/userModel');
 jest.mock('../../src/models/checklistModel');
 jest.mock('../../src/models/checklistGroupModel');

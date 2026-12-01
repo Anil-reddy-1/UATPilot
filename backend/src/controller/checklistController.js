@@ -4,6 +4,7 @@
  */
 
 const checklistService = require("../services/checklistService");
+const access = require("../services/projectAccess");
 const response = require("../utils/response");
 
 /**
@@ -40,6 +41,7 @@ async function getChecklist(req, res, next) {
     const { id } = req.params;
     const user = req.user;
 
+    await access.assertAccessVia("projectIdForChecklist", id, user);
     const result = await checklistService.getChecklistWithItems(id, user);
 
     return response.success(res, {
@@ -60,6 +62,7 @@ async function updateChecklist(req, res, next) {
     const { id } = req.params;
     const updateFields = req.body;
     const actorId = req.user.id;
+    await access.assertAccessVia("projectIdForChecklist", id, req.user, { manage: true });
 
     const updatedChecklist = await checklistService.updateChecklist(
       id,
@@ -84,12 +87,12 @@ async function updateChecklistItem(req, res, next) {
   try {
     const { id } = req.params;
     const updateFields = req.body;
-    const actorId = req.user.id;
+    await access.assertAccessVia("projectIdForItem", id, req.user, { manage: true });
 
-    const updatedItem = await checklistService.updateChecklistItem(
+    const { item: updatedItem } = await checklistService.updateChecklistItem(
       id,
       updateFields,
-      actorId,
+      req.user,
     );
 
     return response.success(res, {
@@ -108,9 +111,9 @@ async function updateChecklistItem(req, res, next) {
 async function deleteChecklistItem(req, res, next) {
   try {
     const { id } = req.params;
-    const actorId = req.user.id;
+    await access.assertAccessVia("projectIdForItem", id, req.user, { manage: true });
 
-    await checklistService.deleteChecklistItem(id, actorId);
+    await checklistService.deleteChecklistItem(id, req.user);
 
     return response.success(res, {
       data: null,
@@ -131,6 +134,7 @@ async function assignChecklistItem(req, res, next) {
     const { id } = req.params;
     const { assigned_to } = req.body;
     const actorId = req.user.id;
+    await access.assertAccessVia("projectIdForItem", id, req.user, { manage: true });
 
     if (!assigned_to) {
       return response.error(res, {
@@ -139,11 +143,7 @@ async function assignChecklistItem(req, res, next) {
       });
     }
 
-    const updatedItem = await checklistService.assignChecklistItem(
-      id,
-      assigned_to,
-      actorId,
-    );
+    const updatedItem = await checklistService.assignChecklistItem(id, assigned_to, req.user);
 
     return response.success(res, {
       data: updatedItem,
@@ -164,6 +164,7 @@ async function updateChecklistItemStatus(req, res, next) {
     const { id } = req.params;
     const { status, comment, evidence_url } = req.body;
     const user = req.user;
+    await access.assertAccessVia("projectIdForItem", id, user);
 
     if (!status) {
       return response.error(res, {
@@ -196,6 +197,7 @@ async function getChecklistProgress(req, res, next) {
   try {
     const { id } = req.params;
 
+    await access.assertAccessVia("projectIdForChecklist", id, req.user);
     const progressData = await checklistService.getChecklistProgress(id);
 
     return response.success(res, {
@@ -240,16 +242,18 @@ async function getMyItems(req, res, next) {
  */
 async function getAllChecklists(req, res, next) {
   try {
-    const { page = 1, limit = 20, status, release_name } = req.query;
+    const { page = 1, limit = 20, status, release_name, project_id } = req.query;
 
     const filters = {};
     if (status) filters.status = status;
     if (release_name) filters.releaseName = release_name;
+    if (project_id) filters.projectId = project_id;
 
     const result = await checklistService.getAllChecklists({
       page: parseInt(page),
       limit: parseInt(limit),
       filters,
+      user: req.user,
     });
 
     return response.paginated(res, {
@@ -264,7 +268,23 @@ async function getAllChecklists(req, res, next) {
   }
 }
 
+/**
+ * POST /api/v1/checklists/:id/items
+ * Add a checklist item (project PM or admin)
+ */
+async function addChecklistItem(req, res, next) {
+  try {
+    const { id } = req.params;
+    await access.assertAccessVia("projectIdForChecklist", id, req.user, { manage: true });
+    const item = await checklistService.addChecklistItem(id, req.body, req.user);
+    return response.created(res, { data: item, message: "Checklist item added" });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 module.exports = {
+  addChecklistItem,
   generateChecklist,
   getChecklist,
   updateChecklist,

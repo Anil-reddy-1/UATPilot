@@ -8,6 +8,11 @@
 
 // Mock dependencies before requiring modules so mocks are applied
 jest.mock("../../src/models/checklistModel");
+// Sign-off lock and project membership are covered by integration tests
+jest.mock("../../src/services/checklistLock", () => ({
+  assertChecklistEditable: async () => {},
+  cancelSignoff: async () => null,
+}));
 jest.mock("../../src/models/auditLogModel");
 jest.mock("../../src/services/redisService", () => ({
   scheduleReminder: jest.fn().mockResolvedValue(undefined),
