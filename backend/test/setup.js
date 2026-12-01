@@ -5,6 +5,10 @@
 
 // Set test environment variables
 process.env.NODE_ENV = 'test';
+// Never touch the real Cloudinary account from tests (dotenv won't override these)
+process.env.CLOUDINARY_CLOUD_NAME = '';
+process.env.CLOUDINARY_API_KEY = '';
+process.env.CLOUDINARY_API_SECRET = '';
 if (process.env.TEST_DATABASE_URL) process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
 process.env.LOG_LEVEL = 'error'; // Reduce log noise during tests
 process.env.GEMINI_API_KEY = 'test-api-key';
