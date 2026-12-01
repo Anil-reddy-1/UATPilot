@@ -11,7 +11,7 @@
     "dev": "nodemon src/index.js",
     "test": "jest --coverage",
     "test:unit": "jest test/unit --coverage",
-    "test:integration": "jest test/integration --coverage",
+    "test:integration": "jest test/integration --runInBand",
     "test:watch": "jest --watch",
     "migrate:up": "node scripts/migrate.js up",
     "migrate:down": "node scripts/migrate.js down",

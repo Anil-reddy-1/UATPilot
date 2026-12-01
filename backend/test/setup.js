@@ -5,6 +5,7 @@
 
 // Set test environment variables
 process.env.NODE_ENV = 'test';
+if (process.env.TEST_DATABASE_URL) process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
 process.env.LOG_LEVEL = 'error'; // Reduce log noise during tests
 process.env.GEMINI_API_KEY = 'test-api-key';
 process.env.GEMINI_MODEL = 'gemini-test-model';
