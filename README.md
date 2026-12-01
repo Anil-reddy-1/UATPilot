@@ -128,6 +128,29 @@ UATPilot supports four distinct roles, each with specific responsibilities:
 
 ---
 
+## Projects & Access
+
+Every BRD belongs to a **project** (one client app).
+
+- **Who sees what:** a project is visible only to its **PM** (whoever created it), the testers and business owners the PM adds as **members**, and admins. Everyone else gets "not found" for its BRDs, checklists, issues, sign-offs, stats and audit entries.
+- **Membership:** removing a member unassigns their open items in that project and tells the PM. Only project members can be assigned items or added to groups.
+- **Changing PM:** only an admin can hand a project to another PM; the previous PM loses access.
+- **Existing data:** BRDs created before projects existed were placed in one "Unassigned — <uploader>" project per uploader. Open it and use **Move** on each BRD.
+
+### Checklist changes and sign-off
+
+- PMs can **add**, **edit** (description, BRD reference, due date, group) and **delete** items. Testers change only status, comment and evidence.
+- Editing an assigned item notifies the tester in-app at once and by **one combined email per 5 minutes**. A passed item goes back to "Not started" for retesting.
+- While a sign-off is **waiting for approval**, any change withdraws it (with the reason) and tells the business owners. Once **approved**, the checklist is locked.
+- Approval re-checks that every item passed and no issue is open. Only one sign-off can be in progress per checklist.
+- A PM can **resolve an issue manually** with a note (e.g. when Jira is down); failed Jira creations retry every 30 minutes.
+
+### File storage
+
+BRD files are stored privately in **Cloudinary** when `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` are set, otherwise on local disk under `backend/uploads/brds`.
+
+---
+
 ## Core Workflow
 
 UATPilot follows a structured workflow from BRD upload to business approval:
@@ -340,6 +363,20 @@ Complete API reference available in [backend/BRD_API_REFERENCE.md](./backend/BRD
 
 ### Key Endpoints
 
+#### Projects
+- `GET /api/v1/projects` - Projects you can see, with progress counts
+- `POST /api/v1/projects` - Create a project (PM/admin; you become its PM)
+- `GET /api/v1/projects/:id` - Project with BRDs grouped by release
+- `PATCH /api/v1/projects/:id` - Rename/describe (PM); `pm_id` (admin only)
+- `GET|POST /api/v1/projects/:id/members`, `DELETE /api/v1/projects/:id/members/:userId`
+- `PATCH /api/v1/brds/:id/project` - Move a BRD to another project
+
+#### Checklist items, groups, issues
+- `POST /api/v1/checklists/:id/items` - Add an item (PM)
+- `PATCH /api/v1/checklist-items/:id` - Edit item content (PM only)
+- `/api/v1/checklists/:id/groups`, `/api/v1/checklist-groups/*` - Groups
+- `PATCH /api/v1/issues/:id/status` - Resolve/close with `resolution_note` (PM)
+
 #### Authentication
 - `POST /api/users/sync` - Sync Firebase user to database
 - `GET /api/users/me` - Get current user profile
@@ -407,6 +444,16 @@ docker compose down
 ```
 
 ### Testing
+
+Integration tests need a real Postgres. With the dev stack running:
+
+```bash
+docker compose exec -T db createdb -U postgres uatpilot_test
+cd backend
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/uatpilot_test npm test
+```
+
+Frontend tests: `cd frontend && npx vitest --run`. On Windows, run them from an upper-case drive path (`E:\\...`); a lower-case `e:\\` path makes Vitest load twice and fail with "failed to find the current suite".
 
 ```bash
 # Run all tests

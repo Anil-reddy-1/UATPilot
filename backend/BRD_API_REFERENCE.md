@@ -292,9 +292,18 @@ No rate limiting is currently implemented. Consider adding rate limiting in prod
 
 ---
 
+## Projects
+
+Every BRD belongs to a project. `POST /api/v1/brds` requires a `project_id` field (multipart), and you must be that project's PM or an admin. `GET /api/v1/brds` returns only BRDs in projects you can see and accepts `?project_id=`; each BRD includes `projectId`, `projectName` and `checklistId`. Requests for a BRD in a project you can't see return **404**.
+
+`PATCH /api/v1/brds/:id/project` with `{ "project_id": "<uuid>" }` moves a BRD (you must manage both projects). Items assigned to testers who aren't members of the target project are unassigned; the response lists `unassignedItemIds`.
+
+---
+
 ## Storage
 
 ### File Storage Location
+When Cloudinary is configured (`CLOUDINARY_*` env vars), files are private raw assets under `uatpilot/brds/` and `storage_path` is `cloudinary:<public_id>`. Otherwise:
 ```
 backend/uploads/brds/
 ```
