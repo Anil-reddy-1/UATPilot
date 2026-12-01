@@ -22,13 +22,17 @@ dotenv.config();
 const app = express();
 
 // Middleware
-app.use(express.json());
+// Keep the raw bytes: webhook signatures are computed over the exact body
+app.use(express.json({ verify: (req, _res, buf) => { req.rawBody = buf; } }));
 app.use(cors());
 
 const requestLogger = require("./middleware/requestLogger");
 app.use(requestLogger);
 
 // Rate limiting middleware - applied to all API routes
+// Inbound webhooks: own limiter, mounted before the general per-IP limiter
+app.use("/api/v1/webhooks", require("./routes/webhook.routes.js"));
+
 const { generalApiLimiter } = require("./middleware/rateLimiter");
 app.use("/api/v1", generalApiLimiter); // General rate limit: 300 req/15min per IP
 
