@@ -45,6 +45,7 @@ function mapChecklistItemRow(row) {
     dueAt: row.due_at,
     completedAt: row.completed_at,
     remindedAt: row.reminded_at,
+    groupId: row.group_id,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     // Include assignee details if joined

@@ -152,3 +152,12 @@ test('updateChecklistItem returns a changed map with from/to for real changes on
   expect(item.description).toBe('New');
   expect(changed).toEqual({ description: { from: 'Item 1', to: 'New' } });
 });
+
+test('GET /checklists/:id includes the project id and each item group', async () => {
+  const g = (await pool.query(`INSERT INTO checklist_groups (checklist_id, name) VALUES ($1, 'G') RETURNING id`, [chain.checklist.id])).rows[0];
+  await pool.query('UPDATE checklist_items SET group_id = $1 WHERE id = $2', [g.id, chain.items[0].id]);
+  const res = await as(pm).get(`/api/v1/checklists/${chain.checklist.id}`);
+  expect(res.status).toBe(200);
+  expect(res.body.data.projectId).toBe(project.id);
+  expect(res.body.data.items.find((i) => i.id === chain.items[0].id).groupId).toBe(g.id);
+});

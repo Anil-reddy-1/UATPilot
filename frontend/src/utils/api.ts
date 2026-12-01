@@ -145,6 +145,25 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ status, comment, evidence_url }),
     }),
+  addChecklistItem: (
+    checklistId: string,
+    body: { description: string; sourceAcReference?: string; dueAt?: string; groupId?: string; assignedTo?: string }
+  ) => fetchWithAuth(`/api/v1/checklists/${checklistId}/items`, { method: "POST", body: JSON.stringify(body) }),
+
+  // Checklist groups
+  getChecklistGroups: (checklistId: string) => fetchWithAuth(`/api/v1/checklists/${checklistId}/groups`),
+  createChecklistGroup: (checklistId: string, body: { name: string; description?: string }) =>
+    fetchWithAuth(`/api/v1/checklists/${checklistId}/groups`, { method: "POST", body: JSON.stringify(body) }),
+  updateChecklistGroup: (groupId: string, body: { name?: string; description?: string }) =>
+    fetchWithAuth(`/api/v1/checklist-groups/${groupId}`, { method: "PATCH", body: JSON.stringify(body) }),
+  deleteChecklistGroup: (groupId: string) => fetchWithAuth(`/api/v1/checklist-groups/${groupId}`, { method: "DELETE" }),
+  assignUserToGroup: (groupId: string, userId: string) =>
+    fetchWithAuth(`/api/v1/checklist-groups/${groupId}/assign-user`, { method: "POST", body: JSON.stringify({ user_id: userId }) }),
+  removeUserFromGroup: (groupId: string, userId: string) =>
+    fetchWithAuth(`/api/v1/checklist-groups/${groupId}/users/${userId}`, { method: "DELETE" }),
+  bulkAssignGroup: (groupId: string) =>
+    fetchWithAuth(`/api/v1/checklist-groups/${groupId}/bulk-assign`, { method: "POST", body: JSON.stringify({}) }),
+
   getChecklistProgress: (id: string) => fetchWithAuth(`/api/v1/checklists/${id}/progress`),
   
   // My Items endpoint for business users
@@ -208,6 +227,9 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ text })
     }),
+  resolveIssue: (id: string, body: { status: "resolved" | "closed"; resolution_note: string }) =>
+    fetchWithAuth(`/api/v1/issues/${id}/status`, { method: "PATCH", body: JSON.stringify(body) }),
+  retryJiraSync: (id: string) => fetchWithAuth(`/api/v1/issues/${id}/retry-jira-sync`, { method: "POST" }),
   getIssue: (id: string) => fetchWithAuth(`/api/v1/issues/${id}`),
   getChecklistItemIssues: (checklistItemId: string) =>
     fetchWithAuth(`/api/v1/checklist-items/${checklistItemId}/issues`),

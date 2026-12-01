@@ -41,8 +41,8 @@ async function getChecklist(req, res, next) {
     const { id } = req.params;
     const user = req.user;
 
-    await access.assertAccessVia("projectIdForChecklist", id, user);
-    const result = await checklistService.getChecklistWithItems(id, user);
+    const projectId = await access.assertAccessVia("projectIdForChecklist", id, user);
+    const result = { ...(await checklistService.getChecklistWithItems(id, user)), projectId };
 
     return response.success(res, {
       data: result,

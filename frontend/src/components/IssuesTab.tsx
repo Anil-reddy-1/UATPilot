@@ -5,6 +5,9 @@
  */
 
 import { useState, useEffect } from "react";
+import { Notice } from "@/components/ui/notice";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { api } from "../utils/api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -50,6 +53,7 @@ interface Issue {
   jiraStatus: string | null;
   jiraSyncStatus: "success" | "failed" | "pending" | null;
   status: "open" | "assigned" | "resolved" | "closed";
+  resolutionNote?: string | null;
   createdAt: string;
   updatedAt: string;
   reporter: {
@@ -93,6 +97,40 @@ export function IssuesTab() {
   
   // Filters
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [resolving, setResolving] = useState<Issue | null>(null);
+  const [resolution, setResolution] = useState<{ status: "resolved" | "closed"; note: string }>({ status: "resolved", note: "" });
+  const [actionBusy, setActionBusy] = useState<string | null>(null);
+  const [actionNotice, setActionNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+
+  const submitResolution = async () => {
+    if (!resolving || !resolution.note.trim()) return;
+    setActionBusy(resolving.id);
+    try {
+      await api.resolveIssue(resolving.id, { status: resolution.status, resolution_note: resolution.note.trim() });
+      setActionNotice({ tone: "success", text: "Issue updated. If it was the item's last open issue, the tester has been asked to retest." });
+      setResolving(null);
+      setResolution({ status: "resolved", note: "" });
+      fetchIssues();
+    } catch (err: any) {
+      setActionNotice({ tone: "error", text: err.message || "Couldn't update the issue." });
+    } finally {
+      setActionBusy(null);
+    }
+  };
+
+  const retryJira = async (issue: Issue) => {
+    setActionBusy(issue.id);
+    try {
+      const res = await api.retryJiraSync(issue.id);
+      const key = res.data?.jiraIssueKey || res.data?.issue?.jiraIssueKey;
+      setActionNotice({ tone: "success", text: key ? `Synced to Jira as ${key}.` : "Already synced to Jira." });
+      fetchIssues();
+    } catch (err: any) {
+      setActionNotice({ tone: "error", text: `${err.message || "Jira sync failed"}. You can resolve the issue manually instead.` });
+    } finally {
+      setActionBusy(null);
+    }
+  };
   const [severityFilter, setSeverityFilter] = useState<string>("all");
 
   useEffect(() => {
@@ -241,6 +279,10 @@ export function IssuesTab() {
             />
           )}
 
+          {actionNotice && (
+            <Notice tone={actionNotice.tone} onDismiss={() => setActionNotice(null)}>{actionNotice.text}</Notice>
+          )}
+
           {/* Issues Table */}
           {!loading && !error && issues.length > 0 && (
             <>
@@ -256,6 +298,7 @@ export function IssuesTab() {
                     <DataTableHead hideOnMobile>Sync</DataTableHead>
                     <DataTableHead hideOnMobile>Reported By</DataTableHead>
                     <DataTableHead hideOnMobile>Created</DataTableHead>
+                    <DataTableHead>Actions</DataTableHead>
                   </tr>
                 </DataTableHeader>
                 <DataTableBody>
@@ -360,6 +403,22 @@ export function IssuesTab() {
                         <DataTableCell className="text-xs text-muted-foreground whitespace-nowrap" hideOnMobile>
                           {formatDate(issue.createdAt)}
                         </DataTableCell>
+                        <DataTableCell>
+                          {["open", "assigned"].includes(issue.status) ? (
+                            <div className="flex flex-col gap-1.5">
+                              <Button size="sm" variant="outline" onClick={() => setResolving(issue)} disabled={actionBusy === issue.id}>
+                                Resolve
+                              </Button>
+                              {issue.jiraSyncStatus === "failed" && (
+                                <Button size="sm" variant="ghost" onClick={() => retryJira(issue)} disabled={actionBusy === issue.id}>
+                                  Retry Jira
+                                </Button>
+                              )}
+                            </div>
+                          ) : issue.resolutionNote ? (
+                            <span className="text-xs text-muted-foreground line-clamp-2" title={issue.resolutionNote}>{issue.resolutionNote}</span>
+                          ) : null}
+                        </DataTableCell>
                       </DataTableRow>
                     );
                   })}
@@ -391,6 +450,44 @@ export function IssuesTab() {
           )}
         </CardContent>
       </Card>
+
+      <Dialog open={Boolean(resolving)} onOpenChange={(o) => !o && setResolving(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Resolve issue</DialogTitle>
+            <DialogDescription>
+              Use this when the fix is confirmed outside Jira, or Jira isn't available. The note is kept in the audit trail{resolving?.jiraIssueKey ? ` and added to ${resolving.jiraIssueKey}` : ""}.
+            </DialogDescription>
+          </DialogHeader>
+          {resolving && <p className="text-sm rounded-md bg-muted px-3 py-2">{resolving.description}</p>}
+          <div className="space-y-2">
+            <Label>Outcome</Label>
+            <Select value={resolution.status} onValueChange={(v) => setResolution({ ...resolution, status: v as "resolved" | "closed" })}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="resolved">Fixed</SelectItem>
+                <SelectItem value="closed">Closed without a fix</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="resolution-note">What happened?</Label>
+            <Textarea
+              id="resolution-note"
+              rows={3}
+              placeholder="Fixed in build 42, verified on staging."
+              value={resolution.note}
+              onChange={(e) => setResolution({ ...resolution, note: e.target.value })}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setResolving(null)}>Cancel</Button>
+            <Button onClick={submitResolution} disabled={!resolution.note.trim() || actionBusy === resolving?.id}>
+              Save outcome
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
