@@ -37,7 +37,7 @@ async function getAuditLogs(req, res, next) {
       limit: req.query.limit,
     };
 
-    const result = await auditLogService.queryAuditLogs(filters);
+    const result = await auditLogService.queryAuditLogs(filters, req.user);
 
     return response.paginated(res, {
       data: result.logs,
@@ -61,7 +61,7 @@ async function getEntityAuditTrail(req, res, next) {
     const { entity_type, entity_id } = req.params;
     const limit = req.query.limit ? parseInt(req.query.limit, 10) : 100;
 
-    const logs = await auditLogService.getEntityAuditTrail(entity_type, entity_id, limit);
+    const logs = await auditLogService.getEntityAuditTrail(entity_type, entity_id, limit, req.user);
 
     return response.success(res, {
       data: logs,
@@ -115,7 +115,7 @@ async function getAvailableEntityTypes(req, res, next) {
  */
 async function getAvailableBrds(req, res, next) {
   try {
-    const brds = await auditLogService.getAvailableBrds();
+    const brds = await auditLogService.getAvailableBrds(req.user);
 
     return response.success(res, {
       data: brds,

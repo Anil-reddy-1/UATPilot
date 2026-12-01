@@ -9,6 +9,7 @@
 const auditLogModel = require('../models/auditLogModel');
 const { BadRequestError } = require('../utils/error');
 const logger = require('../utils/logger');
+const projectAccess = require('./projectAccess');
 
 /**
  * Query audit logs with filters and pagination
@@ -29,7 +30,7 @@ const logger = require('../utils/logger');
  * @param {number} [filters.limit] - Items per page
  * @returns {Promise<Object>} Paginated audit logs with actor details
  */
-async function queryAuditLogs(filters) {
+async function queryAuditLogs(filters, user = null) {
   // Validate date range if provided
   if (filters.start_date && filters.end_date) {
     const startDate = new Date(filters.start_date);
@@ -65,6 +66,9 @@ async function queryAuditLogs(filters) {
     endDate: filters.end_date,
     page: filters.page,
     limit: filters.limit,
+    scope: user
+      ? (i) => projectAccess.scopeSqlExpr(user, projectAccess.AUDIT_PROJECT_ID_SQL, i)
+      : null,
   });
 
   logger.info('Audit logs queried', {
@@ -85,10 +89,11 @@ async function queryAuditLogs(filters) {
  * @param {number} [limit=100] - Max number of logs to return
  * @returns {Promise<Array>} Audit logs for the entity
  */
-async function getEntityAuditTrail(entityType, entityId, limit = 100) {
+async function getEntityAuditTrail(entityType, entityId, limit = 100, user = null) {
   if (!entityType || !entityId) {
     throw new BadRequestError('entity_type and entity_id are required');
   }
+  if (user) await projectAccess.assertEntityAccess(user, entityType, entityId);
 
   const logs = await auditLogModel.findAuditLogsByEntity(entityType, entityId, limit);
 
@@ -145,17 +150,19 @@ async function getAvailableEntityTypes() {
  * 
  * @returns {Promise<Array<Object>>} BRDs with id, title, release_name
  */
-async function getAvailableBrds() {
+async function getAvailableBrds(user = null) {
   const pool = require('../config/db');
-  
+  const { clause, params } = user ? projectAccess.scopeSql(user, 'brds', 1) : { clause: 'TRUE', params: [] };
+
   const query = `
     SELECT id, title, release_name, created_at
     FROM brds
+    WHERE ${clause}
     ORDER BY created_at DESC
     LIMIT 100;
   `;
-  
-  const result = await pool.query(query);
+
+  const result = await pool.query(query, params);
   return result.rows.map(row => ({
     id: row.id,
     title: row.title,

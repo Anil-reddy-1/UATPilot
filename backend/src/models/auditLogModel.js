@@ -96,6 +96,7 @@ async function findAuditLogs(filters = {}) {
     endDate,
     page = 1,
     limit = 50,
+    scope = null,
   } = filters;
 
   // Validate pagination params
@@ -148,6 +149,13 @@ async function findAuditLogs(filters = {}) {
     )`);
     queryParams.push(brdId);
     paramIndex++;
+  }
+
+  if (scope) {
+    const s = scope(paramIndex);
+    whereClauses.push(`(${s.clause})`);
+    queryParams.push(...s.params);
+    paramIndex += s.params.length;
   }
 
   if (entityType) {
