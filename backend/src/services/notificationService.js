@@ -45,44 +45,43 @@ async function markAllNotificationsAsRead(userId) {
 /**
  * Resolve unique coordinator user records (actor + BRD uploader, falling back to pm_ba).
  */
-async function resolveCoordinators({ actorId = null, brdUploadedBy = null } = {}) {
-  const seen = new Map();
-
-  const tryAddUser = async (userId, allowedRoles = ['pm_ba', 'admin']) => {
-    if (!userId || seen.has(userId)) return;
-    try {
-      const user = await userModel.findUserById(userId);
-      if (user && user.email && allowedRoles.includes(user.role)) {
-        seen.set(user.id, user);
-      }
-    } catch (err) {
-      logger.warn('Failed to resolve coordinator user', { userId, error: err.message });
-    }
-  };
-
-  await tryAddUser(actorId);
-  await tryAddUser(brdUploadedBy);
-
-  if (seen.size === 0) {
-    try {
-      const res = await pool.query(
-        "SELECT * FROM users WHERE role = 'pm_ba' ORDER BY created_at ASC LIMIT 1;"
-      );
-      if (res.rows[0]) {
-        const u = res.rows[0];
-        seen.set(u.id, {
-          id: u.id,
-          email: u.email,
-          displayName: u.display_name,
-          role: u.role,
-        });
-      }
-    } catch (err) {
-      logger.warn('Failed to query fallback pm_ba coordinator', { error: err.message });
-    }
+async function resolveProjectId({ projectId = null, brd = null, checklistId = null } = {}) {
+  if (projectId) return projectId;
+  const access = require('./projectAccess');
+  if (brd && brd.projectId) return brd.projectId;
+  if (brd && brd.id) {
+    const id = await access.projectIdForBrd(brd.id);
+    if (id) return id;
   }
+  if (checklistId) return access.projectIdForChecklist(checklistId);
+  return null;
+}
 
-  return Array.from(seen.values());
+const toRecipient = (u) => ({ id: u.id, email: u.email, displayName: u.display_name, role: u.role });
+
+/**
+ * Coordinator for a project = its PM. Falls back to all admins when the PM
+ * can't be emailed or the project can't be resolved.
+ */
+async function resolveCoordinators({ projectId = null, brd = null, checklistId = null } = {}) {
+  try {
+    const pid = await resolveProjectId({ projectId, brd, checklistId });
+    if (pid) {
+      const res = await pool.query(
+        `SELECT u.* FROM projects p JOIN users u ON u.id = p.pm_id WHERE p.id = $1`,
+        [pid]
+      );
+      const pmUser = res.rows[0];
+      if (pmUser && pmUser.email) return [toRecipient(pmUser)];
+    }
+    const admins = await pool.query(
+      `SELECT * FROM users WHERE role = 'admin' AND email IS NOT NULL AND email <> '' ORDER BY created_at ASC`
+    );
+    return admins.rows.map(toRecipient);
+  } catch (err) {
+    logger.warn('Failed to resolve coordinators', { error: err.message });
+    return [];
+  }
 }
 
 /**
@@ -268,10 +267,7 @@ async function notifyAssignment({
     });
 
     // B. Confirmation Email to Coordinator(s)
-    const coordinators = await resolveCoordinators({
-      actorId,
-      brdUploadedBy: brd?.uploadedBy,
-    });
+    const coordinators = await resolveCoordinators({ brd, checklistId });
 
     for (const coordinator of coordinators) {
       await dispatchNotificationAndEmail({
@@ -364,7 +360,7 @@ async function notifyFinalDayUrgentEscalation({
     },
   });
 
-  const coordinators = await resolveCoordinators({ brdUploadedBy });
+  const coordinators = await resolveCoordinators({ checklistId });
   const coordinatorResults = [];
   for (const coordinator of coordinators) {
     const res = await dispatchNotificationAndEmail({
@@ -397,7 +393,7 @@ async function notifyIssueReported({ issue, checklistItem, checklist, brd, repor
   try {
     const { projectName } = await resolveChecklistAndBrd(checklist?.id, checklist, brd);
     const fullBrd = brd?.uploadedBy ? brd : checklist?.brdId ? await brdModel.findBrdById(checklist.brdId) : brd;
-    const coordinators = await resolveCoordinators({ brdUploadedBy: fullBrd?.uploadedBy });
+    const coordinators = await resolveCoordinators({ brd: fullBrd, checklistId: checklist?.id });
     const issueUrl = `${config.clientUrl}/dashboard/pm-ba/progress`;
 
     for (const coordinator of coordinators) {
@@ -438,7 +434,7 @@ async function notifyJiraTicketCreated({ issue, checklistItem, checklist, brd, r
   try {
     const { projectName } = await resolveChecklistAndBrd(checklist?.id, checklist, brd);
     const fullBrd = brd?.uploadedBy ? brd : checklist?.brdId ? await brdModel.findBrdById(checklist.brdId) : brd;
-    const coordinators = await resolveCoordinators({ brdUploadedBy: fullBrd?.uploadedBy });
+    const coordinators = await resolveCoordinators({ brd: fullBrd, checklistId: checklist?.id });
 
     const jiraBaseUrl = (config.jira?.baseUrl || '').replace(/\/+$/, '');
     const jiraIssueUrl = jiraBaseUrl ? `${jiraBaseUrl}/browse/${issue.jiraIssueKey}` : issue.jiraIssueKey;
@@ -489,7 +485,7 @@ async function notifyJiraCreationFailed({ issue, checklistItem, checklist, brd, 
   try {
     const { projectName } = await resolveChecklistAndBrd(checklist?.id, checklist, brd);
     const fullBrd = brd?.uploadedBy ? brd : checklist?.brdId ? await brdModel.findBrdById(checklist.brdId) : brd;
-    const coordinators = await resolveCoordinators({ brdUploadedBy: fullBrd?.uploadedBy });
+    const coordinators = await resolveCoordinators({ brd: fullBrd, checklistId: checklist?.id });
     const issueUrl = `${config.clientUrl}/dashboard/pm-ba/progress`;
 
     for (const coordinator of coordinators) {
@@ -564,11 +560,10 @@ async function notifyIssueResolvedForRetesting({ issue, checklistItem, checklist
 async function notifySignoffReady({ signoff, checklist, brd = null, completionStats, actorId = null }) {
   try {
     const { projectName, brd: resolvedBrd } = await resolveChecklistAndBrd(checklist?.id, checklist, brd);
-    const coordinators = await resolveCoordinators({
-      actorId,
-      brdUploadedBy: resolvedBrd?.uploadedBy,
+    const coordinators = await resolveCoordinators({ brd: resolvedBrd, checklistId: checklist?.id });
+    const businessOwners = await resolveBusinessOwners({
+      projectId: await resolveProjectId({ brd: resolvedBrd, checklistId: checklist?.id }),
     });
-    const businessOwners = await resolveBusinessOwners();
 
     const recipients = new Map();
     for (const owner of businessOwners) {
@@ -621,7 +616,10 @@ async function notifySignoffDecision({ signoff, checklist, brd = null, decider, 
       checklist,
       brd
     );
-    const coordinators = await resolveCoordinators({ brdUploadedBy: resolvedBrd?.uploadedBy });
+    const coordinators = await resolveCoordinators({
+      brd: resolvedBrd,
+      checklistId: signoff?.checklistId || checklist?.id,
+    });
     const signoffUrl = `${config.clientUrl}/dashboard/pm-ba/signoff/${signoff.id}`;
 
     for (const coordinator of coordinators) {
@@ -676,6 +674,8 @@ async function notifySignoffCancelled({ signoffId, checklistId, reason }) {
 }
 
 module.exports = {
+  resolveCoordinators,
+  dispatchNotificationAndEmail,
   notifySignoffCancelled,
   resolveBusinessOwners,
   createNotification,

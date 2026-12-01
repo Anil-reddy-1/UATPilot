@@ -41,6 +41,8 @@ const KEY_PREFIX = {
   SESSION: 'session:token:',
   REMINDERS: 'reminders:pending',
   GEMINI: 'gemini:checklist:',
+  ITEM_UPDATE: 'itemupdate:',
+  ITEM_UPDATE_DUE: 'itemupdates:due',
 };
 
 /**
@@ -622,7 +624,67 @@ async function healthCheck() {
 // EXPORTS
 // ========================================
 
+/**
+ * Coalescing store for "checklist item updated" emails.
+ * One JSON payload per (item, assignee); a sorted set holds when each window closes.
+ */
+async function getItemUpdatePending(itemId, assigneeId) {
+  if (!isRedisAvailable()) return null;
+  try {
+    const raw = await redisClient.get(`${KEY_PREFIX.ITEM_UPDATE}${itemId}:${assigneeId}`);
+    return raw ? JSON.parse(raw) : null;
+  } catch (error) {
+    logger.warn('Redis: Failed to read pending item update', { itemId, error: error.message });
+    return null;
+  }
+}
+
+/**
+ * Store the merged payload. The window's close time is set on first write only.
+ * @returns {Promise<boolean>} false when Redis is unavailable (caller sends now)
+ */
+async function setItemUpdatePending(itemId, assigneeId, payload, windowSec = 300) {
+  if (!isRedisAvailable()) return false;
+  try {
+    const member = `${itemId}:${assigneeId}`;
+    await redisClient.set(`${KEY_PREFIX.ITEM_UPDATE}${member}`, JSON.stringify(payload), { EX: windowSec * 4 });
+    await redisClient.zAdd(KEY_PREFIX.ITEM_UPDATE_DUE, { score: Date.now() + windowSec * 1000, value: member }, { NX: true });
+    return true;
+  } catch (error) {
+    logger.warn('Redis: Failed to queue item update', { itemId, error: error.message });
+    return false;
+  }
+}
+
+/**
+ * Remove and return every payload whose window has closed.
+ */
+async function popDueItemUpdates(nowMs = Date.now()) {
+  if (!isRedisAvailable()) return [];
+  try {
+    const members = await redisClient.zRangeByScore(KEY_PREFIX.ITEM_UPDATE_DUE, 0, nowMs);
+    const due = [];
+    for (const member of members) {
+      const removed = await redisClient.zRem(KEY_PREFIX.ITEM_UPDATE_DUE, member);
+      if (!removed) continue; // another worker took it
+      const key = `${KEY_PREFIX.ITEM_UPDATE}${member}`;
+      const raw = await redisClient.get(key);
+      await redisClient.del(key);
+      if (!raw) continue;
+      const [itemId, assigneeId] = member.split(':');
+      due.push({ itemId, assigneeId, payload: JSON.parse(raw) });
+    }
+    return due;
+  } catch (error) {
+    logger.warn('Redis: Failed to pop due item updates', { error: error.message });
+    return [];
+  }
+}
+
 module.exports = {
+  getItemUpdatePending,
+  setItemUpdatePending,
+  popDueItemUpdates,
   // Initialization
   initializeRedis,
   disconnectRedis,

@@ -355,6 +355,17 @@ async function updateChecklistItem(itemId, updateFields, user) {
 
   logger.info("Checklist item updated", { itemId, actorId });
 
+  try {
+    await require("./itemUpdateNotifier").onItemEdited({
+      item: updatedItem,
+      previousItem: existingItem,
+      changed,
+      editor: user,
+    });
+  } catch (notifyErr) {
+    logger.error("Item-updated notification failed (non-blocking)", { itemId, error: notifyErr.message });
+  }
+
   return { item: updatedItem, changed, previousItem: existingItem };
 }
 

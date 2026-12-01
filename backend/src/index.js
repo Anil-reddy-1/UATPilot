@@ -26,6 +26,13 @@ app.listen(port, async () => {
     logger.error("Reminder worker failed to start", { error: error.message });
   }
 
+  // Flush coalesced "item updated" emails whose 5-minute window has closed
+  setInterval(() => {
+    require("./services/itemUpdateNotifier").flushDue().catch((error) =>
+      logger.error("Item update flush failed", { error: error.message })
+    );
+  }, 60 * 1000);
+
   // Start issue monitor worker (FR-008)
   try {
     issueMonitorService.startIssueMonitor();
