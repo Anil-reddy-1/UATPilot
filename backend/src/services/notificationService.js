@@ -88,7 +88,29 @@ async function resolveCoordinators({ actorId = null, brdUploadedBy = null } = {}
 /**
  * Resolve all Business Owner user records.
  */
-async function resolveBusinessOwners() {
+async function resolveBusinessOwners({ projectId = null } = {}) {
+  if (projectId) {
+    try {
+      const res = await pool.query(
+        `SELECT u.* FROM project_members m JOIN users u ON u.id = m.user_id
+         WHERE m.project_id = $1 AND u.role = 'business_owner' ORDER BY u.created_at ASC`,
+        [projectId]
+      );
+      if (res.rows.length > 0) {
+        return res.rows.map((u) => ({ id: u.id, email: u.email, displayName: u.display_name, role: u.role }));
+      }
+      // Fallback: admins + the project's PM
+      const fb = await pool.query(
+        `SELECT u.* FROM users u WHERE u.role = 'admin'
+         UNION SELECT u.* FROM users u JOIN projects p ON p.pm_id = u.id WHERE p.id = $1`,
+        [projectId]
+      );
+      return fb.rows.map((u) => ({ id: u.id, email: u.email, displayName: u.display_name, role: u.role }));
+    } catch (err) {
+      logger.warn('Failed to resolve project business owners', { projectId, error: err.message });
+      return [];
+    }
+  }
   try {
     const res = await pool.query(
       "SELECT * FROM users WHERE role = 'business_owner' ORDER BY created_at ASC;"
@@ -629,7 +651,33 @@ async function notifySignoffDecision({ signoff, checklist, brd = null, decider, 
   }
 }
 
+/**
+ * Sign-off withdrawn (ready → draft) because the checklist changed.
+ */
+async function notifySignoffCancelled({ signoffId, checklistId, reason }) {
+  try {
+    const { projectName } = await resolveChecklistAndBrd(checklistId);
+    const projectId = await require('./projectAccess').projectIdForChecklist(checklistId);
+    const owners = await resolveBusinessOwners({ projectId });
+    for (const owner of owners) {
+      await dispatchNotificationAndEmail({
+        user: owner,
+        type: EMAIL_TYPES.SIGNOFF_CANCELLED,
+        title: `Sign-Off Withdrawn: ${projectName}`,
+        relatedEntityType: 'signoff',
+        relatedEntityId: signoffId,
+        idempotencyKey: `signoff_cancelled:${signoffId}:${Date.now()}:${owner.id}`,
+        data: { projectName, reason },
+      });
+    }
+  } catch (error) {
+    logger.error('notifySignoffCancelled failed (non-blocking)', { signoffId, error: error.message });
+  }
+}
+
 module.exports = {
+  notifySignoffCancelled,
+  resolveBusinessOwners,
   createNotification,
   getNotificationsByUser,
   markNotificationAsRead,

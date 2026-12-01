@@ -173,6 +173,14 @@ async function generateSignoffSummary(checklistId, actorId) {
     );
   }
 
+  // A4: at most one open (draft/ready) sign-off per checklist.
+  const existingSignoffs = await signoffModel.findSignoffsByChecklistId(checklistId);
+  const existingReady = existingSignoffs.find((s) => s.status === "ready");
+  if (existingReady) {
+    return withChecklist(existingReady, checklist);
+  }
+  const existingDraft = existingSignoffs.find((s) => s.status === "draft");
+
   logger.info("Signoff generation initiated", {
     checklistId,
     releaseName: checklist.releaseName,
@@ -262,14 +270,35 @@ All checklist items have been completed and all issues have been resolved. There
   }
 
   // ===== STORE SIGNOFF =====
-  const signoff = await signoffModel.createSignoff({
-    checklistId,
-    generatedByModel: modelName,
-    summaryText,
-    completionStats: validation.completionStats,
-    issueStats: validation.issueStats,
-    status: "ready", // Ready for business_owner approval
-  });
+  let signoff;
+  try {
+    signoff = existingDraft
+      ? await signoffModel.updateSignoff(existingDraft.id, {
+          generatedByModel: modelName,
+          summaryText,
+          completionStats: validation.completionStats,
+          issueStats: validation.issueStats,
+          status: "ready",
+          cancelledReason: null,
+        })
+      : await signoffModel.createSignoff({
+          checklistId,
+          generatedByModel: modelName,
+          summaryText,
+          completionStats: validation.completionStats,
+          issueStats: validation.issueStats,
+          status: "ready", // Ready for business_owner approval
+        });
+  } catch (err) {
+    if (err.code === "23505") {
+      // Lost a race with a concurrent generation: return the winner.
+      const winner = (await signoffModel.findSignoffsByChecklistId(checklistId)).find((s) =>
+        ["ready", "draft"].includes(s.status),
+      );
+      if (winner) return withChecklist(winner, checklist);
+    }
+    throw err;
+  }
 
   // ===== AUDIT LOG =====
   await auditLogModel.createAuditLog({
@@ -326,6 +355,17 @@ All checklist items have been completed and all issues have been resolved. There
  * @returns {Promise<object>} Signoff with related data
  * @throws {NotFoundError} If signoff doesn't exist
  */
+function withChecklist(signoff, checklist) {
+  return {
+    ...signoff,
+    checklist: {
+      id: checklist.id,
+      releaseName: checklist.releaseName,
+      brdId: checklist.brdId,
+    },
+  };
+}
+
 async function getSignoffById(signoffId) {
   const signoff = await signoffModel.findSignoffById(signoffId);
   if (!signoff) {
@@ -419,6 +459,21 @@ async function approveOrRejectSignoff(
   });
 
   // Update signoff with decision
+  // A3: re-check readiness at approval time
+  if (decision === "approved") {
+    const recheck = await validateChecklistReadyForSignoff(signoff.checklistId);
+    if (!recheck.valid) {
+      await require("./checklistLock").cancelSignoff(signoffId, {
+        actor: { id: deciderId },
+        reason: "Checklist changed since sign-off was generated",
+      });
+      throw new ConflictError(
+        `Cannot approve: ${recheck.errors.join("; ")}`,
+        { errors: recheck.errors, completionStats: recheck.completionStats, issueStats: recheck.issueStats },
+      );
+    }
+  }
+
   const updateFields = {
     status: decision,
     decidedBy: deciderId,
@@ -437,6 +492,11 @@ async function approveOrRejectSignoff(
   // On REJECTION: Roll back checklist status to 'active' (needs rework)
   // This signals to pm_ba that the checklist needs attention
   // We reuse the 'active' enum value rather than adding a new one
+  // A5: approval locks the checklist
+  if (decision === "approved") {
+    await checklistModel.updateChecklist(signoff.checklistId, { status: "archived" });
+  }
+
   if (decision === "rejected") {
     await checklistModel.updateChecklist(signoff.checklistId, {
       status: "active",
@@ -497,9 +557,10 @@ async function approveOrRejectSignoff(
  * @param {Object} options.filters - Filter object (status, checklistId)
  * @returns {Promise<Object>} Paginated signoffs
  */
-async function getAllSignoffs({ page = 1, limit = 20, filters = {} }) {
-  const signoffs = await signoffModel.findAllSignoffs({ page, limit, filters });
-  const totalCount = await signoffModel.countSignoffs(filters);
+async function getAllSignoffs({ page = 1, limit = 20, filters = {}, user = null }) {
+  const scope = user ? (i) => require("./projectAccess").scopeSql(user, "brds", i) : null;
+  const signoffs = await signoffModel.findAllSignoffs({ page, limit, filters, scope });
+  const totalCount = await signoffModel.countSignoffs(filters, scope);
 
   const totalPages = Math.ceil(totalCount / limit);
 

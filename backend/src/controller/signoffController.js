@@ -5,6 +5,7 @@
  */
 
 const signoffService = require('../services/signoffService');
+const access = require('../services/projectAccess');
 const response = require('../utils/response');
 
 /**
@@ -18,6 +19,7 @@ async function generateSignoff(req, res, next) {
   try {
     const { id: checklistId } = req.params;
     const actorId = req.user.id;
+    await access.assertAccessVia('projectIdForChecklist', checklistId, req.user, { manage: true });
 
     const signoff = await signoffService.generateSignoffSummary(checklistId, actorId);
 
@@ -39,6 +41,7 @@ async function getSignoff(req, res, next) {
   try {
     const { id } = req.params;
 
+    await access.assertAccessVia('projectIdForSignoff', id, req.user);
     const signoff = await signoffService.getSignoffById(id);
 
     return response.success(res, {
@@ -63,6 +66,7 @@ async function decideSignoff(req, res, next) {
     const { id: signoffId } = req.params;
     const { decision, rejection_reason } = req.body;
     const deciderId = req.user.id;
+    await access.assertAccessVia('projectIdForSignoff', req.params.id, req.user);
     const deciderRole = req.user.role;
 
     // Validate request body
@@ -100,9 +104,10 @@ async function decideSignoff(req, res, next) {
  */
 async function getAllSignoffs(req, res, next) {
   try {
-    const { page = 1, limit = 20, status, checklistId } = req.query;
+    const { page = 1, limit = 20, status, checklistId, project_id: projectId } = req.query;
 
     const filters = {};
+    if (projectId) filters.projectId = projectId;
     if (status) filters.status = status;
     if (checklistId) filters.checklistId = checklistId;
 
@@ -110,6 +115,7 @@ async function getAllSignoffs(req, res, next) {
       page: parseInt(page),
       limit: parseInt(limit),
       filters,
+      user: req.user,
     });
 
     return response.paginated(res, {

@@ -728,10 +728,11 @@ async function checkAndAutoGenerateSignoff(checklistId, actorId) {
 
     // Check if signoff already exists for this checklist
     const existingSignoffs = await signoffModel.findSignoffsByChecklistId(checklistId);
-    if (existingSignoffs && existingSignoffs.length > 0) {
+    const blocking = (existingSignoffs || []).filter((s) => ["ready", "approved"].includes(s.status));
+    if (blocking.length > 0) {
       logger.debug("Signoff already exists for checklist, skipping auto-generation", {
         checklistId,
-        existingSignoffId: existingSignoffs[0].id,
+        existingSignoffId: blocking[0].id,
       });
       return;
     }

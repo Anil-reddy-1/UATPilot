@@ -18,6 +18,7 @@ const EMAIL_TYPES = {
   RETESTING_REQUIRED: 'retesting_required',
   SIGNOFF_READY: 'signoff_ready',
   SIGNOFF_DECISION: 'signoff_decision',
+  SIGNOFF_CANCELLED: 'signoff_cancelled',
 };
 
 const CATEGORY_THEMES = {
@@ -678,6 +679,40 @@ function buildEmail(type, data) {
         templateId: getConfiguredTemplateId('signoffDecision'),
         params,
         summaryMessage: `UAT sign-off for ${data.projectName} was ${decisionLabel} by ${data.deciderName}.`,
+      };
+    }
+
+    // J. Sign-Off Withdrawn (to Business Owners)
+    case EMAIL_TYPES.SIGNOFF_CANCELLED: {
+      const signoffUrl = data.signoffUrl || `${clientUrl}/dashboard/business-owner/signoffs`;
+      const subject = `Sign-Off Withdrawn: ${data.projectName}`;
+      const params = {
+        recipientName: data.recipientName,
+        projectName: data.projectName,
+        reason: data.reason,
+        signoffUrl,
+      };
+      const htmlContent = renderLayout({
+        themeKey: 'signoffRejected',
+        headerSubtitle: 'Sign-Off Withdrawn',
+        heading: 'A pending sign-off was withdrawn',
+        greetingName: data.recipientName,
+        introHtml: `<p style="margin:0 0 12px 0;">The sign-off for <strong>${escapeHtml(data.projectName)}</strong> is no longer waiting for your decision because the checklist changed.</p>`,
+        detailRows: [
+          { label: 'Project / Release', value: data.projectName, bold: true },
+          { label: 'Reason', value: data.reason, bold: true },
+        ],
+        bodyHtml: '<p style="margin:12px 0 0 0;">A fresh sign-off summary will be generated once every item is passed again and no issues are open.</p>',
+        ctaText: 'View Sign-Offs',
+        ctaUrl: signoffUrl,
+        footerNote: 'You do not need to take any action right now.',
+      });
+      return {
+        subject,
+        htmlContent,
+        templateId: getConfiguredTemplateId('signoffCancelled'),
+        params,
+        summaryMessage: `Sign-off for ${data.projectName} was withdrawn: ${data.reason}`,
       };
     }
 

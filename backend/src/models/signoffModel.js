@@ -22,6 +22,7 @@ function mapSignoffRow(row) {
     decidedBy: row.decided_by,
     decidedAt: row.decided_at,
     rejectionReason: row.rejection_reason,
+    cancelledReason: row.cancelled_reason,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     // Include decider details if joined
@@ -131,11 +132,17 @@ async function updateSignoff(id, updateFields) {
     decidedBy: 'decided_by',
     decidedAt: 'decided_at',
     rejectionReason: 'rejection_reason',
+    cancelledReason: 'cancelled_reason',
+    summaryText: 'summary_text',
+    generatedByModel: 'generated_by_model',
+    completionStats: 'completion_stats',
+    issueStats: 'issue_stats',
   };
 
   Object.keys(updateFields).forEach((key) => {
     if (allowedFields[key] && updateFields[key] !== undefined) {
-      queryParams.push(updateFields[key]);
+      const v = updateFields[key];
+      queryParams.push(v !== null && typeof v === 'object' && !(v instanceof Date) ? JSON.stringify(v) : v);
       setClauses.push(`${allowedFields[key]} = $${queryParams.length}`);
     }
   });
@@ -169,10 +176,21 @@ module.exports = {
  * Find all signoffs with pagination and filtering
  * Returns signoffs with checklist and decider info
  */
-async function findAllSignoffs({ page = 1, limit = 20, filters = {} }) {
+async function findAllSignoffs({ page = 1, limit = 20, filters = {}, scope = null }) {
   const offset = (page - 1) * limit;
   const whereClauses = [];
   const params = [];
+
+  if (scope) {
+    const s = scope(params.length + 1);
+    params.push(...s.params);
+    whereClauses.push(`(${s.clause})`);
+  }
+
+  if (filters.projectId) {
+    params.push(filters.projectId);
+    whereClauses.push(`brds.project_id = $${params.length}`);
+  }
 
   if (filters.status) {
     params.push(filters.status);
@@ -228,23 +246,37 @@ async function findAllSignoffs({ page = 1, limit = 20, filters = {} }) {
 /**
  * Count total signoffs matching filters
  */
-async function countSignoffs(filters = {}) {
+async function countSignoffs(filters = {}, scope = null) {
   const whereClauses = [];
   const params = [];
 
+  if (scope) {
+    const s = scope(params.length + 1);
+    params.push(...s.params);
+    whereClauses.push(`(${s.clause})`);
+  }
+
+  if (filters.projectId) {
+    params.push(filters.projectId);
+    whereClauses.push(`brds.project_id = $${params.length}`);
+  }
+
   if (filters.status) {
     params.push(filters.status);
-    whereClauses.push(`status = $${params.length}`);
+    whereClauses.push(`signoffs.status = $${params.length}`);
   }
 
   if (filters.checklistId) {
     params.push(filters.checklistId);
-    whereClauses.push(`checklist_id = $${params.length}`);
+    whereClauses.push(`signoffs.checklist_id = $${params.length}`);
   }
 
   const whereClause = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
 
-  const query = `SELECT COUNT(*) as total FROM signoffs ${whereClause};`;
+  const query = `SELECT COUNT(*) as total FROM signoffs
+    LEFT JOIN checklists ON signoffs.checklist_id = checklists.id
+    LEFT JOIN brds ON checklists.brd_id = brds.id
+    ${whereClause};`;
   const result = await pool.query(query, params);
   return parseInt(result.rows[0].total) || 0;
 }
