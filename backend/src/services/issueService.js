@@ -306,10 +306,18 @@ async function syncIssueStatusFromJira(issueId, newJiraStatus, jiraStatusCategor
     });
   }
 
+  const reopened =
+    ['resolved', 'closed'].includes(issue.status) &&
+    ['open', 'assigned'].includes(newInternalStatus);
+
   const updatedIssue = await issueModel.updateIssue(issueId, {
     jiraStatus: newJiraStatus,
     status: newInternalStatus,
   });
+
+  if (reopened) {
+    await handleIssueReopened(issue, newJiraStatus);
+  }
 
   await auditLogModel.createAuditLog({
     actorId: null, // System action
@@ -378,6 +386,101 @@ async function resolveIssue(issueId, { status, note = null, actor = null, source
     await handleIssueResolution(issue.checklistItemId, updatedIssue);
   }
   return updatedIssue;
+}
+
+/**
+ * An issue was reopened in Jira: an open issue must block sign-off again.
+ * The checklist item goes back to issue_raised and a waiting sign-off is
+ * withdrawn. A signed-off (approved) checklist is never touched; the event is
+ * only recorded.
+ */
+async function handleIssueReopened(issue, jiraStatus) {
+  const label = issue.jiraIssueKey || issue.id;
+  await auditLogModel.createAuditLog({
+    actorId: null,
+    action: 'issue.reopened',
+    entityType: 'issue',
+    entityId: issue.id,
+    metadata: { previousStatus: issue.status, jiraStatus },
+  });
+
+  const item = issue.checklistItemId ? await checklistModel.findChecklistItemById(issue.checklistItemId) : null;
+  if (!item) return;
+
+  try {
+    await require('./checklistLock').assertChecklistEditable(item.checklistId, {
+      actor: null,
+      reason: `Jira issue ${label} was reopened`,
+    });
+  } catch (err) {
+    if (err.statusCode === 409) {
+      await auditLogModel.createAuditLog({
+        actorId: null,
+        action: 'issue.reopened_after_signoff',
+        entityType: 'issue',
+        entityId: issue.id,
+        metadata: { checklistId: item.checklistId, jiraStatus },
+      });
+      logger.warn('Jira issue reopened on a signed-off checklist; checklist left unchanged', { issueId: issue.id });
+      return;
+    }
+    throw err;
+  }
+
+  if (item.status !== 'issue_raised') {
+    await checklistModel.updateChecklistItem(item.id, { status: 'issue_raised', completedAt: null });
+    await auditLogModel.createAuditLog({
+      actorId: null,
+      action: 'checklist_item.status_changed',
+      entityType: 'checklist_item',
+      entityId: item.id,
+      metadata: {
+        checklist_id: item.checklistId,
+        old_status: item.status,
+        new_status: 'issue_raised',
+        reason: 'jira_issue_reopened',
+      },
+    });
+  }
+}
+
+/**
+ * The linked Jira ticket was deleted. Deleting a ticket isn't evidence the
+ * problem was fixed, so the issue stays open; the project PM is asked to
+ * resolve it in UATPilot. Idempotent.
+ */
+async function markIssueDeletedInJira(issueId) {
+  const issue = await issueModel.findIssueById(issueId);
+  if (!issue) throw new AppError('Issue not found', 404);
+  if (issue.jiraSyncStatus === 'deleted') return issue;
+
+  const updated = await issueModel.updateIssue(issueId, { jiraSyncStatus: 'deleted' });
+  await auditLogModel.createAuditLog({
+    actorId: null,
+    action: 'issue.jira_deleted',
+    entityType: 'issue',
+    entityId: issueId,
+    metadata: { jiraIssueKey: issue.jiraIssueKey },
+  });
+
+  try {
+    const notificationService = require('./notificationService');
+    const item = issue.checklistItemId ? await checklistModel.findChecklistItemById(issue.checklistItemId) : null;
+    const [pm] = await notificationService.resolveCoordinators({ checklistId: item ? item.checklistId : null });
+    if (pm) {
+      await notificationService.createNotification({
+        userId: pm.id,
+        title: `Jira ticket ${issue.jiraIssueKey} was deleted`,
+        message: `The UAT issue "${issue.description.slice(0, 120)}" is still open. Resolve it in UATPilot once it's fixed, or close it with a note.`,
+        type: 'jira_issue_deleted',
+        relatedEntityType: 'issue',
+        relatedEntityId: issueId,
+      });
+    }
+  } catch (err) {
+    logger.error('Jira deletion notice failed (non-blocking)', { issueId, error: err.message });
+  }
+  return updated;
 }
 
 /**
@@ -727,6 +830,7 @@ async function retryJiraSyncForIssue(issueId, actorId) {
 }
 
 module.exports = {
+  markIssueDeletedInJira,
   resolveIssue,
   reportIssue,
   listIssues,

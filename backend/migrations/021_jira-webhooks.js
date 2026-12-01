@@ -10,6 +10,8 @@
 
 /** @param pgm {import('node-pg-migrate').MigrationBuilder} */
 exports.up = (pgm) => {
+  // A ticket deleted in Jira keeps its UATPilot issue (open) but is marked so.
+  pgm.addTypeValue('jira_sync_status', 'deleted', { ifNotExists: true });
   pgm.addColumns('issues', { jira_last_event_at: { type: 'timestamptz' } });
 
   pgm.createTable('webhook_deliveries', {
@@ -32,6 +34,7 @@ exports.up = (pgm) => {
 
 /** @param pgm {import('node-pg-migrate').MigrationBuilder} */
 exports.down = (pgm) => {
+  // Postgres can't drop an enum value; 'deleted' stays on jira_sync_status.
   pgm.dropTable('webhook_deliveries');
   pgm.dropColumns('issues', ['jira_last_event_at']);
 };
