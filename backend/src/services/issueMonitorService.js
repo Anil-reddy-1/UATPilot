@@ -23,13 +23,21 @@ const RETRY_INTERVAL_MS = 30 * 60 * 1000; // retry failed Jira creations every 3
 let isRunning = false;
 
 // Default poll interval: 10 minutes
-const POLL_INTERVAL_MS = config.jira?.pollIntervalMs || 10 * 60 * 1000;
+// Webhooks deliver changes live; this poll only reconciles anything missed.
+const POLL_INTERVAL_MS = config.jira?.pollIntervalMs || 6 * 60 * 60 * 1000;
 
 /**
  * Poll Jira for issue status updates
  * Fetches all issues that need sync and updates their status
  */
 async function pollJiraForStatusUpdates() {
+  try {
+    const pruned = await require("../models/webhookDeliveryModel").pruneOlderThan(30);
+    if (pruned > 0) logger.info("Pruned old webhook deliveries", { pruned });
+  } catch (error) {
+    logger.warn("Pruning webhook deliveries failed", { error: error.message });
+  }
+
   if (!config.jira?.baseUrl || !config.jira?.apiEmail || !config.jira?.apiToken) {
     logger.debug('Jira not configured, skipping issue status poll');
     return;

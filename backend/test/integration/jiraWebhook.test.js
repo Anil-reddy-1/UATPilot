@@ -139,3 +139,39 @@ test('a burst of 320 deliveries is not blocked by the general API limiter', asyn
     expect(res.status).toBe(401);
   }
 });
+
+describe('status, pruning and safety-net poll', () => {
+  const { bearer } = require('../helpers/auth');
+  const webhookDeliveryModel = require('../../src/models/webhookDeliveryModel');
+  const issueMonitorService = require('../../src/services/issueMonitorService');
+
+  test('admin sees secret state, last delivery and 24h counts; PM gets 403', async () => {
+    const admin = await createUser('admin');
+    await deliver(payload());
+    await deliver(payload(), { signature: 'sha256=bad' });
+
+    const res = await request(app).get(`${URL}/status`).set('Authorization', bearer(admin));
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({
+      secretConfigured: true,
+      pollIntervalMinutes: 360,
+      last24h: { processed: 1, rejected: 1, ignored: 0, stale: 0, duplicate: 0, failed: 0 },
+    });
+    expect(res.body.data.lastDelivery.outcome).toBe('rejected');
+
+    expect((await request(app).get(`${URL}/status`).set('Authorization', bearer(pm))).status).toBe(403);
+  });
+
+  test('pruneOlderThan(30) removes old rows and keeps recent ones', async () => {
+    await webhookDeliveryModel.record({ source: 'jira', outcome: 'ignored' });
+    await pool.query(
+      `INSERT INTO webhook_deliveries (source, outcome, received_at) VALUES ('jira', 'ignored', now() - interval '31 days')`
+    );
+    expect(await webhookDeliveryModel.pruneOlderThan(30)).toBe(1);
+    expect((await deliveries()).length).toBe(1);
+  });
+
+  test('safety-net poll defaults to every 6 hours', () => {
+    expect(issueMonitorService.getMonitorStatus().pollIntervalMinutes).toBe(360);
+  });
+});

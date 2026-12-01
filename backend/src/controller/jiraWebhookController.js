@@ -56,4 +56,24 @@ async function receive(req, res) {
   }
 }
 
-module.exports = { receive };
+/**
+ * GET /api/v1/webhooks/jira/status (admin)
+ */
+async function status(req, res, next) {
+  try {
+    const { getMonitorStatus } = require("../services/issueMonitorService");
+    const summary = await webhookDeliveryModel.summary(SOURCE);
+    return res.status(200).json({
+      success: true,
+      data: {
+        secretConfigured: Boolean(config.jira && config.jira.webhookSecret),
+        pollIntervalMinutes: getMonitorStatus().pollIntervalMinutes,
+        ...summary,
+      },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+module.exports = { receive, status };
