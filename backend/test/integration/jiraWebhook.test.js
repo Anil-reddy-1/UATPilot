@@ -176,3 +176,94 @@ describe('status, pruning and safety-net poll', () => {
     expect(issueMonitorService.getMonitorStatus().pollIntervalMinutes).toBe(360);
   });
 });
+
+describe('review fixes', () => {
+  const checklistModel = require('../../src/models/checklistModel');
+  const issueModel = require('../../src/models/issueModel');
+  const { createSignoff } = require('../helpers/fixtures');
+  const itemStatus = async () =>
+    (await pool.query('SELECT status FROM checklist_items WHERE id = $1', [chain.items[0].id])).rows[0].status;
+  const retestNotices = async () =>
+    (await pool.query(`SELECT * FROM notifications WHERE user_id = $1 AND type = 'retesting_required'`, [bu.id])).rows;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  test('#1a resolve fails half-way; Jira retry still reopens the item and notifies the tester', async () => {
+    const spy = jest.spyOn(checklistModel, 'findChecklistItemById').mockRejectedValueOnce(new Error('db blip'));
+    const body = payload();
+    expect((await deliver(body, { deliveryId: 'half-1' })).status).toBe(500);
+    spy.mockRestore();
+    expect((await issueRow()).status).toBe('resolved'); // status was written before the failure
+    const retry = await deliver(body, { deliveryId: 'half-1' });
+    expect(retry.body.outcome).toBe('processed');
+    expect(await itemStatus()).toBe('in_progress');
+    expect(await retestNotices()).toHaveLength(1);
+  });
+
+  test('#1b reopen fails half-way; Jira retry still blocks sign-off', async () => {
+    await pool.query(`UPDATE issues SET status = 'resolved', jira_status = 'Done' WHERE id = $1`, [issue.id]);
+    await pool.query(`UPDATE checklist_items SET status = 'completed', completed_at = now() WHERE id = $1`, [chain.items[0].id]);
+    const s = await createSignoff({ checklist: chain.checklist, status: 'ready' });
+    const spy = jest.spyOn(checklistModel, 'findChecklistItemById').mockRejectedValueOnce(new Error('db blip'));
+    const body = payload({ status: 'Reopened', category: 'new' });
+    expect((await deliver(body, { deliveryId: 'half-2' })).status).toBe(500);
+    spy.mockRestore();
+    expect((await deliver(body, { deliveryId: 'half-2' })).body.outcome).toBe('processed');
+    expect(await itemStatus()).toBe('issue_raised');
+    expect((await pool.query('SELECT status FROM signoffs WHERE id = $1', [s.id])).rows[0].status).toBe('draft');
+  });
+
+  test('#2 two quick changes applied in Jira order even when the older one is slow', async () => {
+    const real = issueService.syncIssueStatusFromJira;
+    const spy = jest.spyOn(issueService, 'syncIssueStatusFromJira').mockImplementation(async (id, name, cat) => {
+      if (name === 'In Progress') await sleep(200);
+      return real(id, name, cat);
+    });
+    const t = Date.now();
+    const older = deliver(payload({ status: 'In Progress', category: 'indeterminate', timestamp: t }));
+    await sleep(30);
+    const newer = deliver(payload({ status: 'Done', category: 'done', timestamp: t + 1000 }));
+    await Promise.all([older, newer]);
+    spy.mockRestore();
+    const row = await issueRow();
+    expect(row.status).toBe('resolved');
+    expect(new Date(row.jira_last_event_at).getTime()).toBe(t + 1000);
+  });
+
+  test('#3 two simultaneous copies of one delivery are processed once', async () => {
+    const real = issueService.syncIssueStatusFromJira;
+    const spy = jest.spyOn(issueService, 'syncIssueStatusFromJira').mockImplementation(async (...a) => {
+      await sleep(150);
+      return real(...a);
+    });
+    const body = payload();
+    const [a, b] = await Promise.all([deliver(body, { deliveryId: 'twin-1' }), deliver(body, { deliveryId: 'twin-1' })]);
+    spy.mockRestore();
+    expect([a.body.outcome, b.body.outcome].sort()).toEqual(['duplicate', 'processed']);
+    expect(await retestNotices()).toHaveLength(1);
+  });
+
+  test('#4 safety-net poll skips issues whose Jira ticket was deleted', async () => {
+    await issueService.markIssueDeletedInJira(issue.id);
+    const ids = (await issueModel.findIssuesNeedingSync()).map((i) => i.id);
+    expect(ids).not.toContain(issue.id);
+  });
+
+  test('#5 safety-net poll re-checks resolved issues until the checklist is signed off', async () => {
+    await pool.query(`UPDATE issues SET status = 'resolved' WHERE id = $1`, [issue.id]);
+    expect((await issueModel.findIssuesNeedingSync()).map((i) => i.id)).toContain(issue.id);
+    await createSignoff({ checklist: chain.checklist, status: 'approved' });
+    expect((await issueModel.findIssuesNeedingSync()).map((i) => i.id)).not.toContain(issue.id);
+  });
+
+  test('#6 the app trusts one proxy hop so rate limits key on the real client IP', () => {
+    expect(app.get('trust proxy')).toBe(1);
+  });
+
+  test('#7 a large Jira payload (200 KB) is accepted and processed', async () => {
+    const body = payload();
+    body.issue.fields.description = 'x'.repeat(200 * 1024);
+    const res = await deliver(body);
+    expect(res.status).toBe(200);
+    expect(res.body.outcome).toBe('processed');
+  });
+});

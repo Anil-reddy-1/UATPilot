@@ -8,6 +8,9 @@ import { useState } from "react";
 import { api } from "../utils/api";
 import { Sparkles, Loader2 } from "lucide-react";
 
+// Must match reportIssueSchema in backend/src/middleware/issueValidation.js
+export const MIN_DESCRIPTION_LENGTH = 10;
+
 interface ReportIssueModalProps {
   checklistItemId: string;
   checklistItemDescription: string;
@@ -26,6 +29,8 @@ export function ReportIssueModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isEnhancing, setIsEnhancing] = useState(false);
   const [error, setError] = useState("");
+  const trimmedLength = description.trim().length;
+  const isLongEnough = trimmedLength >= MIN_DESCRIPTION_LENGTH;
 
   const handleEnhance = async () => {
     if (!description.trim()) {
@@ -52,6 +57,10 @@ export function ReportIssueModal({
     
     if (!description.trim()) {
       setError("Issue description is required");
+      return;
+    }
+    if (!isLongEnough) {
+      setError(`Please describe the issue in at least ${MIN_DESCRIPTION_LENGTH} characters.`);
       return;
     }
 
@@ -159,22 +168,42 @@ export function ReportIssueModal({
                 </button>
               </div>
               <textarea
+                id="issue-description"
                 className="form-input"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 rows={5}
                 placeholder="Describe the issue you encountered during testing..."
                 required
+                aria-label="Issue description"
+                aria-describedby="issue-description-hint"
                 disabled={isSubmitting}
               />
               <small
+                id="issue-description-hint"
                 style={{
                   color: "var(--text-secondary)",
-                  display: "block",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  gap: 12,
                   marginTop: 4,
                 }}
               >
-                Provide clear details about what went wrong and how to reproduce it
+                <span>
+                  Provide clear details about what went wrong and how to reproduce it (at least{" "}
+                  {MIN_DESCRIPTION_LENGTH} characters).
+                </span>
+                <span
+                  aria-live="polite"
+                  style={{
+                    whiteSpace: "nowrap",
+                    color: trimmedLength > 0 && !isLongEnough ? "var(--error, #dc2626)" : undefined,
+                  }}
+                >
+                  {isLongEnough
+                    ? `${trimmedLength} characters`
+                    : `${MIN_DESCRIPTION_LENGTH - trimmedLength} more needed`}
+                </span>
               </small>
             </div>
 
@@ -261,7 +290,7 @@ export function ReportIssueModal({
             <button
               type="submit"
               className="btn btn-error"
-              disabled={isSubmitting || !description.trim()}
+              disabled={isSubmitting || !isLongEnough}
             >
               {isSubmitting ? "Reporting..." : "Report Issue"}
             </button>
