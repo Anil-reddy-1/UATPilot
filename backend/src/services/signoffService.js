@@ -174,7 +174,7 @@ async function generateSignoffSummary(checklistId, actorId) {
   }
 
   // A4: at most one open (draft/ready) sign-off per checklist.
-  const existingSignoffs = await signoffModel.findSignoffsByChecklistId(checklistId);
+  const existingSignoffs = (await signoffModel.findSignoffsByChecklistId(checklistId)) || [];
   const existingReady = existingSignoffs.find((s) => s.status === "ready");
   if (existingReady) {
     return withChecklist(existingReady, checklist);
