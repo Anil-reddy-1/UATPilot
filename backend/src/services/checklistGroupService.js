@@ -7,7 +7,7 @@ const checklistGroupModel = require('../models/checklistGroupModel');
 const checklistModel = require('../models/checklistModel');
 const userModel = require('../models/userModel');
 const auditLogModel = require('../models/auditLogModel');
-const { NotFoundError, BadRequestError, ForbiddenError } = require('../utils/error');
+const { NotFoundError, BadRequestError, ForbiddenError, ConflictError } = require('../utils/error');
 const logger = require('../utils/logger');
 
 /**
@@ -184,6 +184,11 @@ async function assignUserToGroup(groupId, userId, actorId) {
   // This allows flexibility for different team structures and testing scenarios
 
   // Assign user to group
+  const projectId = await require('./projectAccess').projectIdForGroup(groupId);
+  if (!projectId || !(await require('../models/projectModel').isMember(projectId, userId))) {
+    throw new BadRequestError('Only project members can be added to a group');
+  }
+
   await checklistGroupModel.assignUserToGroup(groupId, userId);
 
   // Audit log
@@ -366,7 +371,9 @@ async function getGroupItems(groupId) {
  * @param {string} actorId - User ID performing bulk assignment
  * @returns {Promise<Object>} Result with assignment details
  */
-async function bulkAssignGroupToUsers(groupId, actorId) {
+async function bulkAssignGroupToUsers(groupId, actorOrId) {
+  const actor = typeof actorOrId === 'object' && actorOrId ? actorOrId : { id: actorOrId };
+  const actorId = actor.id;
   // Verify group exists
   const group = await checklistGroupModel.findGroupById(groupId);
   if (!group) {
@@ -384,6 +391,15 @@ async function bulkAssignGroupToUsers(groupId, actorId) {
   if (items.length === 0) {
     throw new BadRequestError('Group has no items. Add items to the group first.');
   }
+
+  const checklist = await checklistModel.findChecklistById(group.checklistId);
+  if (checklist && checklist.status === 'draft') {
+    throw new ConflictError('Activate the checklist before assigning items');
+  }
+  await require('./checklistLock').assertChecklistEditable(group.checklistId, {
+    actor,
+    reason: `${actor.name || actor.displayName || 'Someone'} reassigned items`,
+  });
 
   // Assign items to first user (simplified - in real scenario might distribute among users)
   const assignedIds = await checklistGroupModel.bulkAssignGroupItemsToUsers(groupId);
