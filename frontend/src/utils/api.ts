@@ -277,4 +277,5 @@ export const api = {
 
   // Health check endpoint
   getHealth: () => fetchWithAuth("/api/v1/health"),
+  getJiraWebhookStatus: () => fetchWithAuth("/api/v1/webhooks/jira/status"),
 };

@@ -69,6 +69,7 @@ cp .env.example .env
 | `JIRA_EMAIL` | Jira user email | `admin@yourorg.com` |
 | `JIRA_API_TOKEN` | Jira API token | `ATATT3xFfGF0XXXXXXXXXX` |
 | `JIRA_PROJECT_KEY` | Jira project key for UAT issues | `UAT` |
+| `JIRA_WEBHOOK_SECRET` | Shared secret Jira signs webhooks with (`openssl rand -hex 32`) | `3f9c…` |
 | `BREVO_API_KEY` | Brevo API key | `xkeysib-XXXXXXXXXXXXXXXX` |
 | `BREVO_SENDER_EMAIL` | From email address | `noreply@yourdomain.com` |
 | `DOMAIN` | Your production domain | `uatpilot.yourdomain.com` |
@@ -79,6 +80,7 @@ cp .env.example .env
 |----------|---------|-------------|
 | `GEMINI_MODEL` | `gemini-2.5-flash` | AI model (use `gemini-2.5-pro` for complex reasoning) |
 | `JIRA_UAT_LABEL` | `uat-origin` | Label for UAT issues in Jira |
+| `JIRA_POLL_INTERVAL_MS` | `21600000` (6 h) | Safety-net check for missed webhooks |
 | `LOG_LEVEL` | `info` | Logging level (debug, info, warn, error) |
 | `POSTGRES_MAX_CONNECTIONS` | `100` | Max PostgreSQL connections |
 | `POSTGRES_SHARED_BUFFERS` | `256MB` | PostgreSQL shared buffers |
@@ -328,6 +330,7 @@ curl https://yourdomain.com/api/v1/health
 - [ ] Can upload a test BRD
 - [ ] Gemini API integration working (test checklist generation)
 - [ ] Jira integration configured (check admin settings)
+- [ ] Jira webhook connected: admin **Integrations** page shows a recent delivery as "Applied" (see [Jira Webhook Setup](#jira-webhook-setup))
 - [ ] Email notifications working (check Brevo logs)
 
 ### Smoke Tests
@@ -346,6 +349,22 @@ curl https://yourdomain.com/api/users/me
 docker compose -f docker-compose.prod.yaml logs --tail=100 api | grep -i error
 docker compose -f docker-compose.prod.yaml logs --tail=100 nginx | grep -i error
 ```
+
+---
+
+## Jira Webhook Setup
+
+UATPilot learns about Jira status changes through a signed webhook; a check every 6 hours catches anything missed.
+
+1. Set `JIRA_WEBHOOK_SECRET` in the backend environment (`openssl rand -hex 32`) and restart the API.
+2. In Jira (as a Jira admin): **Settings → System → WebHooks → Create a WebHook**.
+   - **URL:** `https://<your-domain>/api/v1/webhooks/jira`
+   - **Secret:** the same value as `JIRA_WEBHOOK_SECRET`
+   - **Events → JQL:** `project = <JIRA_PROJECT_KEY> AND labels = "<JIRA_UAT_LABEL>"`
+   - Tick **Issue: updated** and **Issue: deleted**, then save.
+3. Change the status of a UAT issue in Jira. The admin **Integrations** page should show the delivery as **Applied**.
+
+Troubleshooting: *Rejected (bad signature)* means the secrets don't match; a 503 from the endpoint means the secret isn't set on the server; nothing arriving at all usually means Jira can't reach the URL (check DNS/TLS and that nginx forwards `/api/`).
 
 ---
 

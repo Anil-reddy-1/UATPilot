@@ -68,6 +68,8 @@ async function status(req, res, next) {
       data: {
         secretConfigured: Boolean(config.jira && config.jira.webhookSecret),
         pollIntervalMinutes: getMonitorStatus().pollIntervalMinutes,
+        // Filter to paste into the Jira webhook so only UAT issues are sent
+        jql: `project = ${config.jira.projectKey || 'YOURKEY'} AND labels = "${config.jira.uatLabel}"`,
         ...summary,
       },
     });

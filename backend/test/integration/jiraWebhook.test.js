@@ -158,6 +158,7 @@ describe('status, pruning and safety-net poll', () => {
       last24h: { processed: 1, rejected: 1, ignored: 0, stale: 0, duplicate: 0, failed: 0 },
     });
     expect(res.body.data.lastDelivery.outcome).toBe('rejected');
+    expect(res.body.data.jql).toBe(`project = ${config.jira.projectKey} AND labels = "${config.jira.uatLabel}"`);
 
     expect((await request(app).get(`${URL}/status`).set('Authorization', bearer(pm))).status).toBe(403);
   });

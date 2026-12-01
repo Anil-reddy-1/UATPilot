@@ -69,4 +69,5 @@ export const statusVariants = {
   success: { variant: "success" as const },
   failed: { variant: "error" as const },
   sync_pending: { variant: "warning" as const },
+  deleted: { variant: "warning" as const }, // Jira ticket deleted; issue still open
 };
