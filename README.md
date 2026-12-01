@@ -453,7 +453,7 @@ cd backend
 TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/uatpilot_test npm test
 ```
 
-Frontend tests: `cd frontend && npx vitest --run`. On Windows, run them from an upper-case drive path (`E:\\...`); a lower-case `e:\\` path makes Vitest load twice and fail with "failed to find the current suite".
+Frontend tests: `cd frontend && npx vitest --run`. On Windows, run them from an upper-case drive path (`E:\UATPilot\frontend`); a lower-case `e:\` path makes Vitest load twice and fail with "failed to find the current suite".
 
 ```bash
 # Run all tests
