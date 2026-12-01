@@ -14,6 +14,7 @@ async function generateChecklist(req, res, next) {
   try {
     const { id: brdId } = req.params;
     const generatedBy = req.user.id; // User who triggered generation
+    await require('../services/projectAccess').assertAccessVia('projectIdForBrd', brdId, req.user, { manage: true });
 
     const result = await checklistService.generateChecklistFromBrd(
       brdId,

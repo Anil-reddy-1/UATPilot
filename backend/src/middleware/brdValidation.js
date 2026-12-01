@@ -21,6 +21,10 @@ const uploadBrdSchema = Joi.object({
     'string.max': 'Release name must not exceed 255 characters',
     'any.required': 'Release name is required',
   }),
+  project_id: Joi.string().uuid().required().messages({
+    'any.required': 'Project is required',
+    'string.guid': 'Project must be a valid id',
+  }),
 });
 
 /**
@@ -31,6 +35,7 @@ const queryBrdsSchema = Joi.object({
   limit: Joi.number().integer().min(1).max(100).default(10),
   status: Joi.string().valid('uploaded', 'processing', 'processed', 'failed'),
   release_name: Joi.string().trim(),
+  project_id: Joi.string().uuid(),
 });
 
 /**

@@ -14,6 +14,7 @@ const {
   UnprocessableEntityError,
 } = require("../utils/error");
 const logger = require("../utils/logger");
+const access = require("./projectAccess");
 
 /**
  * Upload directory for BRD files
@@ -41,7 +42,17 @@ async function ensureUploadDir() {
  * @param {string} uploadedBy - User ID (UUID)
  * @returns {Promise<Object>} Created BRD record
  */
-async function uploadBrd({ file, title, releaseName, uploadedBy }) {
+async function uploadBrd({ file, title, releaseName, uploadedBy, projectId, user }) {
+  if (!projectId) {
+    throw new BadRequestError("Project is required");
+  }
+  try {
+    await access.assertCanManageProject(user, projectId);
+  } catch (err) {
+    if (file && file.path) await fs.unlink(file.path).catch(() => {});
+    throw err;
+  }
+
   // Validate required fields
   if (!file) {
     throw new BadRequestError("File is required");
@@ -138,6 +149,7 @@ async function uploadBrd({ file, title, releaseName, uploadedBy }) {
       uploadedBy,
       releaseName: releaseName.trim(),
       status,
+      projectId,
     });
 
     // Audit log entry for BRD upload (FR-011: document trails)
@@ -190,6 +202,8 @@ async function getBrds({
   status,
   releaseName,
   uploadedBy,
+  projectId,
+  user,
 }) {
   const parsedPage = Math.max(1, parseInt(page, 10) || 1);
   const parsedLimit = Math.min(100, Math.max(1, parseInt(limit, 10) || 10));
@@ -200,6 +214,8 @@ async function getBrds({
     status,
     releaseName,
     uploadedBy,
+    projectId,
+    scope: (i) => access.scopeSql(user, 'brds', i),
   });
 
   return {
@@ -213,9 +229,12 @@ async function getBrds({
 /**
  * Get single BRD by ID
  */
-async function getBrdById(id) {
+async function getBrdById(id, user) {
   if (!id) {
     throw new BadRequestError("BRD ID is required");
+  }
+  if (user) {
+    await access.assertAccessVia("projectIdForBrd", id, user);
   }
 
   const brd = await brdModel.findBrdById(id);
@@ -239,7 +258,9 @@ async function updateBrdStatus(id, status) {
  * @param {string} id - BRD UUID
  * @param {string} actorId - User ID performing deletion (for audit)
  */
-async function deleteBrd(id, actorId) {
+async function deleteBrd(id, user) {
+  await access.assertAccessVia("projectIdForBrd", id, user, { manage: true });
+  const actorId = user.id;
   const brd = await getBrdById(id);
 
   // Delete file from storage

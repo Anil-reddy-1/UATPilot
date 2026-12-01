@@ -19,6 +19,7 @@ function mapBrdRow(row) {
     uploadedBy: row.uploaded_by,
     releaseName: row.release_name,
     status: row.status,
+    projectId: row.project_id,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     // Include uploader details if joined
@@ -43,13 +44,14 @@ async function createBrd({
   uploadedBy,
   releaseName,
   status = 'uploaded',
+  projectId,
 }) {
   const query = `
-    INSERT INTO brds (title, original_filename, storage_path, raw_text, uploaded_by, release_name, status)
-    VALUES ($1, $2, $3, $4, $5, $6, $7)
+    INSERT INTO brds (title, original_filename, storage_path, raw_text, uploaded_by, release_name, status, project_id)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
     RETURNING *;
   `;
-  const values = [title, originalFilename, storagePath, rawText, uploadedBy, releaseName, status];
+  const values = [title, originalFilename, storagePath, rawText, uploadedBy, releaseName, status, projectId];
   const result = await pool.query(query, values);
   return mapBrdRow(result.rows[0]);
 }
@@ -74,10 +76,22 @@ async function findBrdById(id) {
 /**
  * Find all BRDs with pagination and filters
  */
-async function findAllBrds({ page = 1, limit = 10, status, releaseName, uploadedBy }) {
+async function findAllBrds({ page = 1, limit = 10, status, releaseName, uploadedBy, projectId, scope }) {
   const offset = (page - 1) * limit;
   const whereClauses = [];
   const queryParams = [];
+
+  // scope: (nextParamIndex) => { clause, params } from projectAccess.scopeSql
+  if (scope) {
+    const { clause, params } = scope(queryParams.length + 1);
+    queryParams.push(...params);
+    whereClauses.push(`(${clause})`);
+  }
+
+  if (projectId) {
+    queryParams.push(projectId);
+    whereClauses.push(`brds.project_id = $${queryParams.length}`);
+  }
 
   if (status) {
     queryParams.push(status.toLowerCase());
