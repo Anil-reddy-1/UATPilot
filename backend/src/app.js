@@ -13,6 +13,7 @@ const issueRoutes = require("./routes/issue.routes.js");
 const signoffRoutes = require("./routes/signoff.routes.js");
 const auditLogRoutes = require("./routes/auditLog.routes.js");
 const notificationRoutes = require("./routes/notification.routes.js");
+const projectRoutes = require("./routes/project.routes.js");
 const logger = require("./utils/logger");
 
 dotenv.config();
@@ -39,6 +40,7 @@ app.use("/api/v1", signoffRoutes);
 app.use("/api/v1/audit-logs", auditLogRoutes);
 app.use("/api/v1/stats", statsRoutes);
 app.use("/api/v1/notifications", notificationRoutes);
+app.use("/api/v1/projects", projectRoutes);
 
 // Root Health / DB Connection Test
 app.get("/", async (req, res) => {
