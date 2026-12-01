@@ -177,23 +177,6 @@ app.get("/api/v1/health", async (req, res) => {
 app.use(notFoundHandler);
 app.use(errorHandler);
 
-process.on("SIGINT", async () => {
-  logger.info("Received SIGINT, gracefully shutting down");
-  reminderService.stopReminderWorker();
-  issueMonitorService.stopIssueMonitor();
-  await redisService.disconnectRedis();
-  await pool.end();
-  process.exit(0);
-});
-
-process.on("SIGTERM", async () => {
-  logger.info("Received SIGTERM, gracefully shutting down");
-  reminderService.stopReminderWorker();
-  issueMonitorService.stopIssueMonitor();
-  await redisService.disconnectRedis();
-  await pool.end();
-  process.exit(0);
-});
 
 
 module.exports = app;

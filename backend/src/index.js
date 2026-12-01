@@ -3,6 +3,19 @@ const redisService = require("./services/redisService");
 const reminderService = require("./services/reminderService");
 const issueMonitorService = require("./services/issueMonitorService");
 const logger = require("./utils/logger");
+const pool = require("./config/db");
+
+async function shutdown(signal) {
+  logger.info(`Received ${signal}, gracefully shutting down`);
+  reminderService.stopReminderWorker();
+  issueMonitorService.stopIssueMonitor();
+  await redisService.disconnectRedis();
+  await pool.end();
+  process.exit(0);
+}
+
+process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("SIGTERM", () => shutdown("SIGTERM"));
 
 const port = process.env.PORT || 4001;
 

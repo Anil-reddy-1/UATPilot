@@ -66,7 +66,16 @@ async function assertChecklistEditable(checklistId, { actor = null, reason }) {
     throw new ConflictError('Checklist is signed off');
   }
   const ready = signoffs.find((s) => s.status === 'ready');
-  if (ready) await cancelSignoff(ready.id, { actor, reason });
+  if (ready) {
+    const cancelled = await cancelSignoff(ready.id, { actor, reason });
+    if (!cancelled) {
+      // It stopped being ready between our read and the cancel: re-check.
+      const { rows } = await pool.query(`SELECT status FROM signoffs WHERE id = $1`, [ready.id]);
+      if (rows[0] && rows[0].status === 'approved') {
+        throw new ConflictError('Checklist is signed off');
+      }
+    }
+  }
 }
 
 module.exports = { assertChecklistEditable, cancelSignoff };

@@ -13,7 +13,7 @@ jest.mock('../../src/services/notificationService', () => ({
   dispatchNotificationAndEmail: jest.fn(),
 }));
 jest.mock('../../src/models/userModel', () => ({ findUserById: jest.fn() }));
-jest.mock('../../src/services/projectAccess', () => ({ projectIdForItem: jest.fn() }));
+jest.mock('../../src/services/projectAccess', () => ({ projectIdForItem: jest.fn(), canAccessProject: jest.fn() }));
 jest.mock('../../src/utils/logger', () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }));
 
 const pool = require('../../src/config/db');
@@ -27,12 +27,13 @@ const item = { id: 'item-1', assignedTo: 'user-1', description: 'Log in', dueAt:
 
 beforeEach(() => {
   pool.query.mockImplementation(async (sql) => {
-    if (sql.includes('FROM checklist_items')) return { rows: [{ description: 'Log in' }] };
+    if (sql.includes('FROM checklist_items')) return { rows: [{ description: 'Log in', assigned_to: 'user-1' }] };
     if (sql.includes('FROM projects')) return { rows: [{ name: 'Acme App' }] };
     return { rows: [] };
   });
   userModel.findUserById.mockResolvedValue({ id: 'user-1', email: 'u@test.local', displayName: 'Uma' });
   projectAccess.projectIdForItem.mockResolvedValue('project-1');
+  projectAccess.canAccessProject.mockResolvedValue(true);
   redisService.getItemUpdatePending.mockResolvedValue(null);
   notificationService.createNotification.mockResolvedValue({});
   notificationService.dispatchNotificationAndEmail.mockResolvedValue({});

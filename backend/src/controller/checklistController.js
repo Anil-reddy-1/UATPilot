@@ -223,7 +223,7 @@ async function getMyItems(req, res, next) {
     if (status) filters.status = status;
     if (checklistId) filters.checklistId = checklistId;
 
-    const items = await checklistService.getMyChecklistItems(userId, filters);
+    const items = await checklistService.getMyChecklistItems(userId, filters, req.user);
 
     return response.success(res, {
       data: items,

@@ -309,7 +309,9 @@ async function updateChecklistItem(itemId, updateFields, user) {
   }
 
   const changed = diffItemFields(existingItem, updateFields);
-  if (Object.keys(changed).length > 0 || updateFields.groupId !== undefined) {
+  const groupChanged =
+    updateFields.groupId !== undefined && (updateFields.groupId || null) !== (existingItem.groupId || null);
+  if (Object.keys(changed).length > 0 || groupChanged) {
     await checklistLock.assertChecklistEditable(existingItem.checklistId, {
       actor: user,
       reason: `${actorName(user)} edited item "${existingItem.description}"`,
@@ -796,8 +798,9 @@ async function getChecklistProgress(checklistId) {
  * @param {Object} filters - Optional filters: status, checklistId
  * @returns {Promise<Array>} Array of checklist items with checklist and BRD details
  */
-async function getMyChecklistItems(userId, filters = {}) {
-  const items = await checklistModel.findMyChecklistItems(userId, filters);
+async function getMyChecklistItems(userId, filters = {}, user = null) {
+  const scope = user ? (i) => projectAccess.scopeSql(user, "brds", i) : null;
+  const items = await checklistModel.findMyChecklistItems(userId, filters, scope);
 
   logger.debug("User checklist items retrieved", {
     userId,

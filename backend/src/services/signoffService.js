@@ -175,6 +175,9 @@ async function generateSignoffSummary(checklistId, actorId) {
 
   // A4: at most one open (draft/ready) sign-off per checklist.
   const existingSignoffs = (await signoffModel.findSignoffsByChecklistId(checklistId)) || [];
+  if (existingSignoffs.some((s) => s.status === "approved") || checklist.status === "archived") {
+    throw new ConflictError("Checklist is already signed off");
+  }
   const existingReady = existingSignoffs.find((s) => s.status === "ready");
   if (existingReady) {
     return withChecklist(existingReady, checklist);
@@ -484,10 +487,10 @@ async function approveOrRejectSignoff(
     updateFields.rejectionReason = rejectionReason.trim();
   }
 
-  const updatedSignoff = await signoffModel.updateSignoff(
-    signoffId,
-    updateFields,
-  );
+  const updatedSignoff = await signoffModel.updateSignoff(signoffId, updateFields, { expectedStatus: "ready" });
+  if (!updatedSignoff) {
+    throw new ConflictError("This sign-off changed while you were deciding. Reload and try again.");
+  }
 
   // On REJECTION: Roll back checklist status to 'active' (needs rework)
   // This signals to pm_ba that the checklist needs attention

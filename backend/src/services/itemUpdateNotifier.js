@@ -71,8 +71,9 @@ async function sendItemUpdatedEmail({ itemId, assigneeId, payload }) {
   if (changes.length === 0) return false;
 
   const assignee = await userModel.findUserById(assigneeId);
-  const { rows } = await pool.query('SELECT description FROM checklist_items WHERE id = $1', [itemId]);
-  if (!assignee || !rows[0]) return false;
+  const { rows } = await pool.query('SELECT description, assigned_to FROM checklist_items WHERE id = $1', [itemId]);
+  if (!assignee || !rows[0] || rows[0].assigned_to !== assigneeId) return false;
+  if (!(await projectAccess.canAccessProject(assignee, await projectAccess.projectIdForItem(itemId)))) return false;
 
   const projectName = await projectNameForItem(itemId);
   await notificationService.dispatchNotificationAndEmail({

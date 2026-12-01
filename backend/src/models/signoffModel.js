@@ -123,7 +123,7 @@ async function findSignoffsByChecklistId(checklistId) {
 /**
  * Update signoff fields
  */
-async function updateSignoff(id, updateFields) {
+async function updateSignoff(id, updateFields, { expectedStatus = null } = {}) {
   const setClauses = [];
   const queryParams = [];
 
@@ -152,11 +152,16 @@ async function updateSignoff(id, updateFields) {
   }
 
   queryParams.push(id);
+  let guard = '';
+  if (expectedStatus) {
+    queryParams.push(expectedStatus);
+    guard = ` AND status = $${queryParams.length}`;
+  }
 
   const query = `
     UPDATE signoffs
     SET ${setClauses.join(', ')}, updated_at = CURRENT_TIMESTAMP
-    WHERE id = $${queryParams.length}
+    WHERE id = $${expectedStatus ? queryParams.length - 1 : queryParams.length}${guard}
     RETURNING *;
   `;
 

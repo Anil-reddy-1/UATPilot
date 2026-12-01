@@ -334,7 +334,7 @@ async function getChecklistProgress(checklistId) {
  * @param {string} userId - User ID (UUID)
  * @param {object} filters - Optional filters: status, checklistId
  */
-async function findMyChecklistItems(userId, filters = {}) {
+async function findMyChecklistItems(userId, filters = {}, scope = null) {
   let query = `
     SELECT 
       checklist_items.*,
@@ -356,6 +356,11 @@ async function findMyChecklistItems(userId, filters = {}) {
   `;
   const params = [userId];
 
+  if (scope) {
+    const s = scope(params.length + 1);
+    params.push(...s.params);
+    query += ` AND (${s.clause})`;
+  }
   // Optional status filter
   if (filters.status) {
     params.push(filters.status);
