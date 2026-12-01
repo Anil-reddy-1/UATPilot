@@ -391,7 +391,17 @@ async function verifyJiraConnection() {
   }
 }
 
+/**
+ * Add a comment to a Jira issue (used when a PM resolves an issue in UATPilot).
+ */
+async function addJiraComment(issueKey, body) {
+  const client = createJiraClient();
+  await client.post(`/issue/${issueKey}/comment`, { body });
+  logger.info('Jira comment added', { issueKey });
+}
+
 module.exports = {
+  addJiraComment,
   createJiraIssue,
   getJiraIssueStatus,
   getJiraIssueStatusBulk,

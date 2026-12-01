@@ -18,6 +18,8 @@ const config = require('../config/env');
 
 // Worker state
 let pollInterval = null;
+let retryInterval = null;
+const RETRY_INTERVAL_MS = 30 * 60 * 1000; // retry failed Jira creations every 30 min
 let isRunning = false;
 
 // Default poll interval: 10 minutes
@@ -122,6 +124,19 @@ async function pollJiraForStatusUpdates() {
 }
 
 /**
+ * Retry Jira creation for issues whose initial sync failed.
+ */
+async function retryFailedSyncs() {
+  if (!config.jira?.baseUrl || !config.jira?.apiEmail || !config.jira?.apiToken) return;
+  try {
+    const result = await issueService.retryFailedJiraSyncs();
+    if (result.total > 0) logger.info('Retried failed Jira syncs', result);
+  } catch (error) {
+    logger.error('Retrying failed Jira syncs failed', { error: error.message });
+  }
+}
+
+/**
  * Start the issue monitoring worker
  * Runs in background, polls Jira every POLL_INTERVAL_MS
  */
@@ -146,6 +161,10 @@ function startIssueMonitor() {
     pollJiraForStatusUpdates();
   }, POLL_INTERVAL_MS);
 
+  retryInterval = setInterval(() => {
+    retryFailedSyncs();
+  }, RETRY_INTERVAL_MS);
+
   isRunning = true;
 
   logger.info('Jira issue monitor started successfully');
@@ -166,6 +185,10 @@ function stopIssueMonitor() {
   if (pollInterval) {
     clearInterval(pollInterval);
     pollInterval = null;
+  }
+  if (retryInterval) {
+    clearInterval(retryInterval);
+    retryInterval = null;
   }
 
   isRunning = false;
@@ -205,4 +228,5 @@ module.exports = {
   getMonitorStatus,
   triggerManualPoll,
   pollJiraForStatusUpdates, // Exported for testing
+  retryFailedSyncs,
 };

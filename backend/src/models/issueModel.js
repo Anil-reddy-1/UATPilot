@@ -21,6 +21,7 @@ function mapIssueRow(row) {
     jiraStatus: row.jira_status,
     jiraSyncStatus: row.jira_sync_status,
     status: row.status,
+    resolutionNote: row.resolution_note,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     // Include reporter details if joined
@@ -131,7 +132,7 @@ async function findIssueById(id) {
  * @param {string} [filters.reportedBy] - Filter by reporter
  * @param {string} [filters.jiraSyncStatus] - Filter by Jira sync status
  */
-async function findIssues(filters = {}) {
+async function findIssues(filters = {}, scope = null) {
   let query = `
     SELECT 
       issues.*,
@@ -152,6 +153,17 @@ async function findIssues(filters = {}) {
   `;
   
   const params = [];
+
+  if (scope) {
+    const s = scope(params.length + 1);
+    params.push(...s.params);
+    query += ` AND (${s.clause})`;
+  }
+
+  if (filters.projectId) {
+    params.push(filters.projectId);
+    query += ` AND brds.project_id = $${params.length}`;
+  }
   
   if (filters.status) {
     params.push(filters.status);
@@ -202,6 +214,7 @@ async function updateIssue(id, updateFields) {
     jiraStatus: 'jira_status',
     jiraSyncStatus: 'jira_sync_status',
     status: 'status',
+    resolutionNote: 'resolution_note',
   };
 
   Object.keys(updateFields).forEach((key) => {
