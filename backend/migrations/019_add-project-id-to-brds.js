@@ -15,12 +15,12 @@ exports.up = (pgm) => {
 
   pgm.sql(`
     WITH uploaders AS (
-      SELECT DISTINCT u.id, u.email, COALESCE(NULLIF(u.display_name, ''), u.email) AS label
+      SELECT DISTINCT u.id, u.email, u.created_at, COALESCE(NULLIF(u.display_name, ''), u.email) AS label
       FROM brds b JOIN users u ON u.id = b.uploaded_by
     ),
     labelled AS (
       SELECT id, email, label,
-             ROW_NUMBER() OVER (PARTITION BY lower(label) ORDER BY id) AS rn
+             ROW_NUMBER() OVER (PARTITION BY lower(label) ORDER BY created_at, id) AS rn
       FROM uploaders
     )
     INSERT INTO projects (name, pm_id, created_by)
