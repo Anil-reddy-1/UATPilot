@@ -74,3 +74,13 @@ test('bulk-assign gives group items to the member and notifies them', async () =
   const n = await pool.query('SELECT * FROM notifications WHERE user_id = $1', [bu.id]);
   expect(n.rows.length).toBeGreaterThan(0);
 });
+
+test('ungrouping items succeeds and is audited against the group they left', async () => {
+  await as(pm).post(`/api/v1/checklist-groups/${group.id}/assign-items`, { item_ids: [chain.items[0].id] });
+  const res = await as(pm).post(`/api/v1/checklist-groups/remove-items`, { item_ids: [chain.items[0].id] });
+  expect(res.status).toBe(200);
+  const logs = await pool.query(`SELECT * FROM audit_logs WHERE action = 'checklist_group.items_removed'`);
+  expect(logs.rows).toHaveLength(1);
+  expect(logs.rows[0].entity_id).toBe(group.id);
+  expect(logs.rows[0].metadata).toMatchObject({ group_name: 'Login', item_count: 1 });
+});

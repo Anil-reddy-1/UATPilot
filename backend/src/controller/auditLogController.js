@@ -18,6 +18,7 @@ const response = require('../utils/response');
  * - action: Filter by action name
  * - actor_id: Filter by actor UUID (use 'null' for system actions)
  * - brd_id: Filter by BRD UUID (shows all audit logs related to that BRD)
+ * - q: Free-text search (actor, action, entity, project, release, metadata)
  * - start_date: ISO date string for range start
  * - end_date: ISO date string for range end
  * - page: Page number (default: 1)
@@ -31,6 +32,7 @@ async function getAuditLogs(req, res, next) {
       action: req.query.action,
       actor_id: req.query.actor_id,
       brd_id: req.query.brd_id,
+      q: req.query.q,
       start_date: req.query.start_date,
       end_date: req.query.end_date,
       page: req.query.page,

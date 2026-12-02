@@ -321,19 +321,30 @@ async function removeItemsFromGroup(itemIds, actorId) {
     throw new BadRequestError('Item IDs array cannot be empty');
   }
 
-  const removedIds = await checklistGroupModel.removeItemsFromGroup(itemIds);
+  const removed = await checklistGroupModel.removeItemsFromGroup(itemIds);
+  const removedIds = removed.map((r) => r.id);
 
-  // Audit log
-  await auditLogModel.createAuditLog({
-    actorId,
-    action: 'checklist_group.items_removed',
-    entityType: 'checklist_group',
-    entityId: null, // No specific group since items are ungrouped
-    metadata: {
-      item_ids: removedIds,
-      item_count: removedIds.length,
-    },
-  });
+  // One audit entry per group the items left (entity_id is NOT NULL).
+  const byGroup = new Map();
+  for (const { id, previousGroupId } of removed) {
+    if (!previousGroupId) continue;
+    if (!byGroup.has(previousGroupId)) byGroup.set(previousGroupId, []);
+    byGroup.get(previousGroupId).push(id);
+  }
+  for (const [groupId, ids] of byGroup) {
+    const group = await checklistGroupModel.findGroupById(groupId);
+    await auditLogModel.createAuditLog({
+      actorId,
+      action: 'checklist_group.items_removed',
+      entityType: 'checklist_group',
+      entityId: groupId,
+      metadata: {
+        item_ids: ids,
+        item_count: ids.length,
+        group_name: group ? group.name : null,
+      },
+    });
+  }
 
   logger.info('Items removed from group', {
     itemCount: removedIds.length,

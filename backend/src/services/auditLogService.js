@@ -62,6 +62,7 @@ async function queryAuditLogs(filters, user = null) {
     action: filters.action,
     actorId: filters.actor_id,
     brdId: filters.brd_id,
+    q: filters.q,
     startDate: filters.start_date,
     endDate: filters.end_date,
     page: filters.page,

@@ -217,14 +217,16 @@ async function removeItemsFromGroup(itemIds) {
     return [];
   }
 
+  // Report the group each item left so the change can be audited against it.
   const query = `
-    UPDATE checklist_items
+    UPDATE checklist_items ci
     SET group_id = NULL
-    WHERE id = ANY($1::uuid[])
-    RETURNING id;
+    FROM checklist_items prev
+    WHERE ci.id = prev.id AND ci.id = ANY($1::uuid[])
+    RETURNING ci.id, prev.group_id AS previous_group_id;
   `;
   const result = await pool.query(query, [itemIds]);
-  return result.rows.map((row) => row.id);
+  return result.rows.map((row) => ({ id: row.id, previousGroupId: row.previous_group_id }));
 }
 
 /**
@@ -253,6 +255,7 @@ async function getGroupItems(groupId) {
     status: row.status,
     comment: row.comment,
     evidenceUrl: row.evidence_url,
+    hasEvidenceImage: Boolean(row.evidence_path),
     dueAt: row.due_at,
     completedAt: row.completed_at,
     remindedAt: row.reminded_at,

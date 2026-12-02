@@ -84,6 +84,52 @@ describe('audit logs', () => {
     expect(ok.status).toBe(200);
   });
 
+  test('newest entries come first', async () => {
+    const res = await get(admin, '/api/v1/audit-logs');
+    const times = res.body.data.map((l) => new Date(l.createdAt).getTime());
+    expect(times).toEqual([...times].sort((a, b) => b - a));
+    expect(res.body.data[0].action).toBe('user.role_changed');
+  });
+
+  test('each entry names what it touched and where', async () => {
+    const res = await get(admin, '/api/v1/audit-logs');
+    const item = res.body.data.find((l) => l.entityId === chainA.items[0].id);
+    expect(item.context).toMatchObject({
+      entityLabel: chainA.items[0].description,
+      projectName: projA.name,
+      brdTitle: chainA.brd.title,
+      releaseName: 'R1',
+    });
+    const proj = res.body.data.find((l) => l.entityId === projA.id);
+    expect(proj.context).toMatchObject({ entityLabel: projA.name, projectName: projA.name });
+    const usr = res.body.data.find((l) => l.action === 'user.role_changed');
+    expect(usr.context.entityLabel).toBe(admin.display_name);
+    expect(usr.actor).toMatchObject({ displayName: admin.display_name, role: 'admin' });
+  });
+
+  test('user ids inside metadata are resolved to names', async () => {
+    await pool.query(
+      `INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, metadata) VALUES ($1, 'checklist_item.assigned', 'checklist_item', $2, $3)`,
+      [pmA.id, chainA.items[1].id, JSON.stringify({ assigned_to: buA.id, previous_assignee: null })]
+    );
+    const res = await get(admin, '/api/v1/audit-logs?action=checklist_item.assigned');
+    expect(res.body.data).toHaveLength(1);
+    expect(res.body.data[0].people[buA.id]).toBe(buA.display_name);
+    await pool.query(`DELETE FROM audit_logs WHERE action = 'checklist_item.assigned'`);
+  });
+
+  test('q searches across all pages: actor name, project name', async () => {
+    const byActor = await get(admin, `/api/v1/audit-logs?q=${encodeURIComponent(pmB.display_name)}&limit=1`);
+    expect(byActor.body.data.map((l) => l.entityId)).toEqual([chainB.items[0].id]);
+    const byProject = await get(admin, `/api/v1/audit-logs?q=${encodeURIComponent(projA.name)}`);
+    expect(byProject.body.data.map((l) => l.entityId).sort()).toEqual([chainA.items[0].id, projA.id].sort());
+  });
+
+  test('BRD filter on the log list keeps only that BRD', async () => {
+    const res = await get(admin, `/api/v1/audit-logs?brd_id=${chainA.brd.id}`);
+    expect(res.body.data.map((l) => l.entityId)).toEqual([chainA.items[0].id]);
+  });
+
   test('BRD filter list only shows accessible BRDs', async () => {
     const res = await get(boA, '/api/v1/audit-logs/filters/brds');
     expect(res.body.data.map((b) => b.id)).toEqual([chainA.brd.id]);
