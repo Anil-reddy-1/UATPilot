@@ -206,23 +206,26 @@ Migrations are in `backend/migrations/`:
 
 ### Method 1: Using the Seed Script (Recommended)
 
-1. Edit `backend/src/seed.js` and update the admin user details:
+The seed script creates (or updates) four accounts, one per role: `admin@uatpilot.app`, `pm_ba@uatpilot.app`, `business_owner@uatpilot.app` and `business_user@uatpilot.app`, and sets their Firebase role claims.
 
-```javascript
-// backend/src/seed.js
-const adminUser = {
-  uid: 'your-firebase-uid',  // Get from Firebase Console
-  email: 'admin@yourdomain.com',
-  display_name: 'Admin User',
-  role: 'admin'
-};
+1. Set their passwords in `backend/.env` (never in code, never committed):
+
+```bash
+SEED_ADMIN_PASSWORD=...
+SEED_PM_BA_PASSWORD=...
+SEED_BUSINESS_OWNER_PASSWORD=...
+SEED_BUSINESS_USER_PASSWORD=...
 ```
+
+   Any you leave unset: an existing account keeps its current password; a new account gets a random password printed once in the output.
 
 2. Run the seed script:
 
 ```bash
 docker compose -f docker-compose.prod.yaml run --rm api node src/seed.js
 ```
+
+   Re-running it with new values rotates the passwords.
 
 ### Method 2: Direct SQL Insert
 

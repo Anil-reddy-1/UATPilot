@@ -1,37 +1,62 @@
 const path = require('path');
-// Load environment variables from root .env file
+const crypto = require('crypto');
+// Load environment variables: backend/.env first, then the repo-root .env.
+require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 require('dotenv').config({ path: path.resolve(__dirname, '../../.env') });
 
 const pool = require('./config/db');
 const { initializeFirebase, getAuth } = require('./config/firebase');
 const userModel = require('./models/userModel');
 
+/*
+ * Passwords never live in this file. Each comes from an environment variable:
+ *   SEED_ADMIN_PASSWORD, SEED_PM_BA_PASSWORD,
+ *   SEED_BUSINESS_OWNER_PASSWORD, SEED_BUSINESS_USER_PASSWORD
+ * When one is unset, an existing account keeps its current password and a new
+ * account gets a random one, printed once below.
+ */
 const USERS_TO_SEED = [
   {
     email: 'admin@uatpilot.app',
-    password: 'UatPilotAdmin2026!',
+    passwordEnv: 'SEED_ADMIN_PASSWORD',
     displayName: 'UAT Admin',
     role: 'admin',
   },
   {
     email: 'pm_ba@uatpilot.app',
-    password: 'UatPilotPmBa2026!',
+    passwordEnv: 'SEED_PM_BA_PASSWORD',
     displayName: 'UAT Project Manager',
     role: 'pm_ba',
   },
   {
     email: 'business_owner@uatpilot.app',
-    password: 'UatPilotOwner2026!',
+    passwordEnv: 'SEED_BUSINESS_OWNER_PASSWORD',
     displayName: 'UAT Business Owner',
     role: 'business_owner',
   },
   {
     email: 'business_user@uatpilot.app',
-    password: 'UatPilotUser2026!',
+    passwordEnv: 'SEED_BUSINESS_USER_PASSWORD',
     displayName: 'UAT Business User',
     role: 'business_user',
   },
 ];
+
+const MIN_PASSWORD_LENGTH = 10;
+
+function passwordFromEnv(name) {
+  const value = process.env[name];
+  if (!value) return null;
+  if (value.length < MIN_PASSWORD_LENGTH) {
+    console.error(`${name} must be at least ${MIN_PASSWORD_LENGTH} characters.`);
+    process.exit(1);
+  }
+  return value;
+}
+
+function randomPassword() {
+  return `${crypto.randomBytes(12).toString('base64url')}!9`;
+}
 
 async function seed() {
   console.log('Starting UATPilot user seeding...');
@@ -45,7 +70,8 @@ async function seed() {
   const auth = getAuth();
 
   for (const user of USERS_TO_SEED) {
-    const { email, password, displayName, role } = user;
+    const { email, passwordEnv, displayName, role } = user;
+    const password = passwordFromEnv(passwordEnv);
     console.log(`\nProcessing user: ${email} (${role})`);
 
     let firebaseUser;
@@ -53,21 +79,29 @@ async function seed() {
       // 1. Firebase Auth Create or Update
       try {
         firebaseUser = await auth.getUserByEmail(email);
-        console.log(`- User exists in Firebase Auth. Updating profile/password...`);
+        console.log(
+          password
+            ? `- User exists in Firebase Auth. Updating profile and password from ${passwordEnv}...`
+            : `- User exists in Firebase Auth. Updating profile; password unchanged (${passwordEnv} not set).`
+        );
         await auth.updateUser(firebaseUser.uid, {
           displayName,
           emailVerified: true,
-          password,
+          ...(password ? { password } : {}),
         });
       } catch (authErr) {
         if (authErr.code === 'auth/user-not-found') {
+          const initialPassword = password || randomPassword();
           console.log(`- User not found. Creating in Firebase Auth...`);
           firebaseUser = await auth.createUser({
             email,
-            password,
+            password: initialPassword,
             displayName,
             emailVerified: true,
           });
+          if (!password) {
+            console.log(`- ${passwordEnv} not set. Generated password (shown once): ${initialPassword}`);
+          }
         } else {
           throw authErr;
         }
