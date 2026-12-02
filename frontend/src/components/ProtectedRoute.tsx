@@ -1,5 +1,7 @@
-import { Navigate, Outlet } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { equivalentPathForRole } from "../lib/access";
+import { Unauthorized } from "../pages/Unauthorized";
 
 interface ProtectedRouteProps {
   children?: React.ReactNode;
@@ -8,6 +10,7 @@ interface ProtectedRouteProps {
 
 export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) {
   const { firebaseUser, profile, loading, error, signOut } = useAuth();
+  const location = useLocation();
 
   if (loading) {
     return (
@@ -52,7 +55,11 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
   }
 
   if (allowedRoles && allowedRoles.length > 0 && !allowedRoles.includes(profile.role)) {
-    return <Navigate to="/unauthorized" replace />;
+    // Send the user to the same page for their own role when there is one (e.g. a sign-off link
+    // emailed to a PM that points at the business-owner view); otherwise explain, in place.
+    const target = equivalentPathForRole(location.pathname, profile.role);
+    if (target && target !== location.pathname + location.search) return <Navigate to={target} replace />;
+    return <Unauthorized />;
   }
 
   // Render children (page) or Outlet (layout route)

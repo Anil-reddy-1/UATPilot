@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, FileText, FolderInput, Loader2, Sparkles, Trash2, Upload, Users, Settings2, ClipboardList, MessagesSquare } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { checklistPathForRole } from "@/lib/access";
 import { useProjectFilter } from "@/context/ProjectFilterContext";
 import { useChatUnread, badgeLabel } from "@/context/ChatUnreadContext";
 import { api } from "@/utils/api";
@@ -110,6 +111,7 @@ function SettingsPanel({ project, onSaved }: { project: ProjectDetailType; onSav
 export function ProjectDetail() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
+  const { profile } = useAuth();
   const { projects, reloadProjects } = useProjectFilter();
   const [searchParams, setSearchParams] = useSearchParams();
   const chatUnread = useChatUnread().unreadByProject[id] ?? 0;
@@ -247,6 +249,8 @@ export function ProjectDetail() {
                   {brds.map((brd) => {
                     const cl = brd.checklistStatus ? checklistLabel[brd.checklistStatus] : null;
                     const busy = busyBrd === brd.id;
+                    // Testers open their own task list; business owners have no checklist page.
+                    const checklistPath = brd.checklistId ? checklistPathForRole(profile?.role, brd.checklistId) : null;
                     return (
                       <li key={brd.id} className="flex flex-col sm:flex-row sm:items-center gap-3 px-5 py-4">
                         <div className="flex-1 min-w-0">
@@ -258,9 +262,11 @@ export function ProjectDetail() {
                         {cl ? <StatusBadge status={cl.label} variant={cl.variant} /> : brd.status === "failed" ? <StatusBadge status="Text extraction failed" variant="error" /> : <StatusBadge status="No checklist yet" variant="neutral" />}
                         <div className="flex items-center gap-2">
                           {brd.checklistId ? (
-                            <Button size="sm" variant="outline" onClick={() => navigate(`/checklist/${brd.checklistId}/review`)}>
-                              <ClipboardList className="h-3.5 w-3.5 mr-1.5" /> Open checklist
-                            </Button>
+                            checklistPath && (
+                              <Button size="sm" variant="outline" onClick={() => navigate(checklistPath)}>
+                                <ClipboardList className="h-3.5 w-3.5 mr-1.5" /> {profile?.role === "business_user" ? "Open my tasks" : "Open checklist"}
+                              </Button>
+                            )
                           ) : project.canManage && brd.status === "uploaded" ? (
                             <Button size="sm" onClick={() => generate(brd)} disabled={busy}>
                               {busy ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5 mr-1.5" />}

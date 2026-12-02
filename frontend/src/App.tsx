@@ -71,7 +71,8 @@ function App() {
             <Route path="/projects/:id" element={<ProjectDetail />} />
             <Route path="/notifications" element={<Notifications />} />
 
-            {/* Role dashboards */}
+            {/* Role dashboards. Allowed roles mirror the backend's: a page is only open to a role
+                whose API calls will succeed. Wrong-role visits are resolved in lib/access.ts. */}
             <Route
               path="/dashboard/business-user"
               element={
@@ -91,7 +92,7 @@ function App() {
             <Route
               path="/dashboard/pm-ba"
               element={
-                <ProtectedRoute allowedRoles={["pm_ba", "admin"]}>
+                <ProtectedRoute allowedRoles={["pm_ba"]}>
                   <PmBaDashboard />
                 </ProtectedRoute>
               }
@@ -123,7 +124,7 @@ function App() {
             <Route
               path="/dashboard/business-owner"
               element={
-                <ProtectedRoute allowedRoles={["business_owner", "admin"]}>
+                <ProtectedRoute allowedRoles={["business_owner"]}>
                   <BusinessOwnerDashboard />
                 </ProtectedRoute>
               }

@@ -122,7 +122,7 @@ export function JiraWebhookPanel() {
                   <p className="text-muted-foreground">{new Date(status.lastDelivery.receivedAt).toLocaleString()}</p>
                 </div>
               ) : (
-                <p className="text-sm text-muted-foreground">No deliveries yet. Follow the steps to connect Jira.</p>
+                <p className="text-sm text-muted-foreground">No deliveries yet.</p>
               )}
             </div>
             <div className="space-y-2">
@@ -143,24 +143,17 @@ export function JiraWebhookPanel() {
           </div>
         )}
 
-        <div className="space-y-3">
-          <p className="text-sm font-medium">Connect Jira</p>
-          <ol className="list-decimal pl-5 space-y-3 text-sm">
-            <li>In Jira, open <strong>Settings → System → WebHooks</strong> and choose <strong>Create a WebHook</strong>.</li>
-            <li className="space-y-1.5">
-              <span>Paste this URL:</span>
-              <CopyField label="webhook URL" value={webhookUrl} />
-            </li>
-            <li>In <strong>Secret</strong>, enter the same value as <code>JIRA_WEBHOOK_SECRET</code> on the server.</li>
-            {status?.jql && (
-              <li className="space-y-1.5">
-                <span>Under <strong>Events</strong>, add this JQL so only UAT issues are sent:</span>
-                <CopyField label="JQL filter" value={status.jql} />
-              </li>
-            )}
-            <li>Tick <strong>Issue: updated</strong> and <strong>Issue: deleted</strong>, then save.</li>
-            <li>Change the status of a UAT issue in Jira and refresh this panel: the delivery should show as Applied.</li>
-          </ol>
+        <div className="grid gap-5 md:grid-cols-2">
+          <div className="space-y-1.5">
+            <p className="text-sm font-medium">Webhook URL</p>
+            <CopyField label="webhook URL" value={webhookUrl} />
+          </div>
+          {status?.jql && (
+            <div className="space-y-1.5">
+              <p className="text-sm font-medium">JQL filter</p>
+              <CopyField label="JQL filter" value={status.jql} />
+            </div>
+          )}
         </div>
       </CardContent>
     </Card>

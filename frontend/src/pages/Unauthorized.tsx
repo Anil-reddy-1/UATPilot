@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ShieldAlert } from "lucide-react";
@@ -11,14 +12,13 @@ export function Unauthorized() {
             <ShieldAlert className="h-7 w-7 text-destructive" />
           </div>
           <div>
-            <h2 className="text-lg font-semibold">Access Denied</h2>
+            <h2 className="text-lg font-semibold">Access denied</h2>
             <p className="text-sm text-muted-foreground mt-1">
-              You don't have the required permissions to view this page.
-              Contact your administrator if you believe this is an error.
+              This page isn't available for your role. Ask an admin if you think you should have access.
             </p>
           </div>
           <Button asChild>
-            <a href="/">Go to Dashboard</a>
+            <Link to="/">Go to my dashboard</Link>
           </Button>
         </CardContent>
       </Card>

@@ -1,12 +1,6 @@
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-
-const homeByRole: Record<string, string> = {
-  admin: "/dashboard/admin",
-  pm_ba: "/dashboard/pm-ba",
-  business_owner: "/dashboard/business-owner",
-  business_user: "/dashboard/business-user",
-};
+import { homeForRole } from "../lib/access";
 
 /**
  * Redirects to the appropriate dashboard route based on the user's role.
@@ -14,7 +8,7 @@ const homeByRole: Record<string, string> = {
  */
 export function RoleBasedHome() {
   const { profile, signOut } = useAuth();
-  const home = profile?.role ? homeByRole[profile.role] : undefined;
+  const home = homeForRole(profile?.role);
 
   if (home) return <Navigate to={home} replace />;
 
