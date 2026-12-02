@@ -2,9 +2,13 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "@/utils/api";
 import { useChatUnread } from "@/context/ChatUnreadContext";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Bell, CheckCircle2, Circle, Loader2, MessagesSquare } from "lucide-react";
+import { PageHeader } from "@/components/ui/page-header";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Notice } from "@/components/ui/notice";
+import { cn } from "@/lib/utils";
+import { Bell, CheckCircle2, Loader2, MessagesSquare } from "lucide-react";
 import { errorMessage } from "@/lib/errors";
 
 interface Notification {
@@ -70,92 +74,91 @@ export function Notifications() {
   const unreadCount = notifications.filter(n => !n.isRead).length;
 
   return (
-    <div className="p-6 max-w-4xl mx-auto space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Notifications</h1>
-          <p className="text-muted-foreground mt-1">
-            Stay updated on your issue resolutions and checklist assignments.
-          </p>
-        </div>
-        {unreadCount > 0 && (
-          <Button variant="outline" onClick={handleMarkAllAsRead}>
-            <CheckCircle2 className="mr-2 h-4 w-4" />
-            Mark all as read
-          </Button>
-        )}
-      </div>
+    <div className="p-6 lg:p-8 max-w-4xl mx-auto space-y-6">
+      <PageHeader
+        title="Notifications"
+        description="Stay updated on your issue resolutions and checklist assignments."
+        action={
+          unreadCount > 0 && (
+            <Button variant="outline" onClick={handleMarkAllAsRead}>
+              <CheckCircle2 className="h-4 w-4" />
+              Mark all as read
+            </Button>
+          )
+        }
+      />
 
-      {error && (
-        <Card className="border-destructive/30 bg-destructive/5">
-          <CardContent className="pt-4 pb-4 text-destructive">
-            {error}
-          </CardContent>
-        </Card>
-      )}
+      {error && <Notice tone="error">{error}</Notice>}
 
       {loading ? (
         <div className="flex justify-center items-center py-12">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-label="Loading notifications" />
         </div>
       ) : notifications.length === 0 ? (
         <Card>
-          <CardContent className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-            <Bell className="h-12 w-12 mb-4 opacity-20" />
-            <p className="font-medium">No notifications yet</p>
-            <p className="text-sm mt-1">When your issues are resolved, you'll be notified here.</p>
-          </CardContent>
+          <EmptyState
+            icon={Bell}
+            title="No notifications yet"
+            description="When your issues are resolved, you'll be notified here."
+          />
         </Card>
       ) : (
-        <div className="space-y-4">
-          {notifications.map((notification) => (
-            <Card key={notification.id} className={`transition-colors ${!notification.isRead ? 'bg-primary/5 border-primary/20' : ''}`}>
-              <CardHeader className="pb-3 flex flex-row items-start justify-between space-y-0">
-                <div>
-                  <CardTitle className="text-base flex items-center gap-2">
-                    {!notification.isRead ? (
-                      <Circle className="h-3 w-3 fill-primary text-primary" />
-                    ) : (
-                      <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
+        <Card className="gap-0 py-0">
+          <ul className="divide-y">
+            {notifications.map((notification) => (
+              <li
+                key={notification.id}
+                className={cn(
+                  "flex items-start gap-3 px-4 py-4 transition-colors",
+                  !notification.isRead && "bg-accent/40"
+                )}
+              >
+                <span className="mt-1.5 flex size-2 shrink-0 items-center justify-center" aria-hidden>
+                  {!notification.isRead && <span className="size-2 rounded-full bg-primary" />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className={cn("text-sm text-foreground", !notification.isRead ? "font-semibold" : "font-medium")}>
+                        {!notification.isRead && <span className="sr-only">Unread: </span>}
+                        {notification.title}
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {new Date(notification.createdAt).toLocaleString()}
+                      </p>
+                    </div>
+                    {!notification.isRead && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleMarkAsRead(notification.id)}
+                        disabled={markingId === notification.id}
+                      >
+                        {markingId === notification.id ? (
+                          <Loader2 className="h-4 w-4 animate-spin" aria-label="Marking as read" />
+                        ) : (
+                          "Mark as read"
+                        )}
+                      </Button>
                     )}
-                    {notification.title}
-                  </CardTitle>
-                  <CardDescription className="mt-1.5">
-                    {new Date(notification.createdAt).toLocaleString()}
-                  </CardDescription>
+                  </div>
+                  <p className="mt-2 text-sm text-foreground/80">{notification.message}</p>
+                  {notification.type === "chat_message" && notification.relatedEntityId && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="mt-3"
+                      onClick={() => navigate(`/projects/${notification.relatedEntityId}?tab=chat`)}
+                    >
+                      <MessagesSquare className="h-3.5 w-3.5" />
+                      Open chat
+                    </Button>
+                  )}
                 </div>
-                {!notification.isRead && (
-                  <Button 
-                    variant="ghost" 
-                    size="sm" 
-                    onClick={() => handleMarkAsRead(notification.id)}
-                    disabled={markingId === notification.id}
-                  >
-                    {markingId === notification.id ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      "Mark as read"
-                    )}
-                  </Button>
-                )}
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-foreground/80">{notification.message}</p>
-                {notification.type === "chat_message" && notification.relatedEntityId && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="mt-3"
-                    onClick={() => navigate(`/projects/${notification.relatedEntityId}?tab=chat`)}
-                  >
-                    <MessagesSquare className="mr-1.5 h-3.5 w-3.5" />
-                    Open chat
-                  </Button>
-                )}
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
       )}
     </div>
   );

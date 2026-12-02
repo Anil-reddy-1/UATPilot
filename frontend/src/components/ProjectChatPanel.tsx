@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Notice } from "@/components/ui/notice";
 import { LoadingState } from "@/components/ui/loading-state";
-import { cn } from "@/lib/utils";
+import { cn, initialsOf } from "@/lib/utils";
 import { dayLabel, mergeMessages, startsGroup } from "@/lib/chat";
 import type { ChatMessage, ChatPage, Role } from "@/types/project";
 
@@ -26,11 +26,19 @@ const roleName: Record<Role, string> = {
   business_user: "Tester",
 };
 
+// Same role colours as the sidebar avatars.
+const roleAvatar: Record<Role, string> = {
+  business_user: "bg-emerald-600 text-white",
+  pm_ba: "bg-blue-600 text-white",
+  business_owner: "bg-violet-600 text-white",
+  admin: "bg-slate-700 text-white",
+};
+
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 
 const nameOf = (m: ChatMessage) => (m.author ? m.author.displayName || m.author.email : "Former user");
 
-const initials = (m: ChatMessage) => nameOf(m).slice(0, 2).toUpperCase();
+const initials = (m: ChatMessage) => initialsOf(nameOf(m));
 
 const errorText = (err: unknown, fallback: string) => (err instanceof Error && err.message) || fallback;
 
@@ -230,7 +238,7 @@ export function ProjectChatPanel({ projectId, pmId, canManage }: { projectId: st
   const tooLong = draft.length > MAX_LENGTH;
 
   return (
-    <div className="rounded-xl border bg-card flex flex-col h-[min(640px,calc(100vh-16rem))] min-h-[420px]">
+    <div className="flex h-[min(640px,calc(100vh-16rem))] min-h-[420px] flex-col rounded-xl border bg-card shadow-xs">
       {error && (
         <div className="p-3 border-b">
           <Notice tone="error" onDismiss={() => setError(null)}>{error}</Notice>
@@ -259,12 +267,14 @@ export function ProjectChatPanel({ projectId, pmId, canManage }: { projectId: st
 
           {messages.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground gap-2">
-              <MessagesSquare className="h-10 w-10 opacity-30" strokeWidth={1.5} />
-              <p className="font-medium text-foreground">No messages yet</p>
+              <span className="mb-2 flex size-12 items-center justify-center rounded-xl bg-accent text-primary">
+                <MessagesSquare className="size-6" strokeWidth={1.75} aria-hidden />
+              </span>
+              <p className="text-base font-semibold text-foreground">No messages yet</p>
               <p className="text-sm max-w-sm">Everyone on this project can see this chat: the project manager, testers, business owners and admins.</p>
             </div>
           ) : (
-            <ol className="space-y-0.5">
+            <ol className="space-y-1">
               {messages.map((m, i) => {
                 const prev = messages[i - 1];
                 const newDay = !prev || dayLabel(prev.createdAt) !== dayLabel(m.createdAt);
@@ -281,26 +291,33 @@ export function ProjectChatPanel({ projectId, pmId, canManage }: { projectId: st
                         <span className="h-px flex-1 bg-border" />
                       </div>
                     )}
-                    <div className={cn("group flex gap-3 rounded-md px-2 -mx-2 hover:bg-muted/50", header ? "pt-2 pb-0.5" : "py-0.5")}>
+                    <div className={cn("group flex gap-3", header ? "pt-3" : undefined)}>
                       <div className="w-8 shrink-0">
                         {header && (
                           <Avatar className="h-8 w-8">
-                            <AvatarFallback className={cn("text-xs", mine && "bg-primary text-primary-foreground")}>{initials(m)}</AvatarFallback>
+                            <AvatarFallback className={cn("text-xs font-medium", m.author && roleAvatar[m.author.role])}>{initials(m)}</AvatarFallback>
                           </Avatar>
                         )}
                       </div>
                       <div className="flex-1 min-w-0">
                         {header && (
-                          <div className="flex items-baseline gap-2 flex-wrap">
-                            <span className="font-semibold text-sm">{mine ? "You" : nameOf(m)}</span>
+                          <div className="mb-1 flex flex-wrap items-baseline gap-2">
+                            <span className="text-sm font-medium text-foreground">{mine ? "You" : nameOf(m)}</span>
                             {role && <span className="text-xs text-muted-foreground">{role}</span>}
                             <time className="text-xs text-muted-foreground" dateTime={m.createdAt}>{timeOf(m.createdAt)}</time>
                           </div>
                         )}
-                        <p className="text-sm whitespace-pre-wrap break-words">{m.body}</p>
+                        <p
+                          className={cn(
+                            "inline-block max-w-full whitespace-pre-wrap break-words rounded-lg px-3 py-1.5 text-sm text-foreground",
+                            mine ? "bg-accent" : "bg-muted/70"
+                          )}
+                        >
+                          {m.body}
+                        </p>
                       </div>
                       {canDelete && (
-                        <div className="shrink-0 flex items-start gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 data-[open=true]:opacity-100" data-open={confirmingId === m.id}>
+                        <div className="flex shrink-0 items-start gap-1 self-end opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100 data-[open=true]:opacity-100" data-open={confirmingId === m.id}>
                           {confirmingId === m.id ? (
                             <>
                               <Button size="xs" variant="destructive" onClick={() => remove(m)}>Delete</Button>
@@ -322,14 +339,14 @@ export function ProjectChatPanel({ projectId, pmId, canManage }: { projectId: st
         </div>
 
         {unseen > 0 && (
-          <Button size="sm" className="absolute bottom-3 left-1/2 -translate-x-1/2 shadow-md" onClick={scrollToBottom}>
-            <ArrowDown className="h-3.5 w-3.5 mr-1.5" /> {unseen} new {unseen === 1 ? "message" : "messages"}
+          <Button size="sm" className="tabular absolute bottom-3 left-1/2 -translate-x-1/2 shadow-sm" onClick={scrollToBottom}>
+            <ArrowDown className="h-3.5 w-3.5 mr-1.5" aria-hidden /> {unseen} new {unseen === 1 ? "message" : "messages"}
           </Button>
         )}
       </div>
 
       <form
-        className="border-t p-3 flex items-end gap-2"
+        className="flex items-end gap-2 border-t p-3"
         onSubmit={(e) => {
           e.preventDefault();
           send();
@@ -352,7 +369,7 @@ export function ProjectChatPanel({ projectId, pmId, canManage }: { projectId: st
           {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <SendHorizontal className="h-4 w-4" />}
         </Button>
       </form>
-      <p className="px-3 pb-2 -mt-1 text-xs text-muted-foreground">Enter to send, Shift+Enter for a new line.</p>
+      <p className="-mt-1 px-3 pb-2.5 text-xs text-muted-foreground">Enter to send, Shift+Enter for a new line.</p>
     </div>
   );
 }

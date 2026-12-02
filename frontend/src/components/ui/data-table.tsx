@@ -8,7 +8,7 @@ interface DataTableProps {
 
 export function DataTable({ children, className }: DataTableProps) {
   return (
-    <div className={cn("overflow-x-auto rounded-lg border", className)}>
+    <div className={cn("overflow-x-auto", className)}>
       <div className="min-w-full inline-block align-middle">
         <table className="w-full text-sm">
           {children}
@@ -25,7 +25,7 @@ interface DataTableHeaderProps {
 
 export function DataTableHeader({ children, className }: DataTableHeaderProps) {
   return (
-    <thead className={cn("bg-muted/50", className)}>
+    <thead className={cn("bg-muted/50 border-y", className)}>
       {children}
     </thead>
   );
@@ -76,7 +76,7 @@ export function DataTableHead({ children, className, hideOnMobile = false }: Dat
   return (
     <th 
       className={cn(
-        "px-4 py-3 text-left font-medium text-muted-foreground text-xs uppercase tracking-wider",
+        "px-4 py-2.5 text-left font-medium text-muted-foreground text-xs whitespace-nowrap",
         hideOnMobile && "hidden sm:table-cell",
         className
       )}

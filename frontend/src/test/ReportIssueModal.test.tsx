@@ -23,10 +23,10 @@ describe("ReportIssueModal", () => {
     vi.mocked(api.reportIssue).mockReset().mockResolvedValue({ success: true, data: {} });
   });
 
-  it("keeps Report Issue disabled until the description reaches 10 characters", async () => {
+  it("keeps Report issue disabled until the description reaches 10 characters", async () => {
     const user = userEvent.setup();
     renderModal();
-    const submit = screen.getByRole("button", { name: "Report Issue" });
+    const submit = screen.getByRole("button", { name: "Report issue" });
     const box = screen.getByLabelText("Issue description");
 
     await user.type(box, "fails  ");
@@ -44,7 +44,7 @@ describe("ReportIssueModal", () => {
     renderModal(onSuccess);
 
     await user.type(screen.getByLabelText("Issue description"), "  Sign in button does nothing  ");
-    await user.click(screen.getByRole("button", { name: "Report Issue" }));
+    await user.click(screen.getByRole("button", { name: "Report issue" }));
 
     await waitFor(() =>
       expect(api.reportIssue).toHaveBeenCalledWith("item-1", {
@@ -61,7 +61,7 @@ describe("ReportIssueModal", () => {
     renderModal();
 
     await user.type(screen.getByLabelText("Issue description"), "Sign in button does nothing");
-    await user.click(screen.getByRole("button", { name: "Report Issue" }));
+    await user.click(screen.getByRole("button", { name: "Report issue" }));
 
     expect(await screen.findByText("Issue description must be at least 10 characters")).toBeInTheDocument();
   });

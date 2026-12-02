@@ -22,20 +22,20 @@ export function EmptyState({
   return (
     <div className={`flex flex-col items-center justify-center py-16 text-center ${className}`}>
       {Icon && (
-        <div className="mb-4 opacity-20">
-          <Icon className="h-12 w-12 text-muted-foreground" strokeWidth={1.5} />
+        <div className="mb-4 flex size-12 items-center justify-center rounded-xl bg-accent text-primary">
+          <Icon className="size-6" strokeWidth={1.75} aria-hidden />
         </div>
       )}
       <h3 className="text-base font-semibold text-foreground mb-1">
         {title}
       </h3>
       {description && (
-        <p className="text-sm text-muted-foreground max-w-md leading-relaxed">
+        <p className="text-sm text-muted-foreground max-w-sm leading-relaxed">
           {description}
         </p>
       )}
       {action && (
-        <Button onClick={action.onClick} className="mt-4">
+        <Button onClick={action.onClick} className="mt-5">
           {action.label}
         </Button>
       )}

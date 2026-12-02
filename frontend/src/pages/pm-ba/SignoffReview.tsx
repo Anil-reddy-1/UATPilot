@@ -2,9 +2,19 @@ import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/utils/api";
-import { Loader2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Loader2, XCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { PageHeader } from "@/components/ui/page-header";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { TONE_CLASSES } from "@/lib/status";
+import { cn } from "@/lib/utils";
 import { Notice } from "@/components/ui/notice";
 import { errorMessage } from "@/lib/errors";
+import { usePageTitle } from "@/context/PageTitleContext";
 
 interface Signoff {
   id: string;
@@ -53,6 +63,7 @@ export function SignoffReview() {
   const { profile } = useAuth();
   
   const [signoff, setSignoff] = useState<Signoff | null>(null);
+  usePageTitle(signoff?.checklist?.releaseName ? `Sign-off: ${signoff.checklist.releaseName}` : null);
   // Spinner while the sign-off for the current route id hasn't arrived yet, and
   // while it's being re-fetched after a decision.
   const [loadedId, setLoadedId] = useState<string | null>(null);
@@ -143,7 +154,7 @@ export function SignoffReview() {
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
-        <Loader2 className="h-6 w-6 animate-spin mb-2" />
+        <Loader2 className="h-6 w-6 animate-spin mb-2" aria-hidden />
         <p className="text-sm">Loading sign-off…</p>
       </div>
     );
@@ -151,11 +162,12 @@ export function SignoffReview() {
 
   if (error) {
     return (
-      <div className="p-6 max-w-6xl mx-auto space-y-4">
-        <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">{error}</div>
-        <button className="text-sm underline text-muted-foreground" onClick={() => navigate(-1)}>
-          ← Go Back
-        </button>
+      <div className="p-6 lg:p-8 max-w-6xl mx-auto space-y-4">
+        <Notice tone="error">{error}</Notice>
+        <Button type="button" variant="ghost" onClick={() => navigate(-1)}>
+          <ArrowLeft className="h-4 w-4" aria-hidden />
+          Go back
+        </Button>
       </div>
     );
   }
@@ -165,334 +177,271 @@ export function SignoffReview() {
   }
 
   const isBusinessOwner = profile?.role === "business_owner";
-  const statusColor = {
-    ready: "warning",
-    approved: "success",
-    rejected: "error",
-    draft: "default",
-  }[signoff.status] || "default";
+  const deciderName = signoff.decider?.displayName || signoff.decider?.email || "Business Owner";
+  const decidedOn = signoff.decidedAt ? new Date(signoff.decidedAt).toLocaleString() : "N/A";
+  const { completed, total, notCompleted } = signoff.completionStats;
+  const completionPct = total > 0 ? Math.round((completed / total) * 100) : 0;
+  const outstandingIssues = signoff.issueStats.open + signoff.issueStats.assigned;
 
   return (
-    <div className="p-6 max-w-6xl mx-auto space-y-6">
-        {notice && <Notice tone={notice.tone} onDismiss={() => setNotice(null)}>{notice.text}</Notice>}
-        {signoff.status === "draft" && signoff.cancelledReason && (
-          <Notice tone="error">
-            This sign-off was withdrawn: {signoff.cancelledReason}. A new summary will be generated once every item passes again.
-          </Notice>
-        )}
-        <div className="dashboard-header">
-          <div>
-            <h1>UAT Sign-Off Review</h1>
-            <p style={{ color: "var(--text-secondary)", marginTop: 8 }}>
-              {signoff.checklist?.releaseName || "Release"}
-            </p>
-          </div>
-          <button className="btn btn-outline" onClick={() => navigate(-1)}>
-            Go Back
-          </button>
-        </div>
+    <div className="p-6 lg:p-8 max-w-6xl mx-auto space-y-6">
+      {notice && <Notice tone={notice.tone} onDismiss={() => setNotice(null)}>{notice.text}</Notice>}
+      {signoff.status === "draft" && signoff.cancelledReason && (
+        <Notice tone="error">
+          This sign-off was withdrawn: {signoff.cancelledReason}. A new summary will be generated once every item passes again.
+        </Notice>
+      )}
 
-        {/* Status Banner */}
-        {signoff.status === "approved" && (
-          <div
-            className="card"
-            style={{
-              marginBottom: 24,
-              background: "linear-gradient(135deg, #10b981 0%, #059669 100%)",
-              color: "white",
-              border: "none",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-              <div style={{ fontSize: 48 }}>✓</div>
-              <div>
-                <h3 style={{ margin: 0, color: "white" }}>Sign-Off Approved</h3>
-                <p style={{ margin: "4px 0 0 0", opacity: 0.9 }}>
-                  Approved by {signoff.decider?.displayName || signoff.decider?.email || "Business Owner"} on{" "}
-                  {signoff.decidedAt ? new Date(signoff.decidedAt).toLocaleString() : "N/A"}
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
+      <PageHeader
+        title="UAT sign-off review"
+        description={signoff.checklist?.releaseName || "Release"}
+        action={
+          <Button type="button" variant="outline" onClick={() => navigate(-1)}>
+            <ArrowLeft className="h-4 w-4" aria-hidden />
+            Go back
+          </Button>
+        }
+      />
 
-        {signoff.status === "rejected" && (
-          <div
-            className="card"
-            style={{
-              marginBottom: 24,
-              background: "var(--error-light)",
-              border: "2px solid var(--error)",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "start", gap: 16 }}>
-              <div style={{ fontSize: 32, color: "var(--error)" }}>✕</div>
-              <div style={{ flex: 1 }}>
-                <h3 style={{ margin: 0, color: "var(--error)" }}>Sign-Off Rejected</h3>
-                <p style={{ margin: "4px 0 8px 0", color: "var(--text-secondary)" }}>
-                  Rejected by {signoff.decider?.displayName || signoff.decider?.email || "Business Owner"} on{" "}
-                  {signoff.decidedAt ? new Date(signoff.decidedAt).toLocaleString() : "N/A"}
-                </p>
-                <div style={{ 
-                  padding: 12, 
-                  background: "white", 
-                  borderRadius: "var(--radius)", 
-                  border: "1px solid var(--error)" 
-                }}>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: "var(--error)", marginBottom: 4 }}>
-                    Rejection Reason:
-                  </div>
-                  <div style={{ fontSize: 14, lineHeight: 1.6 }}>
-                    {signoff.rejectionReason || "No reason provided"}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* AI Summary */}
-        <div className="card" style={{ marginBottom: 24 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", marginBottom: 16 }}>
-            <h3 style={{ margin: 0 }}>Executive Summary</h3>
-            <span className={`badge badge-${statusColor}`} style={{ textTransform: "capitalize" }}>
-              {signoff.status}
+      {/* Decision outcome */}
+      {signoff.status === "approved" && (
+        <Card>
+          <CardContent className="flex items-start gap-4">
+            <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg", TONE_CLASSES.success.soft)}>
+              <CheckCircle2 className="size-5" aria-hidden />
             </span>
-          </div>
-          
-          <div style={{ 
-            background: "var(--bg)", 
-            padding: 20, 
-            borderRadius: "var(--radius)", 
-            border: "1px solid var(--border)",
-            lineHeight: 1.8,
-            fontSize: 15,
-          }}>
-            {signoff.summaryText}
-          </div>
+            <div className="min-w-0">
+              <h2 className="text-[15px] font-semibold text-foreground">Sign-off approved</h2>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                Approved by {deciderName} on {decidedOn}
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
-          <div style={{ 
-            marginTop: 12, 
-            fontSize: 12, 
-            color: "var(--text-secondary)", 
-            fontStyle: "italic" 
-          }}>
+      {signoff.status === "rejected" && (
+        <Card>
+          <CardContent className="flex items-start gap-4">
+            <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg", TONE_CLASSES.danger.soft)}>
+              <XCircle className="size-5" aria-hidden />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 className="text-[15px] font-semibold text-foreground">Sign-off rejected</h2>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                Rejected by {deciderName} on {decidedOn}
+              </p>
+              <div className="mt-3 rounded-lg bg-muted/50 p-3">
+                <p className={cn("text-xs font-medium", TONE_CLASSES.danger.text)}>Rejection reason</p>
+                <p className="mt-1 text-sm leading-relaxed text-foreground">
+                  {signoff.rejectionReason || "No reason provided"}
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* AI summary */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Executive summary</CardTitle>
+          <CardAction>
+            <StatusBadge status={signoff.status} />
+          </CardAction>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <p className="max-w-prose text-[15px] leading-7 text-foreground">{signoff.summaryText}</p>
+          <p className="text-xs text-muted-foreground">
             Generated by {signoff.generatedByModel} on {new Date(signoff.createdAt).toLocaleString()}
-          </div>
-        </div>
+          </p>
+        </CardContent>
+      </Card>
 
-        {/* Completion Statistics */}
-        <div className="card" style={{ marginBottom: 24 }}>
-          <h3 style={{ marginBottom: 16 }}>Checklist Completion Statistics</h3>
-          
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 16 }}>
-            <div style={{ 
-              padding: 20, 
-              background: "var(--primary-light)", 
-              borderRadius: "var(--radius)", 
-              textAlign: "center",
-              border: "2px solid var(--primary)",
-            }}>
-              <div style={{ fontSize: 36, fontWeight: 700, color: "var(--primary)" }}>
-                {signoff.completionStats.completed}
-              </div>
-              <div style={{ fontSize: 14, color: "var(--text-secondary)", marginTop: 4 }}>
-                Items Completed
-              </div>
+      <div className="grid gap-6 lg:grid-cols-2">
+        {/* Completion statistics */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Checklist completion</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex items-baseline gap-2">
+              <span className="tabular text-2xl font-semibold tracking-tight text-foreground">{completed}</span>
+              <span className="text-sm text-muted-foreground">
+                of <span className="tabular">{total}</span> items completed
+              </span>
             </div>
-            
-            <div style={{ 
-              padding: 20, 
-              background: "var(--bg)", 
-              borderRadius: "var(--radius)", 
-              textAlign: "center",
-              border: "1px solid var(--border)",
-            }}>
-              <div style={{ fontSize: 36, fontWeight: 700 }}>
-                {signoff.completionStats.total}
-              </div>
-              <div style={{ fontSize: 14, color: "var(--text-secondary)", marginTop: 4 }}>
-                Total Items
-              </div>
+            <div
+              className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700/60"
+              role="progressbar"
+              aria-label="Items completed"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={completionPct}
+            >
+              <div className="h-full rounded-full bg-emerald-500" style={{ width: `${completionPct}%` }} />
             </div>
-          </div>
+            {notCompleted > 0 && (
+              <Notice tone="warning">
+                <strong className="font-medium">Warning:</strong> {notCompleted} item(s) were not completed when this sign-off was generated.
+              </Notice>
+            )}
+          </CardContent>
+        </Card>
 
-          {signoff.completionStats.notCompleted > 0 && (
-            <div style={{ 
-              marginTop: 16, 
-              padding: 12, 
-              background: "var(--warning-light)", 
-              borderRadius: "var(--radius)",
-              border: "1px solid var(--warning)",
-            }}>
-              <strong>⚠️ Warning:</strong> {signoff.completionStats.notCompleted} item(s) were not completed when this sign-off was generated.
-            </div>
-          )}
-        </div>
+        {/* Issue statistics */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Issue statistics</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+              {[
+                { label: "Total issues", value: signoff.issueStats.total, tone: null },
+                { label: "Resolved", value: signoff.issueStats.resolved, tone: TONE_CLASSES.success.text },
+                { label: "Closed", value: signoff.issueStats.closed, tone: TONE_CLASSES.success.text },
+                { label: "Outstanding", value: outstandingIssues, tone: outstandingIssues > 0 ? TONE_CLASSES.danger.text : null },
+              ].map((s) => (
+                <div key={s.label}>
+                  <dt className="text-sm text-muted-foreground">{s.label}</dt>
+                  <dd className={cn("tabular mt-1 text-2xl font-semibold tracking-tight", s.tone ?? "text-foreground")}>
+                    {s.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </CardContent>
+        </Card>
+      </div>
 
-        {/* Issue Statistics */}
-        <div className="card" style={{ marginBottom: 24 }}>
-          <h3 style={{ marginBottom: 16 }}>Issue Statistics</h3>
-          
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 16, marginBottom: 20 }}>
-            <div style={{ padding: 16, background: "var(--bg)", borderRadius: "var(--radius)", textAlign: "center" }}>
-              <div style={{ fontSize: 28, fontWeight: 600 }}>{signoff.issueStats.total}</div>
-              <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>Total Issues</div>
-            </div>
-            <div style={{ padding: 16, background: "var(--success-light)", borderRadius: "var(--radius)", textAlign: "center" }}>
-              <div style={{ fontSize: 28, fontWeight: 600, color: "var(--success)" }}>{signoff.issueStats.resolved}</div>
-              <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>Resolved</div>
-            </div>
-            <div style={{ padding: 16, background: "var(--success-light)", borderRadius: "var(--radius)", textAlign: "center" }}>
-              <div style={{ fontSize: 28, fontWeight: 600, color: "var(--success)" }}>{signoff.issueStats.closed}</div>
-              <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>Closed</div>
-            </div>
-            <div style={{ padding: 16, background: "var(--error-light)", borderRadius: "var(--radius)", textAlign: "center" }}>
-              <div style={{ fontSize: 28, fontWeight: 600, color: "var(--error)" }}>
-                {signoff.issueStats.open + signoff.issueStats.assigned}
-              </div>
-              <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>Outstanding</div>
-            </div>
-          </div>
+      {signoff.issueStats.resolvedIssues && signoff.issueStats.resolvedIssues.length > 0 && (
+        <Card className="gap-0">
+          <CardHeader className="border-b">
+            <CardTitle>Resolved issues during UAT</CardTitle>
+          </CardHeader>
+          <ul className="-mb-(--card-spacing) divide-y">
+            {signoff.issueStats.resolvedIssues.map((issue, index) => (
+              <li key={index} className="flex flex-wrap items-center gap-2 px-4 py-3 text-sm">
+                <StatusBadge status={issue.severity} />
+                <StatusBadge status={issue.status} />
+                <span className="min-w-0 flex-1 text-foreground">{issue.description}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
-          {signoff.issueStats.resolvedIssues && signoff.issueStats.resolvedIssues.length > 0 && (
-            <div>
-              <h4 style={{ fontSize: 14, marginBottom: 12 }}>Resolved Issues During UAT:</h4>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                {signoff.issueStats.resolvedIssues.map((issue, index) => (
-                  <div
-                    key={index}
-                    style={{
-                      padding: 12,
-                      background: "var(--bg)",
-                      borderRadius: "var(--radius)",
-                      border: "1px solid var(--border)",
-                      fontSize: 13,
-                    }}
-                  >
-                    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                      <span className={`badge badge-${issue.severity === "critical" || issue.severity === "high" ? "error" : "default"}`}>
-                        {issue.severity}
-                      </span>
-                      <span className="badge badge-success">{issue.status}</span>
-                      <span style={{ flex: 1 }}>{issue.description}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Decision Controls (BR-002: business_owner ONLY) */}
-        {canMakeDecision() && (
-          <div className="card" style={{ background: "var(--primary-light)", border: "2px solid var(--primary)" }}>
-            <h3 style={{ marginBottom: 8 }}>Business Owner Decision Required</h3>
-            <p style={{ color: "var(--text-secondary)", marginBottom: 20, fontSize: 14 }}>
-              As the business owner, you have the sole authority to approve or reject this sign-off. 
+      {/* Decision controls (BR-002: business_owner ONLY) */}
+      {canMakeDecision() && (
+        <Card className="border-primary/30 ring-1 ring-primary/10">
+          <CardHeader>
+            <CardTitle>Business owner decision required</CardTitle>
+            <CardDescription>
+              As the business owner, you have the sole authority to approve or reject this sign-off.
               Your decision is final and will be recorded in the audit log.
-            </p>
-            
-            <div style={{ display: "flex", gap: 12 }}>
-              <button
-                className="btn btn-primary"
-                onClick={handleApprove}
-                disabled={submitting}
-                style={{ flex: 1, padding: "12px 24px", fontSize: 16 }}
-              >
-                {submitting ? "Processing..." : "✓ Approve Sign-Off"}
-              </button>
-              <button
-                className="btn btn-danger"
-                onClick={() => setShowRejectModal(true)}
-                disabled={submitting}
-                style={{ flex: 1, padding: "12px 24px", fontSize: 16 }}
-              >
-                ✕ Reject Sign-Off
-              </button>
-            </div>
-          </div>
-        )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3 sm:flex-row">
+            <Button
+              type="button"
+              size="lg"
+              className="h-10 sm:flex-1"
+              onClick={handleApprove}
+              disabled={submitting}
+            >
+              {submitting ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              ) : (
+                <CheckCircle2 className="h-4 w-4" aria-hidden />
+              )}
+              {submitting ? "Processing..." : "Approve sign-off"}
+            </Button>
+            <Button
+              type="button"
+              size="lg"
+              variant="outline"
+              className="h-10 border-destructive/40 text-destructive hover:bg-destructive/5 hover:text-destructive sm:flex-1"
+              onClick={() => setShowRejectModal(true)}
+              disabled={submitting}
+            >
+              <XCircle className="h-4 w-4" aria-hidden />
+              Reject sign-off
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
-        {/* Read-Only Message for Non-Business-Owner */}
-        {!isBusinessOwner && signoff.status === "ready" && (
-          <div className="card" style={{ background: "var(--bg)", border: "1px solid var(--border)" }}>
-            <div style={{ textAlign: "center", padding: 20 }}>
-              <p style={{ color: "var(--text-secondary)", margin: 0 }}>
-                <strong>Awaiting Business Owner Approval</strong>
-                <br />
+      {/* Read-only message for non-business-owner */}
+      {!isBusinessOwner && signoff.status === "ready" && (
+        <Card>
+          <CardContent className="flex items-start gap-3">
+            <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", TONE_CLASSES.signoff.dot)} aria-hidden />
+            <div className="text-sm">
+              <p className="font-medium text-foreground">Awaiting business owner approval</p>
+              <p className="mt-0.5 text-muted-foreground">
                 Only the business_owner role can approve or reject this sign-off.
               </p>
             </div>
-          </div>
-        )}
+          </CardContent>
+        </Card>
+      )}
 
-        {/* Rejection Modal */}
-        {showRejectModal && (
-          <div
-            style={{
-              position: "fixed",
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              background: "rgba(0, 0, 0, 0.5)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              zIndex: 1000,
-            }}
-            onClick={() => !submitting && setShowRejectModal(false)}
-          >
-            <div
-              className="card"
-              style={{ width: "100%", maxWidth: 500, margin: 20 }}
-              onClick={(e) => e.stopPropagation()}
+      {/* Rejection dialog */}
+      <Dialog
+        open={showRejectModal}
+        onOpenChange={(open) => {
+          if (!submitting) setShowRejectModal(open);
+        }}
+      >
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Reject sign-off</DialogTitle>
+            <DialogDescription>
+              You are about to reject this sign-off. The checklist will be set back to "active" status for rework.{" "}
+              <strong className="font-medium text-foreground">A rejection reason is required for accountability.</strong>
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="rejection-reason">
+              Rejection reason <span className="text-destructive" aria-hidden>*</span>
+            </Label>
+            <Textarea
+              id="rejection-reason"
+              value={rejectionReason}
+              onChange={(e) => setRejectionReason(e.target.value)}
+              placeholder="Explain why this sign-off is being rejected..."
+              rows={5}
+              className="resize-y"
+              disabled={submitting}
+              required
+              aria-required="true"
+            />
+            <p className="tabular text-xs text-muted-foreground">
+              {rejectionReason.trim().length} characters
+            </p>
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShowRejectModal(false)}
+              disabled={submitting}
             >
-              <h3 style={{ marginBottom: 16 }}>Reject Sign-Off</h3>
-              
-              <p style={{ color: "var(--text-secondary)", marginBottom: 16, fontSize: 14 }}>
-                You are about to reject this sign-off. The checklist will be set back to "active" status for rework. 
-                <strong> A rejection reason is required for accountability.</strong>
-              </p>
-
-              <div style={{ marginBottom: 20 }}>
-                <label className="form-label" style={{ marginBottom: 8 }}>
-                  Rejection Reason <span style={{ color: "var(--error)" }}>*</span>
-                </label>
-                <textarea
-                  className="form-input"
-                  value={rejectionReason}
-                  onChange={(e) => setRejectionReason(e.target.value)}
-                  placeholder="Explain why this sign-off is being rejected..."
-                  rows={5}
-                  style={{ width: "100%", resize: "vertical" }}
-                  disabled={submitting}
-                />
-                <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 4 }}>
-                  {rejectionReason.trim().length} characters
-                </div>
-              </div>
-
-              <div style={{ display: "flex", gap: 12, justifyContent: "flex-end" }}>
-                <button
-                  className="btn btn-outline"
-                  onClick={() => setShowRejectModal(false)}
-                  disabled={submitting}
-                >
-                  Cancel
-                </button>
-                <button
-                  className="btn btn-danger"
-                  onClick={handleReject}
-                  disabled={submitting || !rejectionReason.trim()}
-                >
-                  {submitting ? "Rejecting..." : "Confirm Rejection"}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleReject}
+              disabled={submitting || !rejectionReason.trim()}
+            >
+              {submitting ? "Rejecting..." : "Confirm rejection"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

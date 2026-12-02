@@ -15,6 +15,9 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { LoadingState } from "@/components/ui/loading-state";
 import { Notice } from "@/components/ui/notice";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { projectHue } from "@/lib/projectColor";
+import { TONE_CLASSES } from "@/lib/status";
+import { cn } from "@/lib/utils";
 import { completionPercent, isUnassignedProject, type ProjectSummary } from "@/types/project";
 import { errorMessage } from "@/lib/errors";
 
@@ -96,36 +99,44 @@ function ProjectRow({ project, onOpen }: { project: ProjectSummary; onOpen: () =
     <button
       type="button"
       onClick={onOpen}
-      className="group w-full text-left grid grid-cols-1 md:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_auto] gap-3 md:gap-6 items-center px-5 py-4 hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg transition-colors"
+      className="group grid w-full grid-cols-1 items-center gap-3 px-5 py-4 text-left transition-colors duration-150 first:rounded-t-xl last:rounded-b-xl hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_auto] md:gap-6"
     >
-      <div className="min-w-0">
-        <p className="font-semibold truncate group-hover:text-primary transition-colors">{project.name}</p>
-        <p className="text-sm text-muted-foreground truncate">
-          {[project.clientName, project.pm ? `PM ${project.pm.displayName || project.pm.email}` : null].filter(Boolean).join(", ")}
-        </p>
+      <div className="flex min-w-0 items-center gap-3">
+        <span
+          aria-hidden
+          className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg text-sm font-semibold text-white", projectHue(project.id).chip)}
+        >
+          {project.name.trim().charAt(0).toUpperCase() || "?"}
+        </span>
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold text-foreground">{project.name}</p>
+          <p className="truncate text-sm text-muted-foreground">
+            {[project.clientName, project.pm ? `PM ${project.pm.displayName || project.pm.email}` : null].filter(Boolean).join(", ")}
+          </p>
+        </div>
       </div>
       <div className="min-w-0">
         <div className="flex items-baseline justify-between text-xs text-muted-foreground mb-1.5">
           <span>{project.itemCount ? `${project.completedItemCount} of ${project.itemCount} items passed` : "No checklist items yet"}</span>
-          {project.itemCount ? <span className="tabular-nums font-medium text-foreground">{pct}%</span> : null}
+          {project.itemCount ? <span className="tabular font-medium text-foreground">{pct}%</span> : null}
         </div>
         <Progress value={pct} className="h-1.5" aria-label={`${pct}% of items passed`} />
       </div>
       <div className="flex items-center gap-4 text-sm text-muted-foreground md:justify-end">
-        <span className="tabular-nums">{project.brdCount ?? 0} BRD{project.brdCount === 1 ? "" : "s"}</span>
-        <span className="tabular-nums">{project.memberCount ?? 0} member{project.memberCount === 1 ? "" : "s"}</span>
+        <span className="tabular">{project.brdCount ?? 0} BRD{project.brdCount === 1 ? "" : "s"}</span>
+        <span className="tabular">{project.memberCount ?? 0} member{project.memberCount === 1 ? "" : "s"}</span>
         {unreadChat > 0 && (
-          <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-primary tabular-nums">
+          <span className="tabular inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-xs font-medium text-primary">
             <MessagesSquare className="h-3.5 w-3.5" aria-hidden /> {badgeLabel(unreadChat)} new
             <span className="sr-only"> chat {unreadChat === 1 ? "message" : "messages"}</span>
           </span>
         )}
         {openIssues > 0 ? (
-          <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200 tabular-nums">
-            <AlertTriangle className="h-3.5 w-3.5" /> {openIssues} open
+          <span className={cn("tabular inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset", TONE_CLASSES.danger.pill)}>
+            <AlertTriangle className="h-3.5 w-3.5" aria-hidden /> {openIssues} open
           </span>
         ) : (
-          <span className="text-emerald-700 dark:text-emerald-400">No open issues</span>
+          <span className={TONE_CLASSES.success.text}>No open issues</span>
         )}
       </div>
     </button>
@@ -143,7 +154,7 @@ export function ProjectsList() {
   const unassigned = projects.filter(isUnassignedProject);
 
   return (
-    <div className="p-6 space-y-6 max-w-6xl mx-auto">
+    <div className="p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
       <PageHeader
         title="Projects"
         description={canCreate ? "Each client app you're running UAT for." : "Client apps you've been added to."}
@@ -172,7 +183,7 @@ export function ProjectsList() {
           action={canCreate ? { label: "New project", onClick: () => setCreating(true) } : undefined}
         />
       ) : (
-        <div className="rounded-xl border bg-card divide-y">
+        <div className="divide-y rounded-xl border bg-card shadow-xs">
           {[...real, ...unassigned].map((p) => (
             <ProjectRow key={p.id} project={p} onOpen={() => navigate(`/projects/${p.id}`)} />
           ))}

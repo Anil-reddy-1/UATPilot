@@ -7,7 +7,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { Input } from "@/components/ui/input";
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageHeader } from "@/components/ui/page-header";
@@ -17,20 +16,20 @@ import { LoadingState } from "@/components/ui/loading-state";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { DataTable, DataTableHeader, DataTableBody, DataTableRow, DataTableHead, DataTableCell } from "@/components/ui/data-table";
+import { ProjectLabel } from "@/components/ui/project-chip";
 import {
   ClipboardList,
   Loader2,
-  ListChecks,
   Clock,
-  CheckCircle2,
   AlertTriangle,
   Bug,
   CircleDot,
-  type LucideIcon,
+  ImageIcon,
 } from "lucide-react";
 
-import { statusVariants } from "@/components/ui/status-badge";
 import { errorMessage } from "@/lib/errors";
+import { Notice } from "@/components/ui/notice";
+import { ScreenshotPicker } from "@/components/Evidence";
 
 interface ChecklistItem {
   id: string;
@@ -41,6 +40,7 @@ interface ChecklistItem {
   status: "pending" | "in_progress" | "completed" | "blocked" | "issue_raised";
   comment: string | null;
   evidenceUrl: string | null;
+  hasEvidenceImage?: boolean;
   dueAt: string | null;
   completedAt: string | null;
   createdAt: string;
@@ -50,7 +50,7 @@ interface ChecklistItem {
 
 const STATUS_LABEL: Record<string, string> = {
   pending: "Not started",
-  in_progress: "Testing",
+  in_progress: "In progress",
   completed: "Passed",
   blocked: "Blocked",
   issue_raised: "Issue raised",
@@ -62,14 +62,6 @@ const STATUS_TRANSITIONS: Record<string, string[]> = {
   completed: ["pending"],
   blocked: ["pending", "in_progress"],
   issue_raised: ["pending", "in_progress"],
-};
-
-const statusBadge: Record<string, { className: string; icon: LucideIcon }> = {
-  pending:      { className: "bg-slate-100 text-slate-600 border-slate-200",   icon: Clock },
-  in_progress:  { className: "bg-blue-50 text-blue-700 border-blue-200",       icon: CircleDot },
-  completed:    { className: "bg-emerald-50 text-emerald-700 border-emerald-200", icon: CheckCircle2 },
-  blocked:      { className: "bg-amber-50 text-amber-700 border-amber-200",     icon: AlertTriangle },
-  issue_raised: { className: "bg-rose-50 text-rose-700 border-rose-200",        icon: Bug },
 };
 
 function greeting() {
@@ -90,7 +82,8 @@ export function BusinessUserDashboard() {
   const [selectedItem, setSelectedItem] = useState<ChecklistItem | null>(null);
   const [newStatus, setNewStatus] = useState("");
   const [comment, setComment] = useState("");
-  const [evidenceUrl, setEvidenceUrl] = useState("");
+  const [screenshot, setScreenshot] = useState<File | null>(null);
+  const [saveError, setSaveError] = useState("");
 
   // Issue reporting
   const [reportingIssueForItem, setReportingIssueForItem] = useState<ChecklistItem | null>(null);
@@ -157,25 +150,40 @@ export function BusinessUserDashboard() {
     setSelectedItem(item);
     setNewStatus(item.status);
     setComment(item.comment || "");
-    setEvidenceUrl(item.evidenceUrl || "");
+    setScreenshot(null);
+    setSaveError("");
   };
 
   const closeStatusModal = () => {
     setSelectedItem(null);
     setNewStatus("");
     setComment("");
-    setEvidenceUrl("");
+    setScreenshot(null);
+    setSaveError("");
   };
 
   const handleStatusUpdate = async () => {
     if (!selectedItem || !newStatus) return;
     setUpdatingId(selectedItem.id);
+    setSaveError("");
     try {
-      await api.updateChecklistItemStatus(selectedItem.id, newStatus, comment.trim() || undefined, evidenceUrl.trim() || undefined);
+      // Attach the screenshot first, so a failed upload doesn't leave a status change without its proof.
+      if (screenshot) {
+        try {
+          await api.uploadChecklistItemEvidence(selectedItem.id, screenshot);
+        } catch (err) {
+          setSaveError(`Couldn't attach the screenshot: ${errorMessage(err, "unexpected error")}`);
+          return;
+        }
+      }
+      const statusChanged = newStatus !== selectedItem.status || comment.trim() !== (selectedItem.comment || "");
+      if (statusChanged) {
+        await api.updateChecklistItemStatus(selectedItem.id, newStatus, comment.trim() || undefined);
+      }
       await fetchMyItems();
       closeStatusModal();
     } catch (error) {
-      alert(`Failed to update status: ${errorMessage(error, "unexpected error")}`);
+      setSaveError(`Couldn't update the status: ${errorMessage(error, "unexpected error")}`);
     } finally {
       setUpdatingId(null);
     }
@@ -187,7 +195,7 @@ export function BusinessUserDashboard() {
   };
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
+    <div className="p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
       {/* Header */}
       <PageHeader
         greeting={greeting()}
@@ -196,34 +204,30 @@ export function BusinessUserDashboard() {
       />
 
       {/* Stat cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
-          label="Assigned to Me"
+          label="Assigned to me"
           value={stats.total}
           icon={ClipboardList}
-          iconColor="text-blue-600"
-          iconBg="bg-blue-50"
+          tone="brand"
         />
         <StatCard
-          label="Pending"
+          label="Not started"
           value={stats.pending}
           icon={Clock}
-          iconColor="text-slate-600"
-          iconBg="bg-slate-50"
+          tone="neutral"
         />
         <StatCard
-          label="In Progress"
+          label="In progress"
           value={stats.inProgress}
           icon={CircleDot}
-          iconColor="text-blue-600"
-          iconBg="bg-blue-50"
+          tone="info"
         />
         <StatCard
-          label="Blocked/Issues"
+          label="Blocked or issues"
           value={stats.blocked}
           icon={AlertTriangle}
-          iconColor="text-amber-600"
-          iconBg="bg-amber-50"
+          tone="warning"
         />
       </div>
 
@@ -233,12 +237,10 @@ export function BusinessUserDashboard() {
 
       {/* Tasks table */}
       <Card>
-        <CardHeader className="pb-4">
-          <CardTitle className="text-base flex items-center gap-2">
-            <ListChecks className="h-4 w-4 text-primary" /> My Tasks
-          </CardTitle>
+        <CardHeader>
+          <CardTitle>My tasks</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="px-0">
           {loading ? (
             <LoadingState message="Loading your tasks…" />
           ) : visibleItems.length === 0 ? (
@@ -254,21 +256,20 @@ export function BusinessUserDashboard() {
                   <DataTableHead>Description</DataTableHead>
                   <DataTableHead hideOnMobile>Release</DataTableHead>
                   <DataTableHead>Status</DataTableHead>
-                  <DataTableHead hideOnMobile>Due Date</DataTableHead>
+                  <DataTableHead hideOnMobile>Due date</DataTableHead>
                   <DataTableHead>Actions</DataTableHead>
                 </tr>
               </DataTableHeader>
               <DataTableBody>
                 {visibleItems.map((item, index) => {
-                  const cfg = statusBadge[item.status] || statusBadge.pending;
                   const projectName = item.project?.name ?? "Other";
                   const startsProject = index === 0 || (visibleItems[index - 1].project?.name ?? "Other") !== projectName;
                   return (
                     <Fragment key={item.id}>
                     {startsProject && (
                       <tr>
-                        <th colSpan={5} scope="colgroup" className="bg-muted/40 px-4 py-2 text-left text-sm font-semibold">
-                          {projectName}
+                        <th colSpan={5} scope="colgroup" className="border-b bg-muted/30 px-4 py-2 text-left text-sm font-semibold">
+                          {item.project ? <ProjectLabel id={item.project.id} name={projectName} /> : projectName}
                         </th>
                       </tr>
                     )}
@@ -276,6 +277,11 @@ export function BusinessUserDashboard() {
                       <DataTableCell className="max-w-md">
                         <div>
                           <span className="text-sm whitespace-pre-wrap block">{item.description}</span>
+                          {item.hasEvidenceImage && (
+                            <span className="mt-1.5 inline-flex items-center gap-1 text-xs text-muted-foreground">
+                              <ImageIcon className="size-3.5 text-primary" aria-hidden /> Screenshot attached
+                            </span>
+                          )}
                           {/* Mobile-only additional info */}
                           <div className="flex flex-col gap-1 mt-2 sm:hidden text-xs text-muted-foreground">
                             <span>{item.checklist?.releaseName || "N/A"}</span>
@@ -284,37 +290,33 @@ export function BusinessUserDashboard() {
                         </div>
                       </DataTableCell>
                       <DataTableCell hideOnMobile>
-                        <span className="text-sm">{item.checklist?.releaseName || "N/A"}</span>
+                        <span className="whitespace-nowrap text-sm">{item.checklist?.releaseName || "N/A"}</span>
                       </DataTableCell>
                       <DataTableCell>
-                        <StatusBadge
-                          status={STATUS_LABEL[item.status] ?? item.status}
-                          icon={cfg.icon}
-                          variant={statusVariants[item.status]?.variant || "neutral"}
-                        />
+                        <StatusBadge status={item.status} />
                       </DataTableCell>
                       <DataTableCell className="text-muted-foreground" hideOnMobile>
                         {formatDate(item.dueAt)}
                       </DataTableCell>
                       <DataTableCell>
                         <div className="flex flex-col sm:flex-row gap-2">
-                          <Button 
-                            size="sm" 
-                            onClick={() => openStatusModal(item)} 
+                          <Button
+                            size="sm"
+                            onClick={() => openStatusModal(item)}
                             disabled={updatingId === item.id}
                             className="w-full sm:w-auto"
                           >
                             Update
                           </Button>
-                          <Button 
-                            size="sm" 
-                            variant="destructive" 
-                            onClick={() => setReportingIssueForItem(item)} 
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            onClick={() => setReportingIssueForItem(item)}
                             disabled={updatingId === item.id}
                             className="w-full sm:w-auto"
                           >
                             <Bug className="h-3.5 w-3.5 sm:mr-1.5" />
-                            <span className="hidden sm:inline">Report Issue</span>
+                            <span className="hidden sm:inline">Report issue</span>
                             <span className="sm:hidden">Issue</span>
                           </Button>
                         </div>
@@ -333,7 +335,7 @@ export function BusinessUserDashboard() {
       <Dialog open={!!selectedItem} onOpenChange={(open) => { if (!open) closeStatusModal(); }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Update Task Status</DialogTitle>
+            <DialogTitle>Update task status</DialogTitle>
             <DialogDescription className="mt-2 rounded-lg bg-muted p-3 text-xs">
               {selectedItem?.description}
             </DialogDescription>
@@ -358,15 +360,28 @@ export function BusinessUserDashboard() {
               <label className="text-sm font-medium">Comment</label>
               <Textarea value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Add notes (optional)" rows={3} />
             </div>
-            <div className="space-y-1.5">
-              <label className="text-sm font-medium">Evidence URL</label>
-              <Input value={evidenceUrl} onChange={(e) => setEvidenceUrl(e.target.value)} placeholder="https://example.com/screenshot.png" />
-            </div>
+            {selectedItem && (
+              <ScreenshotPicker
+                itemId={selectedItem.id}
+                hasExisting={!!selectedItem.hasEvidenceImage}
+                file={screenshot}
+                onChange={setScreenshot}
+              />
+            )}
+            {selectedItem?.evidenceUrl && !selectedItem.hasEvidenceImage && /^https?:\/\//.test(selectedItem.evidenceUrl) && (
+              <p className="text-xs text-muted-foreground">
+                Earlier evidence link:{" "}
+                <a href={selectedItem.evidenceUrl} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                  open
+                </a>
+              </p>
+            )}
+            {saveError && <Notice tone="error">{saveError}</Notice>}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={closeStatusModal}>Cancel</Button>
             <Button onClick={handleStatusUpdate} disabled={updatingId === selectedItem?.id || !newStatus}>
-              {updatingId === selectedItem?.id ? <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Updating…</> : "Update Status"}
+              {updatingId === selectedItem?.id ? <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Updating…</> : "Update status"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -23,6 +23,8 @@ import { BrdUploadForm } from "@/components/BrdUploadForm";
 import { MoveBrdDialog } from "@/components/MoveBrdDialog";
 import { isUnassignedProject, type ProjectBrd, type ProjectDetail as ProjectDetailType } from "@/types/project";
 import { errorMessage } from "@/lib/errors";
+import { ProjectChip } from "@/components/ui/project-chip";
+import { usePageTitle } from "@/context/PageTitleContext";
 
 const checklistLabel: Record<string, { label: string; variant: "neutral" | "info" | "success" }> = {
   draft: { label: "Checklist draft", variant: "neutral" },
@@ -117,6 +119,7 @@ export function ProjectDetail() {
   const [searchParams, setSearchParams] = useSearchParams();
   const chatUnread = useChatUnread().unreadByProject[id] ?? 0;
   const [project, setProject] = useState<ProjectDetailType | null>(null);
+  usePageTitle(project?.name);
   // Spinner until the project for the current route id has loaded once;
   // later reloads (after an action) refresh in place.
   const [loadedId, setLoadedId] = useState<string | null>(null);
@@ -192,10 +195,10 @@ export function ProjectDetail() {
     }
   };
 
-  if (loading) return <div className="p-6"><LoadingState message="Loading project…" /></div>;
+  if (loading) return <div className="p-6 lg:p-8"><LoadingState message="Loading project…" /></div>;
   if (error || !project) {
     return (
-      <div className="p-6 max-w-3xl mx-auto space-y-4">
+      <div className="p-6 lg:p-8 max-w-3xl mx-auto space-y-4">
         <Button variant="ghost" onClick={() => navigate("/projects")}><ArrowLeft className="h-4 w-4 mr-2" /> All projects</Button>
         <Notice tone="error">{error || "Project not found."} You may not be a member of this project.</Notice>
       </div>
@@ -205,17 +208,20 @@ export function ProjectDetail() {
   const brdCount = releases.reduce((n, [, list]) => n + list.length, 0);
 
   return (
-    <div className="p-6 space-y-6 max-w-6xl mx-auto">
+    <div className="p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
       <div className="space-y-3">
         <Button variant="ghost" size="sm" className="-ml-2 text-muted-foreground" onClick={() => navigate("/projects")}>
           <ArrowLeft className="h-4 w-4 mr-1.5" /> All projects
         </Button>
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">{project.name}</h1>
-          <p className="text-muted-foreground mt-1">
+        <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <ProjectChip id={project.id} className="size-3.5 rounded-[4px]" />
+            <h1 className="truncate text-2xl font-semibold tracking-tight text-foreground">{project.name}</h1>
+          </div>
+          <p className="mt-1.5 text-sm text-muted-foreground">
             {[project.clientName, project.pm ? `Project manager: ${project.pm.displayName || project.pm.email}` : null].filter(Boolean).join(". ")}
           </p>
-          {project.description && <p className="text-sm text-muted-foreground mt-2 max-w-prose">{project.description}</p>}
+          {project.description && <p className="mt-1 max-w-prose text-sm text-muted-foreground">{project.description}</p>}
         </div>
       </div>
 
@@ -232,10 +238,10 @@ export function ProjectDetail() {
         className="space-y-4"
       >
         <TabsList>
-          <TabsTrigger value="brds" className="gap-2"><FileText className="h-3.5 w-3.5" /> BRDs ({brdCount})</TabsTrigger>
+          <TabsTrigger value="brds" className="gap-2"><FileText className="h-3.5 w-3.5" /> BRDs <span className="tabular text-muted-foreground">{brdCount}</span></TabsTrigger>
           <TabsTrigger value="chat" className="gap-2"><MessagesSquare className="h-3.5 w-3.5" /> Chat
             {chatUnread > 0 && (
-              <span className="ml-0.5 rounded-full bg-primary px-1.5 text-[10px] font-semibold leading-4 text-primary-foreground tabular-nums">
+              <span className="tabular ml-0.5 rounded-full bg-primary px-1.5 text-[10px] font-semibold leading-4 text-primary-foreground">
                 {badgeLabel(chatUnread)}<span className="sr-only"> unread</span>
               </span>
             )}
@@ -250,7 +256,7 @@ export function ProjectDetail() {
           {project.canManage && (
             <Card>
               <CardHeader className="pb-4">
-                <CardTitle className="text-base flex items-center gap-2"><Upload className="h-4 w-4 text-primary" /> Upload a BRD</CardTitle>
+                <CardTitle className="flex items-center gap-2 text-[15px] font-semibold"><Upload className="h-4 w-4 text-primary" aria-hidden /> Upload a BRD</CardTitle>
               </CardHeader>
               <CardContent>
                 <BrdUploadForm projectId={project.id} onUploaded={() => { load(); reloadProjects(); }} />
@@ -263,8 +269,8 @@ export function ProjectDetail() {
           ) : (
             releases.map(([release, brds]) => (
               <section key={release} aria-labelledby={`release-${release}`} className="space-y-2">
-                <h2 id={`release-${release}`} className="text-lg font-semibold">{release}</h2>
-                <ul className="rounded-xl border bg-card divide-y">
+                <h2 id={`release-${release}`} className="text-[15px] font-semibold">{release}</h2>
+                <ul className="divide-y rounded-xl border bg-card shadow-xs">
                   {brds.map((brd) => {
                     const cl = brd.checklistStatus ? checklistLabel[brd.checklistStatus] : null;
                     const busy = busyBrd === brd.id;
@@ -273,7 +279,7 @@ export function ProjectDetail() {
                     return (
                       <li key={brd.id} className="flex flex-col sm:flex-row sm:items-center gap-3 px-5 py-4">
                         <div className="flex-1 min-w-0">
-                          <p className="font-medium truncate">{brd.title}</p>
+                          <p className="truncate text-sm font-medium text-foreground">{brd.title}</p>
                           <p className="text-xs text-muted-foreground truncate">
                             {brd.originalFilename}, uploaded {formatDate(brd.createdAt)}{brd.uploaderName ? ` by ${brd.uploaderName}` : ""}
                           </p>

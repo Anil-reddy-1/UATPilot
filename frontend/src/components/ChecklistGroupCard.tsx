@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   Users,
   ChevronDown,
@@ -14,7 +13,7 @@ import {
 } from "lucide-react";
 
 interface ChecklistGroup {
-  id:  string;
+  id: string;
   checklistId: string;
   name: string;
   description?: string;
@@ -112,155 +111,136 @@ export function ChecklistGroupCard({
     (u) => !group.assignedUsers?.some((au) => au.id === u.id)
   );
 
+
+  const itemCount = group.itemCount || 0;
+  const userCount = group.assignedUsers?.length || 0;
+  const detailsId = `group-details-${group.id}`;
+
   return (
-    <Card className="group-card hover:shadow-lg transition-all duration-200 border-l-4 border-l-indigo-500">
-      <CardHeader className="pb-3">
-        <div className="flex items-start justify-between">
-          <div className="flex items-start gap-3 flex-1">
-            <button
-              onClick={() => setExpanded(!expanded)}
-              className="mt-1 p-1 hover:bg-gray-100 rounded transition-colors"
-            >
-              {expanded ? (
-                <ChevronDown className="h-5 w-5 text-gray-600" />
-              ) : (
-                <ChevronRight className="h-5 w-5 text-gray-600" />
-              )}
-            </button>
-            <div className="flex-1">
-              <div className="flex items-center gap-2 mb-1">
-                <Package className="h-5 w-5 text-indigo-600" />
-                <CardTitle className="text-lg font-semibold text-gray-900">
-                  {group.name}
-                </CardTitle>
-              </div>
-              {group.description && (
-                <p className="text-sm text-gray-600 mt-1 ml-7">{group.description}</p>
-              )}
-              <div className="flex items-center gap-3 mt-2 ml-7">
-                <Badge variant="secondary" className="bg-indigo-50 text-indigo-700 border-indigo-200">
-                  {group.itemCount || 0} {group.itemCount === 1 ? "item" : "items"}
-                </Badge>
-                <Badge variant="secondary" className="bg-blue-50 text-blue-700 border-blue-200">
-                  <Users className="h-3 w-3 mr-1" />
-                  {group.assignedUsers?.length || 0}{" "}
-                  {group.assignedUsers?.length === 1 ? "user" : "users"}
-                </Badge>
-              </div>
-            </div>
+    <Card className="gap-0 py-0 transition-shadow duration-150 hover:shadow-sm">
+      <div className="flex items-start gap-2 p-4">
+        <button
+          type="button"
+          onClick={() => setExpanded(!expanded)}
+          aria-expanded={expanded}
+          aria-controls={detailsId}
+          aria-label={expanded ? `Collapse ${group.name}` : `Expand ${group.name}`}
+          className="mt-0.5 rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          {expanded ? <ChevronDown className="h-4 w-4" aria-hidden /> : <ChevronRight className="h-4 w-4" aria-hidden />}
+        </button>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <Package className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+            <h3 className="truncate text-sm font-semibold text-foreground">{group.name}</h3>
           </div>
-          {!isReadOnly && (
-            <div className="flex items-center gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => onEditGroup(group.id)}
-                className="h-8 w-8 p-0"
-              >
-                <Edit2 className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => onDeleteGroup(group.id)}
-                className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            </div>
-          )}
+          {group.description && <p className="mt-1 text-sm text-muted-foreground">{group.description}</p>}
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span>
+              <span className="tabular font-medium text-foreground">{itemCount}</span> {itemCount === 1 ? "item" : "items"}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Users className="h-3 w-3" aria-hidden />
+              <span className="tabular font-medium text-foreground">{userCount}</span> {userCount === 1 ? "user" : "users"}
+            </span>
+          </p>
         </div>
-      </CardHeader>
+        {!isReadOnly && (
+          <div className="flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => onEditGroup(group.id)}
+              aria-label={`Rename ${group.name}`}
+            >
+              <Edit2 className="h-4 w-4" aria-hidden />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => onDeleteGroup(group.id)}
+              aria-label={`Delete ${group.name}`}
+              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden />
+            </Button>
+          </div>
+        )}
+      </div>
 
       {expanded && (
-        <CardContent className="pt-0 space-y-4">
-          {/* Assigned Users */}
-          <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
-            <h4 className="text-sm font-semibold text-gray-900 mb-3 flex items-center gap-2">
-              <Users className="h-4 w-4 text-indigo-600" />
-              Assigned Users
-            </h4>
+        <div id={detailsId} className="space-y-4 border-t px-4 py-4">
+          {/* Assigned users */}
+          <div>
+            <h4 className="mb-2 text-xs font-medium text-muted-foreground">Assigned users</h4>
             {group.assignedUsers && group.assignedUsers.length > 0 ? (
-              <div className="space-y-2">
+              <ul className="divide-y rounded-lg border">
                 {group.assignedUsers.map((user) => (
-                  <div
-                    key={user.id}
-                    className="flex items-center justify-between bg-white rounded-md px-3 py-2 border border-gray-200"
-                  >
-                    <div className="flex items-center gap-2">
-                      <div className="h-8 w-8 rounded-full bg-indigo-100 flex items-center justify-center">
-                        <span className="text-sm font-medium text-indigo-700">
-                          {(user.displayName || user.email).charAt(0).toUpperCase()}
-                        </span>
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium text-gray-900">
-                          {user.displayName || user.email}
-                        </p>
-                        <p className="text-xs text-gray-500">{user.email}</p>
+                  <li key={user.id} className="flex items-center justify-between gap-2 px-3 py-2">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-medium text-primary"
+                        aria-hidden
+                      >
+                        {(user.displayName || user.email).charAt(0).toUpperCase()}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-foreground">{user.displayName || user.email}</p>
+                        <p className="truncate text-xs text-muted-foreground">{user.email}</p>
                       </div>
                     </div>
                     {!isReadOnly && (
                       <Button
                         variant="ghost"
-                        size="sm"
+                        size="icon-sm"
                         onClick={() => handleRemoveUser(user.id)}
-                        className="h-7 text-red-600 hover:text-red-700 hover:bg-red-50"
+                        aria-label={`Remove ${user.displayName || user.email} from the group`}
+                        className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden />
                       </Button>
                     )}
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
             ) : (
-              <p className="text-sm text-gray-500 italic">No users assigned yet</p>
+              <p className="text-sm text-muted-foreground">No users assigned yet</p>
             )}
           </div>
 
-          {/* Add User */}
+          {/* Add user */}
           {!isReadOnly && unassignedUsers.length > 0 && (
-            <div className="bg-blue-50 rounded-lg p-4 border border-blue-200">
-              <h4 className="text-sm font-semibold text-gray-900 mb-3 flex items-center gap-2">
-                <UserPlus className="h-4 w-4 text-blue-600" />
-                Add User to Group
-              </h4>
+            <div>
+              <label htmlFor={`group-add-user-${group.id}`} className="mb-2 block text-xs font-medium text-muted-foreground">
+                Add user to group
+              </label>
               <div className="flex gap-2">
                 <select
+                  id={`group-add-user-${group.id}`}
                   value={selectedUserId}
                   onChange={(e) => setSelectedUserId(e.target.value)}
-                  className="flex-1 px-3 py-2 border border-blue-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="h-8 min-w-0 flex-1 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 dark:bg-input/30"
                   disabled={assigningUser}
                 >
-                  <option value="">Select a user...</option>
+                  <option value="">Select a user…</option>
                   {unassignedUsers.map((user) => (
                     <option key={user.id} value={user.id}>
                       {user.displayName || user.email}
                     </option>
                   ))}
                 </select>
-                <Button
-                  onClick={handleAssignUser}
-                  disabled={!selectedUserId || assigningUser}
-                  size="sm"
-                  className="bg-blue-600 hover:bg-blue-700"
-                >
-                  <UserPlus className="h-4 w-4 mr-1" />
-                  {assigningUser ? "Adding..." : "Add"}
+                <Button onClick={handleAssignUser} disabled={!selectedUserId || assigningUser} size="sm">
+                  <UserPlus className="h-4 w-4 mr-1" aria-hidden />
+                  {assigningUser ? "Adding…" : "Add"}
                 </Button>
               </div>
             </div>
           )}
 
           {/* Actions */}
-          <div className="flex gap-2 pt-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => onViewItems(group.id)}
-              className="flex-1"
-            >
-              View {group.itemCount || 0} Items
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={() => onViewItems(group.id)} className="flex-1">
+              View <span className="tabular">{itemCount}</span> items
             </Button>
             {!isReadOnly && (
               <Button
@@ -273,14 +253,14 @@ export function ChecklistGroupCard({
                   group.itemCount === 0
                 }
                 size="sm"
-                className="flex-1 bg-green-600 hover:bg-green-700"
+                className="flex-1"
               >
-                <CheckCircle2 className="h-4 w-4 mr-1" />
-                {bulkAssigning ? "Assigning..." : "Bulk Assign All Items"}
+                <CheckCircle2 className="h-4 w-4 mr-1" aria-hidden />
+                {bulkAssigning ? "Assigning…" : "Bulk assign all items"}
               </Button>
             )}
           </div>
-        </CardContent>
+        </div>
       )}
     </Card>
   );

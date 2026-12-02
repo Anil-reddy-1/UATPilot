@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { errorMessage } from "@/lib/errors";
+import { TONE_CLASSES } from "@/lib/status";
 
 type Outcome = "processed" | "ignored" | "stale" | "duplicate" | "rejected" | "failed";
 
@@ -26,12 +27,12 @@ const outcomeLabel: Record<Outcome, string> = {
 };
 
 const outcomeTone: Record<Outcome, string> = {
-  processed: "text-emerald-700 dark:text-emerald-400",
+  processed: TONE_CLASSES.success.text,
   ignored: "text-muted-foreground",
   stale: "text-muted-foreground",
   duplicate: "text-muted-foreground",
-  rejected: "text-rose-700 dark:text-rose-400",
-  failed: "text-rose-700 dark:text-rose-400",
+  rejected: TONE_CLASSES.danger.text,
+  failed: TONE_CLASSES.danger.text,
 };
 
 function CopyField({ label, value }: { label: string; value: string }) {
@@ -47,9 +48,9 @@ function CopyField({ label, value }: { label: string; value: string }) {
   };
   return (
     <div className="flex items-center gap-2">
-      <code className="flex-1 min-w-0 truncate rounded-md border bg-muted px-3 py-2 text-xs" title={value}>{value}</code>
+      <code className="min-w-0 flex-1 truncate rounded-md border bg-muted/60 px-3 py-2 font-mono text-xs" title={value}>{value}</code>
       <Button type="button" size="sm" variant="outline" onClick={copy} aria-label={`Copy ${label}`}>
-        {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+        {copied ? <Check className="h-3.5 w-3.5" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
       </Button>
     </div>
   );
@@ -95,11 +96,11 @@ export function JiraWebhookPanel() {
   return (
     <Card>
       <CardHeader className="pb-4 flex flex-row items-center justify-between gap-2">
-        <CardTitle className="text-base flex items-center gap-2">
-          <Webhook className="h-4 w-4 text-primary" /> Jira webhook
+        <CardTitle className="flex items-center gap-2 text-[15px] font-semibold">
+          <Webhook className="h-4 w-4 text-primary" aria-hidden /> Jira webhook
         </CardTitle>
         <Button size="sm" variant="ghost" onClick={refresh} disabled={loading} aria-label="Refresh webhook status">
-          {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+          {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <RefreshCw className="h-3.5 w-3.5" aria-hidden />}
         </Button>
       </CardHeader>
       <CardContent className="space-y-5">
@@ -115,7 +116,7 @@ export function JiraWebhookPanel() {
         {status && (
           <div className="grid gap-5 md:grid-cols-2">
             <div className="space-y-2">
-              <p className="text-sm font-medium">Last delivery</p>
+              <p className="text-sm font-medium text-foreground">Last delivery</p>
               {status.lastDelivery ? (
                 <div className="text-sm space-y-0.5">
                   <p>
@@ -123,24 +124,24 @@ export function JiraWebhookPanel() {
                     {status.lastDelivery.issueKey && (
                       <>
                         {" for "}
-                        <span className="font-medium">{status.lastDelivery.issueKey}</span>
+                        <span className="font-medium text-foreground">{status.lastDelivery.issueKey}</span>
                       </>
                     )}
                   </p>
-                  <p className="text-muted-foreground">{new Date(status.lastDelivery.receivedAt).toLocaleString()}</p>
+                  <p className="tabular text-xs text-muted-foreground">{new Date(status.lastDelivery.receivedAt).toLocaleString()}</p>
                 </div>
               ) : (
                 <p className="text-sm text-muted-foreground">No deliveries yet.</p>
               )}
             </div>
             <div className="space-y-2">
-              <p className="text-sm font-medium">Last 24 hours</p>
+              <p className="text-sm font-medium text-foreground">Last 24 hours</p>
               <p className="text-sm">
-                <span className="tabular-nums font-medium">{counts?.processed ?? 0}</span> applied,{" "}
-                <span className="tabular-nums">{(counts?.ignored ?? 0) + (counts?.stale ?? 0) + (counts?.duplicate ?? 0)}</span> skipped
+                <span className="tabular font-medium">{counts?.processed ?? 0}</span> applied,{" "}
+                <span className="tabular">{(counts?.ignored ?? 0) + (counts?.stale ?? 0) + (counts?.duplicate ?? 0)}</span> skipped
                 {problems > 0 && (
                   <>
-                    , <span className="tabular-nums text-rose-700 dark:text-rose-400 font-medium">{problems} failed or rejected</span>
+                    , <span className={`tabular font-medium ${TONE_CLASSES.danger.text}`}>{problems} failed or rejected</span>
                   </>
                 )}
               </p>
@@ -153,12 +154,12 @@ export function JiraWebhookPanel() {
 
         <div className="grid gap-5 md:grid-cols-2">
           <div className="space-y-1.5">
-            <p className="text-sm font-medium">Webhook URL</p>
+            <p className="text-sm font-medium text-foreground">Webhook URL</p>
             <CopyField label="webhook URL" value={webhookUrl} />
           </div>
           {status?.jql && (
             <div className="space-y-1.5">
-              <p className="text-sm font-medium">JQL filter</p>
+              <p className="text-sm font-medium text-foreground">JQL filter</p>
               <CopyField label="JQL filter" value={status.jql} />
             </div>
           )}

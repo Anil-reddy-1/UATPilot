@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "geist",
+        "createdAt": "2026-12-02T13:01:25.146Z",
+        "reason": "agent decision: Geist is the incumbent app UI face (PRODUCT.md stack); Operate surface where a workhorse UI face is appropriate; user chose the category-standard direction"
+      }
+    ]
+  }
+}

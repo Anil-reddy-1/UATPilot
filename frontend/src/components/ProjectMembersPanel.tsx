@@ -8,10 +8,19 @@ import { Notice } from "@/components/ui/notice";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { ProjectMember, Role } from "@/types/project";
 import { errorMessage } from "@/lib/errors";
+import { cn, initialsOf } from "@/lib/utils";
 
 const roleName: Partial<Record<Role, string>> = {
   business_user: "Tester",
   business_owner: "Business owner",
+};
+
+// Same role colours as the sidebar avatars.
+const roleStyle: Record<Role, { avatar: string; pill: string }> = {
+  business_user: { avatar: "bg-emerald-600 text-white", pill: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" },
+  pm_ba: { avatar: "bg-blue-600 text-white", pill: "bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300" },
+  business_owner: { avatar: "bg-violet-600 text-white", pill: "bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300" },
+  admin: { avatar: "bg-slate-700 text-white", pill: "bg-slate-100 text-slate-700 dark:bg-slate-500/20 dark:text-slate-300" },
 };
 
 interface Candidate {
@@ -22,7 +31,7 @@ interface Candidate {
 }
 
 const initials = (m: { displayName: string | null; email: string }) =>
-  (m.displayName || m.email).slice(0, 2).toUpperCase();
+  initialsOf(m.displayName, m.email.split("@")[0]);
 
 /**
  * Who can see a project. The PM adds testers and business owners; removing
@@ -143,20 +152,20 @@ export function ProjectMembersPanel({ projectId, canManage }: { projectId: strin
           description={canManage ? "Add the testers and business owners working on this client app." : "The project manager hasn't added anyone yet."}
         />
       ) : (
-        <ul className="divide-y rounded-lg border bg-card">
+        <ul className="divide-y rounded-xl border bg-card shadow-xs">
           {members.map((m) => {
             const label = m.displayName || m.email;
             const confirming = confirmingId === m.id;
             return (
               <li key={m.id} className="flex items-center gap-3 px-4 py-3">
                 <Avatar className="h-8 w-8">
-                  <AvatarFallback className="text-xs">{initials(m)}</AvatarFallback>
+                  <AvatarFallback className={cn("text-xs font-medium", roleStyle[m.role]?.avatar)}>{initials(m)}</AvatarFallback>
                 </Avatar>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium truncate">{label}</p>
+                  <p className="truncate text-sm font-medium text-foreground">{label}</p>
                   <p className="text-xs text-muted-foreground truncate">{m.email}</p>
                 </div>
-                <span className="text-xs rounded-md bg-muted px-2 py-0.5 text-muted-foreground">{roleName[m.role] ?? m.role}</span>
+                <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", roleStyle[m.role]?.pill ?? "bg-muted text-muted-foreground")}>{roleName[m.role] ?? m.role}</span>
                 {canManage &&
                   (confirming ? (
                     <div className="flex items-center gap-1.5">

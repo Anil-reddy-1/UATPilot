@@ -6,16 +6,20 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Progress as ProgressBar } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Notice } from "@/components/ui/notice";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { SegmentedBar } from "@/components/ui/segmented-bar";
+import { ProjectChip } from "@/components/ui/project-chip";
 import { LoadingState } from "@/components/ui/loading-state";
 import { AddChecklistItemForm } from "@/components/AddChecklistItemForm";
 import { ChecklistGroupCard } from "@/components/ChecklistGroupCard";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { ProjectMember } from "@/types/project";
 import { errorMessage } from "@/lib/errors";
+import { cn } from "@/lib/utils";
+import { usePageTitle } from "@/context/PageTitleContext";
+import { ViewScreenshotButton } from "@/components/Evidence";
 
 interface ChecklistItem {
   id: string;
@@ -26,6 +30,7 @@ interface ChecklistItem {
   assignedTo: string | null;
   dueAt: string | null;
   groupId: string | null;
+  hasEvidenceImage?: boolean;
   assignee?: { id: string; email: string; displayName: string | null } | null;
 }
 
@@ -67,14 +72,6 @@ interface Progress {
   percentComplete: number;
 }
 
-const itemStatus: Record<ChecklistItem["status"], { label: string; variant: "neutral" | "info" | "success" | "warning" | "error" }> = {
-  pending: { label: "Not started", variant: "neutral" },
-  in_progress: { label: "Testing", variant: "info" },
-  completed: { label: "Passed", variant: "success" },
-  blocked: { label: "Blocked", variant: "warning" },
-  issue_raised: { label: "Issue raised", variant: "error" },
-};
-
 const UNASSIGNED = "__unassigned__";
 const NO_GROUP = "__none__";
 const ALL_GROUPS = "__all__";
@@ -91,6 +88,7 @@ export function ChecklistReview() {
   const navigate = useNavigate();
 
   const [checklist, setChecklist] = useState<Checklist | null>(null);
+  usePageTitle(checklist ? `Checklist: ${checklist.releaseName}` : null);
   const [projectId, setProjectId] = useState<string | null>(null);
   const [items, setItems] = useState<ChecklistItem[]>([]);
   const [members, setMembers] = useState<ProjectMember[]>([]);
@@ -248,12 +246,12 @@ export function ChecklistReview() {
       await load();
     }, "Couldn't create the group");
 
-  if (loading) return <div className="p-6"><LoadingState message="Loading checklist…" /></div>;
+  if (loading) return <div className="p-6 lg:p-8"><LoadingState message="Loading checklist…" /></div>;
   if (loadError || !checklist) {
     return (
-      <div className="p-6 max-w-3xl mx-auto space-y-4">
+      <div className="p-6 lg:p-8 max-w-3xl mx-auto space-y-4">
         <Notice tone="error">{loadError || "Checklist not found."}</Notice>
-        <Button variant="ghost" onClick={() => navigate("/projects")}><ArrowLeft className="h-4 w-4 mr-2" /> Projects</Button>
+        <Button variant="ghost" onClick={() => navigate("/projects")}><ArrowLeft className="h-4 w-4 mr-2" aria-hidden /> Projects</Button>
       </div>
     );
   }
@@ -266,7 +264,7 @@ export function ChecklistReview() {
     null;
 
   return (
-    <div className="p-6 max-w-6xl mx-auto space-y-6">
+    <div className="p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       <div className="space-y-3">
         <Button
           variant="ghost"
@@ -274,16 +272,18 @@ export function ChecklistReview() {
           className="-ml-2 text-muted-foreground"
           onClick={() => navigate(projectId ? `/projects/${projectId}` : "/projects")}
         >
-          <ArrowLeft className="h-4 w-4 mr-1.5" /> Back to project
+          <ArrowLeft className="h-4 w-4 mr-1.5" aria-hidden />
+          {projectId && <ProjectChip id={projectId} className="mr-1.5" />}
+          Back to project
         </Button>
-        <div className="flex flex-col sm:flex-row sm:items-start gap-4 justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-end gap-4 justify-between">
           <div className="min-w-0">
-            <h1 className="text-3xl font-bold tracking-tight">{checklist.brd?.title ?? "Checklist"}</h1>
-            <p className="text-muted-foreground mt-1">
-              {checklist.releaseName}. {items.length} item{items.length === 1 ? "" : "s"}.
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">{checklist.brd?.title ?? "Checklist"}</h1>
+            <p className="mt-1.5 text-sm text-muted-foreground">
+              {checklist.releaseName}. <span className="tabular">{items.length}</span> item{items.length === 1 ? "" : "s"}.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <StatusBadge
               status={readOnly ? "Signed off" : checklist.status === "draft" ? "Draft" : "UAT in progress"}
               variant={readOnly ? "success" : checklist.status === "draft" ? "neutral" : "info"}
@@ -292,7 +292,7 @@ export function ChecklistReview() {
               (confirm === "activate" ? (
                 <>
                   <Button onClick={activate} disabled={busy === "activate" || items.length === 0}>
-                    {busy === "activate" && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                    {busy === "activate" && <Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden />}
                     Activate for testing
                   </Button>
                   <Button variant="ghost" onClick={() => setConfirm(null)}>Not yet</Button>
@@ -312,7 +312,7 @@ export function ChecklistReview() {
       ) : readySignoff ? (
         <Notice tone="info">
           A sign-off is waiting for the business owner. Adding, editing or reassigning items will withdraw it.{" "}
-          <button className="underline underline-offset-2 font-medium" onClick={() => navigate(`/dashboard/pm-ba/signoff/${readySignoff.id}`)}>
+          <button type="button" className="underline underline-offset-2 font-medium" onClick={() => navigate(`/dashboard/pm-ba/signoff/${readySignoff.id}`)}>
             View sign-off
           </button>
         </Notice>
@@ -332,12 +332,14 @@ export function ChecklistReview() {
 
       {/* Progress */}
       {checklist.status !== "draft" && progress && (
-        <section aria-label="Progress" className="rounded-xl border bg-card p-5 space-y-4">
+        <section aria-label="Progress" className="rounded-xl border bg-card p-5 shadow-xs space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
               <p className="text-sm text-muted-foreground">Passed</p>
-              <p className="text-4xl font-bold tabular-nums tracking-tight">
-                {progress.completed}<span className="text-muted-foreground text-2xl font-semibold"> / {progress.total}</span>
+              <p className="tabular mt-1 text-2xl font-semibold tracking-tight">
+                {progress.completed}
+                <span className="text-base font-medium text-muted-foreground"> / {progress.total}</span>
+                <span className="ml-2 text-sm font-normal text-muted-foreground">{progress.percentComplete}%</span>
               </p>
             </div>
             {!readOnly && (
@@ -346,7 +348,7 @@ export function ChecklistReview() {
                   <Button variant="outline" onClick={() => navigate(`/dashboard/pm-ba/signoff/${readySignoff.id}`)}>View sign-off</Button>
                 ) : (
                   <Button onClick={generateSignoff} disabled={Boolean(signoffBlocker) || busy === "signoff"}>
-                    {busy === "signoff" ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Sparkles className="h-4 w-4 mr-2" />}
+                    {busy === "signoff" ? <Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden /> : <Sparkles className="h-4 w-4 mr-2" aria-hidden />}
                     Generate sign-off
                   </Button>
                 )}
@@ -354,20 +356,16 @@ export function ChecklistReview() {
               </div>
             )}
           </div>
-          <ProgressBar value={progress.percentComplete} className="h-2" aria-label={`${progress.percentComplete}% passed`} />
-          <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
-            {([
-              ["Testing", progress.in_progress],
-              ["Not started", progress.pending],
-              ["Blocked", progress.blocked],
-              ["Issue raised", progress.issue_raised],
-            ] as const).map(([label, n]) => (
-              <div key={label} className="flex gap-1.5">
-                <dt className="text-muted-foreground">{label}</dt>
-                <dd className="font-medium tabular-nums">{n}</dd>
-              </div>
-            ))}
-          </dl>
+          <SegmentedBar
+            showLegend
+            counts={{
+              completed: progress.completed,
+              in_progress: progress.in_progress,
+              blocked: progress.blocked,
+              issue_raised: progress.issue_raised,
+              pending: progress.pending,
+            }}
+          />
         </section>
       )}
 
@@ -375,7 +373,7 @@ export function ChecklistReview() {
       {(groups.length > 0 || !readOnly) && (
         <section aria-labelledby="groups-heading" className="space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <h2 id="groups-heading" className="text-lg font-semibold">Groups</h2>
+            <h2 id="groups-heading" className="text-[15px] font-semibold">Groups</h2>
             {!readOnly && (
               <div className="flex gap-2">
                 <Input
@@ -387,7 +385,7 @@ export function ChecklistReview() {
                   aria-label="New group name"
                 />
                 <Button variant="outline" onClick={createGroup} disabled={!newGroupName.trim() || busy === "group-create"}>
-                  <FolderPlus className="h-4 w-4 mr-2" /> Add group
+                  <FolderPlus className="h-4 w-4 mr-2" aria-hidden /> Add group
                 </Button>
               </div>
             )}
@@ -428,7 +426,10 @@ export function ChecklistReview() {
       {/* Items */}
       <section aria-labelledby="items-heading" className="space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <h2 id="items-heading" className="text-lg font-semibold">Items</h2>
+          <h2 id="items-heading" className="flex items-center gap-2 text-[15px] font-semibold">
+            Items
+            <span className="tabular text-sm font-normal text-muted-foreground">{visibleItems.length}</span>
+          </h2>
           <div className="flex gap-2">
             {groups.length > 0 && (
               <Select value={groupFilter} onValueChange={setGroupFilter}>
@@ -441,7 +442,7 @@ export function ChecklistReview() {
               </Select>
             )}
             {!readOnly && !adding && (
-              <Button onClick={() => setAdding(true)}><Plus className="h-4 w-4 mr-2" /> Add item</Button>
+              <Button onClick={() => setAdding(true)}><Plus className="h-4 w-4 mr-2" aria-hidden /> Add item</Button>
             )}
           </div>
         </div>
@@ -462,16 +463,15 @@ export function ChecklistReview() {
         )}
 
         {visibleItems.length === 0 ? (
-          <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+          <p className="rounded-xl border border-dashed bg-card p-8 text-center text-sm text-muted-foreground">
             {items.length === 0 ? "No items yet. Add the first one." : "No items in this group."}
           </p>
         ) : (
-          <ol className="space-y-3">
+          <ol className="divide-y overflow-hidden rounded-xl border bg-card shadow-xs">
             {visibleItems.map((item) => {
-              const st = itemStatus[item.status];
               const isEditing = editing?.id === item.id;
               return (
-                <li key={item.id} className={`rounded-xl border bg-card p-5 ${isEditing ? "border-primary ring-1 ring-primary/30" : ""}`}>
+                <li key={item.id} className={cn("px-4 py-4 sm:px-5", isEditing && "bg-accent/40 ring-1 ring-inset ring-primary/30")}>
                   {isEditing ? (
                     <div className="space-y-4">
                       {item.assignedTo && (
@@ -516,12 +516,12 @@ export function ChecklistReview() {
                     </div>
                   ) : (
                     <div className="space-y-3">
-                      <div className="flex items-start gap-3">
-                        <p className="flex-1 text-sm leading-relaxed whitespace-pre-wrap">{item.description}</p>
-                        {checklist.status !== "draft" && <StatusBadge status={st.label} variant={st.variant} />}
+                      <div className="flex flex-col-reverse items-start gap-2 sm:flex-row sm:gap-4">
+                        <p className="max-w-prose flex-1 text-sm leading-relaxed text-foreground whitespace-pre-wrap">{item.description}</p>
+                        {checklist.status !== "draft" && <StatusBadge status={item.status} className="sm:ml-auto" />}
                       </div>
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                        <span>BRD reference: <span className="text-foreground">{item.sourceAcReference || "none"}</span></span>
+                        <span>BRD reference: <span className="font-medium text-foreground">{item.sourceAcReference || "none"}</span></span>
                         {item.dueAt && <span>Due {new Date(item.dueAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</span>}
                         {groupName(item.groupId) && <span>Group: {groupName(item.groupId)}</span>}
                       </div>
@@ -541,14 +541,15 @@ export function ChecklistReview() {
                             </SelectContent>
                           </Select>
                         ) : item.assignee ? (
-                          <span className="text-sm">Tester: {item.assignee.displayName || item.assignee.email}</span>
+                          <span className="text-xs text-muted-foreground">Tester: <span className="text-foreground">{item.assignee.displayName || item.assignee.email}</span></span>
                         ) : null}
                         {checklist.status === "active" && !readOnly && testers.length === 0 && (
                           <span className="text-xs text-muted-foreground">Add testers to the project to assign items.</span>
                         )}
+                        {item.hasEvidenceImage && <ViewScreenshotButton itemId={item.id} description={item.description} />}
                         {!readOnly && (
                           <div className="flex gap-1 sm:ml-auto">
-                            <Button size="sm" variant="ghost" onClick={() => startEdit(item)}><Pencil className="h-3.5 w-3.5 mr-1.5" /> Edit</Button>
+                            <Button size="sm" variant="ghost" onClick={() => startEdit(item)}><Pencil className="h-3.5 w-3.5 mr-1.5" aria-hidden /> Edit</Button>
                             {confirm === `delete-${item.id}` ? (
                               <>
                                 <Button size="sm" variant="destructive" onClick={() => remove(item)} disabled={busy === `delete-${item.id}`}>Delete item</Button>
@@ -556,7 +557,7 @@ export function ChecklistReview() {
                               </>
                             ) : (
                               <Button size="sm" variant="ghost" onClick={() => setConfirm(`delete-${item.id}`)} aria-label="Delete item">
-                                <Trash2 className="h-3.5 w-3.5" />
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden />
                               </Button>
                             )}
                           </div>

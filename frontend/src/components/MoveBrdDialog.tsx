@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Notice } from "@/components/ui/notice";
 import type { ProjectSummary } from "@/types/project";
 import { errorMessage } from "@/lib/errors";
+import { ProjectLabel } from "@/components/ui/project-chip";
 
 /**
  * Move a BRD (with its checklist, issues and sign-offs) to another project the
@@ -65,16 +66,16 @@ export function MoveBrdDialog({
           <SelectContent>
             {options.map((p) => (
               <SelectItem key={p.id} value={p.id}>
-                {p.name}
+                <ProjectLabel id={p.id} name={p.name} />
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button onClick={move} disabled={!target || moving}>
+          <Button type="button" onClick={move} disabled={!target || moving}>
             {moving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
             Move BRD
           </Button>

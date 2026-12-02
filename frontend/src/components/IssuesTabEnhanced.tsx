@@ -7,7 +7,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../utils/api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -33,13 +32,16 @@ import {
   X,
   AlertTriangle,
   AlertCircle,
-  Info,
   CheckCircle2,
-  Clock,
   RefreshCw,
   ArrowUpDown,
 } from "lucide-react";
+import { StatCard } from "@/components/ui/stat-card";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Notice } from "@/components/ui/notice";
 import { errorMessage } from "@/lib/errors";
+import { cn } from "@/lib/utils";
 
 interface Issue {
   id: string;
@@ -72,20 +74,6 @@ interface Issue {
     releaseName: string;
   } | null;
 }
-
-const severityConfig: Record<string, { label: string; color: string; icon: typeof AlertTriangle }> = {
-  low: { label: "Low", color: "bg-slate-100 text-slate-700 border-slate-200", icon: Info },
-  medium: { label: "Medium", color: "bg-blue-100 text-blue-700 border-blue-200", icon: AlertCircle },
-  high: { label: "High", color: "bg-amber-100 text-amber-700 border-amber-200", icon: AlertTriangle },
-  critical: { label: "Critical", color: "bg-rose-100 text-rose-700 border-rose-200", icon: AlertTriangle },
-};
-
-const statusConfig: Record<string, { label: string; color: string; icon: typeof Clock }> = {
-  open: { label: "Open", color: "bg-rose-100 text-rose-700 border-rose-200", icon: AlertCircle },
-  assigned: { label: "Assigned", color: "bg-amber-100 text-amber-700 border-amber-200", icon: Clock },
-  resolved: { label: "Resolved", color: "bg-emerald-100 text-emerald-700 border-emerald-200", icon: CheckCircle2 },
-  closed: { label: "Closed", color: "bg-slate-100 text-slate-600 border-slate-200", icon: CheckCircle2 },
-};
 
 export function IssuesTabEnhanced() {
   const [issues, setIssues] = useState<Issue[]>([]);
@@ -203,275 +191,208 @@ export function IssuesTabEnhanced() {
 
   return (
     <div className="space-y-6">
-      {/* Stats Cards */}
+      {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          { label: "Total Issues", value: stats.total, icon: Bug, color: "text-slate-600", bg: "bg-slate-50" },
-          { label: "Open/Assigned", value: stats.open + stats.assigned, icon: AlertCircle, color: "text-amber-600", bg: "bg-amber-50" },
-          { label: "Critical", value: stats.critical, icon: AlertTriangle, color: "text-rose-600", bg: "bg-rose-50" },
-          { label: "Resolved", value: stats.resolved, icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-50" },
-        ].map((stat) => (
-          <Card key={stat.label} className="stat-card-accent">
-            <CardContent className="pt-4 pb-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-muted-foreground font-medium">{stat.label}</p>
-                  <p className="text-2xl font-bold mt-1">{stat.value}</p>
-                </div>
-                <div className={`h-10 w-10 rounded-lg ${stat.bg} flex items-center justify-center`}>
-                  <stat.icon className={`h-5 w-5 ${stat.color}`} />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+        <StatCard label="Total issues" value={stats.total} icon={Bug} tone="brand" />
+        <StatCard label="Open or assigned" value={stats.open + stats.assigned} icon={AlertCircle} tone="warning" />
+        <StatCard label="Critical" value={stats.critical} icon={AlertTriangle} tone="danger" />
+        <StatCard label="Resolved" value={stats.resolved} icon={CheckCircle2} tone="success" />
       </div>
 
-      {/* Filters and Actions */}
+      {/* Filters and actions */}
       <Card>
-        <CardContent className="pt-6">
-          <div className="space-y-4">
-            {/* Search and Filters Row */}
-            <div className="flex flex-col sm:flex-row gap-4">
-              {/* Search */}
-              <div className="flex-1 relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Search by description, release, Jira key, or reporter..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-9"
-                />
-              </div>
+        <CardContent className="space-y-4">
+          <div className="flex flex-col sm:flex-row flex-wrap gap-3">
+            <div className="flex-1 min-w-48 relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" aria-hidden />
+              <Input
+                placeholder="Search by description, release, Jira key, or reporter…"
+                aria-label="Search issues"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-9"
+              />
+            </div>
 
-              {/* Status Filter */}
-              <div className="w-full sm:w-40">
-                <Select value={statusFilter} onValueChange={setStatusFilter}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Status</SelectItem>
-                    <SelectItem value="open">Open</SelectItem>
-                    <SelectItem value="assigned">Assigned</SelectItem>
-                    <SelectItem value="resolved">Resolved</SelectItem>
-                    <SelectItem value="closed">Closed</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="w-full sm:w-40" aria-label="Filter by status">
+                <SelectValue placeholder="Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All statuses</SelectItem>
+                <SelectItem value="open">Open</SelectItem>
+                <SelectItem value="assigned">Assigned</SelectItem>
+                <SelectItem value="resolved">Resolved</SelectItem>
+                <SelectItem value="closed">Closed</SelectItem>
+              </SelectContent>
+            </Select>
 
-              {/* Severity Filter */}
-              <div className="w-full sm:w-40">
-                <Select value={severityFilter} onValueChange={setSeverityFilter}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Severity" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Severity</SelectItem>
-                    <SelectItem value="critical">Critical</SelectItem>
-                    <SelectItem value="high">High</SelectItem>
-                    <SelectItem value="medium">Medium</SelectItem>
-                    <SelectItem value="low">Low</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+            <Select value={severityFilter} onValueChange={setSeverityFilter}>
+              <SelectTrigger className="w-full sm:w-40" aria-label="Filter by severity">
+                <SelectValue placeholder="Severity" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All severities</SelectItem>
+                <SelectItem value="critical">Critical</SelectItem>
+                <SelectItem value="high">High</SelectItem>
+                <SelectItem value="medium">Medium</SelectItem>
+                <SelectItem value="low">Low</SelectItem>
+              </SelectContent>
+            </Select>
 
-              {/* Sort */}
-              <div className="w-full sm:w-40">
-                <Select value={sortBy} onValueChange={(v) => setSortBy(v as typeof sortBy)}>
-                  <SelectTrigger>
-                    <ArrowUpDown className="h-4 w-4 mr-2" />
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="date">Sort by Date</SelectItem>
-                    <SelectItem value="severity">Sort by Severity</SelectItem>
-                    <SelectItem value="status">Sort by Status</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+            <Select value={sortBy} onValueChange={(v) => setSortBy(v as typeof sortBy)}>
+              <SelectTrigger className="w-full sm:w-44" aria-label="Sort issues">
+                <ArrowUpDown className="h-4 w-4 text-muted-foreground" aria-hidden />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="date">Sort by date</SelectItem>
+                <SelectItem value="severity">Sort by severity</SelectItem>
+                <SelectItem value="status">Sort by status</SelectItem>
+              </SelectContent>
+            </Select>
 
+            <div className="flex gap-2">
               <Button variant="outline" onClick={clearFilters}>
-                <X className="h-4 w-4 mr-2" />
+                <X className="h-4 w-4 mr-2" aria-hidden />
                 Clear
               </Button>
-
               <Button variant="outline" onClick={refresh}>
-                <RefreshCw className="h-4 w-4 mr-2" />
+                <RefreshCw className="h-4 w-4 mr-2" aria-hidden />
                 Refresh
               </Button>
             </div>
-
-            {/* Bulk Actions Row */}
-            {selectedIssues.size > 0 && (
-              <div className="flex items-center gap-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-                <p className="text-sm font-medium text-blue-900">
-                  {selectedIssues.size} issue(s) selected
-                </p>
-                <Button size="sm" variant="outline" onClick={() => setBulkActionDialogOpen(true)}>
-                  Bulk Actions
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setSelectedIssues(new Set())}>
-                  Clear Selection
-                </Button>
-              </div>
-            )}
           </div>
-        </CardContent>
-      </Card>
 
-      {/* Error Message */}
-      {error && (
-        <Card className="border-rose-200 bg-rose-50">
-          <CardContent className="pt-4 pb-4">
-            <p className="text-sm text-rose-700">{error}</p>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Failed Sync Warning */}
-      {stats.failedSync > 0 && (
-        <Card className="border-amber-200 bg-amber-50">
-          <CardContent className="pt-4 pb-4">
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 text-amber-600" />
-              <p className="text-sm text-amber-700">
-                {stats.failedSync} issue(s) failed to sync with Jira. Check configuration and retry.
+          {/* Bulk actions */}
+          {selectedIssues.size > 0 && (
+            <div className="flex flex-wrap items-center gap-3 rounded-lg bg-accent px-3 py-2">
+              <p className="text-sm font-medium text-accent-foreground">
+                <span className="tabular">{selectedIssues.size}</span> issue(s) selected
               </p>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Issues List */}
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-base flex items-center gap-2">
-              <Bug className="h-4 w-4 text-primary" />
-              Issues ({filteredAndSortedIssues.length})
-            </CardTitle>
-            {filteredAndSortedIssues.length > 0 && (
-              <input
-                type="checkbox"
-                checked={selectedIssues.size === filteredAndSortedIssues.length}
-                onChange={toggleAllIssues}
-                aria-label="Select all issues"
-                className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
-              />
-            )}
-          </div>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-              <Loader2 className="h-6 w-6 animate-spin mb-2" />
-              <p className="text-sm">Loading issues…</p>
-            </div>
-          ) : filteredAndSortedIssues.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-              <Bug className="h-12 w-12 mb-3 opacity-20" />
-              <p className="font-medium">No issues found</p>
-              <p className="text-xs mt-1">
-                {searchQuery || statusFilter !== "all" || severityFilter !== "all"
-                  ? "Try adjusting your filters"
-                  : "Issues reported by business users will appear here"}
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {filteredAndSortedIssues.map((issue) => {
-                const severityConf = severityConfig[issue.severity];
-                const statusConf = statusConfig[issue.status];
-                return (
-                  <div
-                    key={issue.id}
-                    className={`border rounded-lg p-4 transition-colors ${
-                      selectedIssues.has(issue.id) ? "bg-blue-50 border-blue-200" : "hover:bg-muted/30"
-                    }`}
-                  >
-                    <div className="flex items-start gap-4">
-                      <input
-                        type="checkbox"
-                        checked={selectedIssues.has(issue.id)}
-                        onChange={() => toggleIssueSelection(issue.id)}
-                        className="mt-1 h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
-                      />
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-2 flex-wrap">
-                          <Badge variant="secondary" className={severityConf.color}>
-                            <severityConf.icon className="h-3 w-3 mr-1" />
-                            {severityConf.label}
-                          </Badge>
-                          <Badge variant="secondary" className={statusConf.color}>
-                            <statusConf.icon className="h-3 w-3 mr-1" />
-                            {statusConf.label}
-                          </Badge>
-                          {issue.jiraIssueKey && (
-                            <Badge variant="outline" className="gap-1">
-                              <ExternalLink className="h-3 w-3" />
-                              <a
-                                href={getJiraUrl(issue.jiraIssueKey)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="hover:underline"
-                              >
-                                {issue.jiraIssueKey}
-                              </a>
-                            </Badge>
-                          )}
-                          {issue.jiraSyncStatus === "failed" && (
-                            <Badge variant="destructive" className="text-xs">
-                              Sync Failed
-                            </Badge>
-                          )}
-                        </div>
-
-                        <p className="font-medium text-sm mb-2">{issue.description}</p>
-
-                        <div className="flex items-center gap-4 text-xs text-muted-foreground flex-wrap">
-                          <div>
-                            <span className="font-medium">Release:</span> {issue.checklist?.releaseName || "N/A"}
-                          </div>
-                          <div>
-                            <span className="font-medium">Reporter:</span>{" "}
-                            {issue.reporter?.displayName || issue.reporter?.email || "Unknown"}
-                          </div>
-                          <div>
-                            <span className="font-medium">Created:</span> {formatDate(issue.createdAt)}
-                          </div>
-                          {issue.jiraStatus && (
-                            <div>
-                              <span className="font-medium">Jira Status:</span> {issue.jiraStatus}
-                            </div>
-                          )}
-                        </div>
-
-                        {issue.checklistItem && (
-                          <div className="mt-2 text-xs text-muted-foreground p-2 bg-muted/50 rounded">
-                            <span className="font-medium">Related Item:</span> {issue.checklistItem.description}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+              <Button size="sm" variant="outline" onClick={() => setBulkActionDialogOpen(true)}>
+                Bulk actions
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setSelectedIssues(new Set())}>
+                Clear selection
+              </Button>
             </div>
           )}
         </CardContent>
       </Card>
 
-      {/* Bulk Action Dialog */}
+      {error && <Notice tone="error">{error}</Notice>}
+
+      {stats.failedSync > 0 && (
+        <Notice tone="warning">
+          {stats.failedSync} issue(s) failed to sync with Jira. Check configuration and retry.
+        </Notice>
+      )}
+
+      {/* Issues list */}
+      <Card className="gap-0 py-0">
+        <CardHeader className="flex flex-row items-center justify-between gap-4 border-b py-4">
+          <CardTitle className="flex items-center gap-2">
+            Issues
+            <span className="tabular text-sm font-normal text-muted-foreground">{filteredAndSortedIssues.length}</span>
+          </CardTitle>
+          {filteredAndSortedIssues.length > 0 && (
+            <input
+              type="checkbox"
+              checked={selectedIssues.size === filteredAndSortedIssues.length}
+              onChange={toggleAllIssues}
+              aria-label="Select all issues"
+              className="h-4 w-4 rounded border-input accent-primary"
+            />
+          )}
+        </CardHeader>
+        {loading ? (
+          <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
+            <Loader2 className="h-6 w-6 animate-spin mb-2" aria-hidden />
+            <p className="text-sm">Loading issues…</p>
+          </div>
+        ) : filteredAndSortedIssues.length === 0 ? (
+          <EmptyState
+            icon={Bug}
+            title="No issues found"
+            description={
+              searchQuery || statusFilter !== "all" || severityFilter !== "all"
+                ? "Try adjusting your filters"
+                : "Issues reported by business users will appear here"
+            }
+          />
+        ) : (
+          <ul className="divide-y">
+            {filteredAndSortedIssues.map((issue) => {
+              const selected = selectedIssues.has(issue.id);
+              return (
+                <li
+                  key={issue.id}
+                  className={cn(
+                    "flex items-start gap-3 px-4 py-4 transition-colors duration-150",
+                    selected ? "bg-accent/60" : "hover:bg-muted/40"
+                  )}
+                >
+                  <input
+                    type="checkbox"
+                    checked={selected}
+                    onChange={() => toggleIssueSelection(issue.id)}
+                    aria-label={`Select issue: ${issue.description.slice(0, 60)}`}
+                    className="mt-1 h-4 w-4 shrink-0 rounded border-input accent-primary"
+                  />
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StatusBadge status={issue.severity} />
+                      <StatusBadge status={issue.status} />
+                      {issue.jiraIssueKey && (
+                        <a
+                          href={getJiraUrl(issue.jiraIssueKey)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline underline-offset-2"
+                        >
+                          {issue.jiraIssueKey}
+                          <ExternalLink className="h-3 w-3" aria-hidden />
+                          <span className="sr-only">(opens in a new tab)</span>
+                        </a>
+                      )}
+                      {issue.jiraSyncStatus === "failed" && <StatusBadge status="Sync failed" variant="error" />}
+                    </div>
+
+                    <p className="max-w-prose text-sm font-medium leading-relaxed text-foreground">{issue.description}</p>
+
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                      <span>Release: <span className="text-foreground">{issue.checklist?.releaseName || "N/A"}</span></span>
+                      <span>
+                        Reporter: <span className="text-foreground">{issue.reporter?.displayName || issue.reporter?.email || "Unknown"}</span>
+                      </span>
+                      <span>Created {formatDate(issue.createdAt)}</span>
+                      {issue.jiraStatus && <span>Jira status: <span className="text-foreground">{issue.jiraStatus}</span></span>}
+                    </div>
+
+                    {issue.checklistItem && (
+                      <p className="max-w-prose rounded-md bg-muted/60 px-2.5 py-1.5 text-xs text-muted-foreground">
+                        <span className="font-medium text-foreground">Related item:</span> {issue.checklistItem.description}
+                      </p>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Card>
+
+      {/* Bulk action dialog */}
       <Dialog open={bulkActionDialogOpen} onOpenChange={setBulkActionDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Bulk Actions</DialogTitle>
+            <DialogTitle>Bulk actions</DialogTitle>
             <DialogDescription>
               Perform actions on {selectedIssues.size} selected issue(s)
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-4">
+          <div className="space-y-3">
             <p className="text-sm text-muted-foreground">
               Bulk actions for issue management will be available in a future update. Current features include:
             </p>

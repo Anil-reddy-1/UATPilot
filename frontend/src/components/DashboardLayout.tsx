@@ -38,8 +38,11 @@ import {
   ChevronDown,
   Bell,
   FolderKanban,
+  Check,
 } from "lucide-react";
-import { ProjectFilterProvider } from "@/context/ProjectFilterContext";
+import { ProjectFilterProvider, useProjectFilter } from "@/context/ProjectFilterContext";
+import { ProjectChip } from "@/components/ui/project-chip";
+import { initialsOf } from "@/lib/utils";
 import { ChatUnreadProvider, useChatUnread, badgeLabel } from "@/context/ChatUnreadContext";
 import { ProjectSwitcher } from "@/components/ProjectSwitcher";
 
@@ -70,25 +73,26 @@ const navByRole: Record<string, NavItem[]> = {
   admin: [
     { label: "Dashboard",         icon: LayoutDashboard, href: "/dashboard/admin" },
     { label: "Projects",          icon: FolderKanban,    href: "/projects", match: ["/projects/"] },
-    { label: "User Management",   icon: Users,           href: "/dashboard/admin/users" },
-    { label: "Audit Log",         icon: ScrollText,      href: "/dashboard/admin/audit-log" },
+    { label: "User management",   icon: Users,           href: "/dashboard/admin/users" },
+    { label: "Audit log",         icon: ScrollText,      href: "/dashboard/admin/audit-log" },
     { label: "Integrations",      icon: Plug,            href: "/dashboard/admin/integrations" },
     { label: "Notifications",     icon: Bell,            href: "/notifications" },
   ],
 };
 
 const roleLabel: Record<string, string> = {
-  business_user:  "Business User",
+  business_user:  "Business user",
   pm_ba:          "PM / BA",
-  business_owner: "Business Owner",
+  business_owner: "Business owner",
   admin:          "Admin",
 };
 
-const roleBadgeColor: Record<string, string> = {
-  business_user:  "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300",
-  pm_ba:          "bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300",
-  business_owner: "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300",
-  admin:          "bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300",
+// One colour per role on the avatar, so people can tell roles apart at a glance.
+const roleAvatarColor: Record<string, string> = {
+  business_user:  "bg-emerald-600 text-white",
+  pm_ba:          "bg-blue-600 text-white",
+  business_owner: "bg-violet-600 text-white",
+  admin:          "bg-slate-700 text-white",
 };
 
 function isNavItemActive(item: NavItem, pathname: string) {
@@ -100,9 +104,7 @@ function getNavItems(role: string | null | undefined): NavItem[] {
 }
 
 function getInitials(email: string | null | undefined, name: string | null | undefined) {
-  if (name) return name.slice(0, 2).toUpperCase();
-  if (email) return email.slice(0, 2).toUpperCase();
-  return "U";
+  return initialsOf(name, email?.split("@")[0]);
 }
 
 /* ── App Sidebar ── */
@@ -111,7 +113,8 @@ function AppSidebar() {
   const location = useLocation();
   const role = profile?.role ?? "";
   const navItems = getNavItems(role);
-  const { totalChatUnread, notificationsUnread } = useChatUnread();
+  const { totalChatUnread, notificationsUnread, unreadByProject } = useChatUnread();
+  const { projects } = useProjectFilter();
   // Unread counts shown next to nav items, keyed by destination.
   const badges: Record<string, { count: number; label: string }> = {
     "/projects": { count: totalChatUnread, label: "unread chat messages" },
@@ -121,25 +124,22 @@ function AppSidebar() {
   return (
     <Sidebar collapsible="icon" variant="sidebar">
       {/* Brand */}
-      <SidebarHeader className="px-4 py-5 border-b border-sidebar-border/30">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground font-bold text-base shadow-md transition-transform hover:scale-105">
-            U
+      <SidebarHeader className="h-14 justify-center px-4 border-b border-sidebar-border">
+        <div className="flex items-center gap-2.5">
+          <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
+            <Check className="size-4" strokeWidth={3} aria-hidden />
           </div>
-          <span className="font-bold text-lg tracking-tight truncate group-data-[collapsible=icon]:hidden">
+          <span className="font-semibold text-[15px] tracking-tight truncate group-data-[collapsible=icon]:hidden">
             UATPilot
           </span>
         </div>
       </SidebarHeader>
 
       {/* Navigation */}
-      <SidebarContent className="pt-3 px-2">
+      <SidebarContent className="pt-2 px-2">
         <SidebarGroup>
-          <SidebarGroupLabel className="text-xs uppercase tracking-wider text-sidebar-foreground/60 font-semibold mb-2 px-2">
-            Navigation
-          </SidebarGroupLabel>
           <SidebarGroupContent>
-            <SidebarMenu className="gap-1">
+            <SidebarMenu className="gap-0.5">
               {navItems.map((item) => {
                 const isActive = isNavItemActive(item, location.pathname);
                 const badge = badges[item.href];
@@ -149,7 +149,7 @@ function AppSidebar() {
                       asChild
                       isActive={isActive}
                       tooltip={item.label}
-                      className="transition-all duration-200 hover:translate-x-0.5 data-[active=true]:bg-primary/10 data-[active=true]:text-primary data-[active=true]:font-semibold"
+                      className="h-8 text-sidebar-foreground/80 transition-colors duration-150 hover:text-sidebar-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground data-[active=true]:font-medium [&>svg]:text-sidebar-foreground/50 data-[active=true]:[&>svg]:text-primary"
                     >
                       <Link to={item.href} aria-current={isActive ? "page" : undefined}>
                         <item.icon className="h-4 w-4" />
@@ -158,7 +158,7 @@ function AppSidebar() {
                       </Link>
                     </SidebarMenuButton>
                     {badge && badge.count > 0 && (
-                      <SidebarMenuBadge aria-hidden className="bg-primary text-primary-foreground peer-data-active/menu-button:text-primary-foreground peer-hover/menu-button:text-primary-foreground rounded-full">
+                      <SidebarMenuBadge aria-hidden className="tabular bg-primary text-primary-foreground peer-data-active/menu-button:text-primary-foreground peer-hover/menu-button:text-primary-foreground rounded-full">
                         {badgeLabel(badge.count)}
                       </SidebarMenuBadge>
                     )}
@@ -168,15 +168,52 @@ function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+
+        {projects.length > 0 && (
+          <SidebarGroup className="group-data-[collapsible=icon]:hidden">
+            <SidebarGroupLabel className="px-2 text-xs font-medium text-sidebar-foreground/55">
+              Your projects
+            </SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu className="gap-0.5">
+                {projects.slice(0, 8).map((p) => {
+                  const href = "/projects/" + p.id;
+                  const here = location.pathname === href;
+                  const unread = unreadByProject[p.id] ?? 0;
+                  return (
+                    <SidebarMenuItem key={p.id}>
+                      <SidebarMenuButton
+                        asChild
+                        isActive={here}
+                        className="h-8 text-sidebar-foreground/80 hover:text-sidebar-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground data-[active=true]:font-medium"
+                      >
+                        <Link to={href} aria-current={here ? "page" : undefined}>
+                          <ProjectChip id={p.id} className="mx-[3px]" />
+                          <span className="truncate">{p.name}</span>
+                          {unread > 0 && <span className="sr-only">, {unread} unread messages</span>}
+                        </Link>
+                      </SidebarMenuButton>
+                      {unread > 0 && (
+                        <SidebarMenuBadge aria-hidden className="tabular rounded-full bg-primary/10 text-primary">
+                          {badgeLabel(unread)}
+                        </SidebarMenuBadge>
+                      )}
+                    </SidebarMenuItem>
+                  );
+                })}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
       </SidebarContent>
 
       {/* User footer */}
-      <SidebarFooter className="border-t border-sidebar-border/30 p-3">
+      <SidebarFooter className="border-t border-sidebar-border p-2">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button className="flex w-full items-center gap-3 rounded-lg p-2.5 text-left hover:bg-sidebar-accent transition-all duration-200 hover:scale-[1.02]">
-              <Avatar className="h-8 w-8 shrink-0 ring-2 ring-primary/20">
-                <AvatarFallback className="bg-primary text-primary-foreground text-xs font-semibold">
+            <button className="flex w-full items-center gap-2.5 rounded-lg p-2 text-left transition-colors duration-150 hover:bg-sidebar-accent">
+              <Avatar className="size-8 shrink-0">
+                <AvatarFallback className={(roleAvatarColor[role] ?? "bg-primary text-primary-foreground") + " text-xs font-semibold"}>
                   {getInitials(profile?.email, profile?.displayName)}
                 </AvatarFallback>
               </Avatar>
@@ -184,13 +221,9 @@ function AppSidebar() {
                 <p className="text-sm font-medium truncate text-sidebar-foreground">
                   {profile?.displayName || profile?.email}
                 </p>
-                {roleLabel[role] && (
-                  <span className={`inline-block mt-1 px-2 py-0.5 text-[10px] font-semibold rounded-md ${roleBadgeColor[role]}`}>
-                    {roleLabel[role]}
-                  </span>
-                )}
+                {roleLabel[role] && <p className="truncate text-xs text-sidebar-foreground/60">{roleLabel[role]}</p>}
               </div>
-              <ChevronDown className="h-4 w-4 opacity-50 shrink-0 group-data-[collapsible=icon]:hidden transition-transform duration-200" />
+              <ChevronDown className="h-4 w-4 opacity-50 shrink-0 group-data-[collapsible=icon]:hidden" />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" align="start" className="w-56">
@@ -233,7 +266,7 @@ function TopBar() {
   const showSwitcher = pathname.startsWith("/dashboard/");
 
   return (
-    <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b bg-background/80 backdrop-blur-sm px-4">
+    <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b bg-background px-4">
       <SidebarTrigger className="text-muted-foreground hover:text-foreground" />
       <Separator orientation="vertical" className="h-5" />
       <nav aria-label="Breadcrumb" className="min-w-0">
@@ -277,9 +310,7 @@ export function DashboardLayout() {
           <div className="flex flex-1 flex-col min-w-0">
             <TopBar />
             <main className="flex-1 overflow-auto">
-              <div className="page-enter">
-                <Outlet />
-              </div>
+              <Outlet />
             </main>
           </div>
         </div>

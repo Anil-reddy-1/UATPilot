@@ -6,6 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Notice } from "@/components/ui/notice";
+import { ProjectLabel } from "@/components/ui/project-chip";
+import { TONE_CLASSES } from "@/lib/status";
+import { cn } from "@/lib/utils";
 import type { ProjectSummary } from "@/types/project";
 import { errorMessage } from "@/lib/errors";
 
@@ -99,7 +102,7 @@ export function BrdUploadForm({
             <SelectContent>
               {projects.map((p) => (
                 <SelectItem key={p.id} value={p.id}>
-                  {p.name}
+                  <ProjectLabel id={p.id} name={p.name} />
                 </SelectItem>
               ))}
             </SelectContent>
@@ -126,18 +129,18 @@ export function BrdUploadForm({
           type="file"
           accept={ALLOWED.join(",")}
           onChange={onFile}
-          className="file:mr-3 file:rounded-md file:border-0 file:bg-primary/10 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-primary hover:file:bg-primary/20 cursor-pointer"
+          className="file:mr-3 file:rounded-md file:border-0 file:bg-accent file:px-3 file:py-1 file:text-sm file:font-medium file:text-primary hover:file:bg-accent/70 cursor-pointer"
         />
         <p className="text-xs text-muted-foreground">PDF, DOCX, TXT or MD, up to 10 MB.</p>
         {file && (
-          <p className="text-xs text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
-            <FileUp className="h-3.5 w-3.5" /> {file.name} ({(file.size / 1024).toFixed(1)} KB)
+          <p className={cn("flex items-center gap-1.5 text-xs", TONE_CLASSES.success.text)}>
+            <FileUp className="h-3.5 w-3.5" aria-hidden /> {file.name} (<span className="tabular">{(file.size / 1024).toFixed(1)} KB</span>)
           </p>
         )}
       </div>
 
       <Button type="submit" disabled={!ready || uploading}>
-        {uploading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Upload className="h-4 w-4 mr-2" />}
+        {uploading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden /> : <Upload className="h-4 w-4 mr-2" aria-hidden />}
         {uploading ? "Uploading…" : "Upload BRD"}
       </Button>
     </form>

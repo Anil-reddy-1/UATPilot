@@ -67,7 +67,7 @@ export function AddChecklistItemForm({
   };
 
   return (
-    <form onSubmit={submit} className="space-y-4 rounded-xl border border-primary/40 bg-primary/5 p-5">
+    <form onSubmit={submit} className="space-y-4 rounded-xl border border-primary/30 bg-card p-5 shadow-xs">
       {error && <Notice tone="error">{error}</Notice>}
       <div className="space-y-2">
         <Label htmlFor="new-item-description">What should the tester check?</Label>
@@ -124,7 +124,7 @@ export function AddChecklistItemForm({
       </div>
       <div className="flex gap-2">
         <Button type="submit" disabled={!description.trim() || saving}>
-          {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Plus className="h-4 w-4 mr-2" />}
+          {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden /> : <Plus className="h-4 w-4 mr-2" aria-hidden />}
           Add item
         </Button>
         <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>

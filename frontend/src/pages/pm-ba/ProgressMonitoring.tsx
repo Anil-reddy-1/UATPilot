@@ -3,7 +3,13 @@ import { useNavigate } from "react-router-dom";
 import { api } from "@/utils/api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
+import { PageHeader } from "@/components/ui/page-header";
+import { StatCard } from "@/components/ui/stat-card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Notice } from "@/components/ui/notice";
+import { SegmentedBar } from "@/components/ui/segmented-bar";
+import { statusInfo, TEST_STATUS_ORDER, TONE_CLASSES } from "@/lib/status";
+import { cn } from "@/lib/utils";
 import {
   Select,
   SelectContent,
@@ -18,12 +24,9 @@ import {
   TrendingUp,
   AlertTriangle,
   CheckCircle2,
-  Clock,
   CircleDot,
-  Bug,
   Users,
   ClipboardList,
-  AlertCircle,
 } from "lucide-react";
 import { errorMessage } from "@/lib/errors";
 
@@ -119,23 +122,6 @@ export function ProgressMonitoring() {
     };
   }, [selectedChecklistId]);
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "completed":
-        return "bg-emerald-500";
-      case "in_progress":
-        return "bg-blue-500";
-      case "pending":
-        return "bg-slate-400";
-      case "blocked":
-        return "bg-amber-500";
-      case "issue_raised":
-        return "bg-rose-500";
-      default:
-        return "bg-slate-300";
-    }
-  };
-
   const overallStats = progress
     ? {
         total: progress.progress.total,
@@ -147,21 +133,14 @@ export function ProgressMonitoring() {
     : null;
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">Progress Monitoring</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Real-time UAT progress tracking and team workload
-          </p>
-        </div>
-        
-        {/* Checklist Selector */}
-        {checklists.length > 0 && (
-          <div className="w-80">
+    <div className="p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
+      <PageHeader
+        title="Progress monitoring"
+        description="Real-time UAT progress tracking and team workload"
+        action={
+          checklists.length > 0 && (
             <Select value={selectedChecklistId} onValueChange={setSelectedChecklistId}>
-              <SelectTrigger>
+              <SelectTrigger className="w-full sm:w-80" aria-label="Checklist">
                 <SelectValue placeholder="Select a checklist" />
               </SelectTrigger>
               <SelectContent>
@@ -172,226 +151,142 @@ export function ProgressMonitoring() {
                 ))}
               </SelectContent>
             </Select>
-          </div>
-        )}
-      </div>
+          )
+        }
+      />
 
       {loading ? (
         <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
-          <Loader2 className="h-6 w-6 animate-spin mb-2" />
+          <Loader2 className="h-6 w-6 animate-spin mb-2" aria-hidden />
           <p className="text-sm">Loading progress data…</p>
         </div>
       ) : checklists.length === 0 ? (
-        <Card className="border-amber-200 bg-amber-50">
-          <CardContent className="pt-6 pb-6">
-            <div className="flex items-start gap-3">
-              <AlertCircle className="h-5 w-5 text-amber-600 mt-0.5 shrink-0" />
-              <div>
-                <p className="text-sm font-medium text-amber-900">No Active Checklists</p>
-                <p className="text-xs text-amber-700 mt-1">
-                  There are no active UAT checklists to monitor. Finalize a draft checklist to
-                  start tracking progress.
-                </p>
-              </div>
-            </div>
-          </CardContent>
+        <Card>
+          <EmptyState
+            icon={ClipboardList}
+            title="No active checklists"
+            description="There are no active UAT checklists to monitor. Finalize a draft checklist to start tracking progress."
+          />
         </Card>
       ) : (
         <>
-          {error && (
-            <Card className="border-rose-200 bg-rose-50">
-              <CardContent className="pt-4 pb-4">
-                <p className="text-sm text-rose-700">{error}</p>
-              </CardContent>
-            </Card>
-          )}
+          {error && <Notice tone="error">{error}</Notice>}
 
-          {/* Overall Stats */}
+          {/* Overall stats */}
           {overallStats && (
             <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-              {[
-                { label: "Total Items", value: overallStats.total, icon: ClipboardList, color: "text-blue-600", bg: "bg-blue-50" },
-                { label: "Completed", value: overallStats.completed, icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-50" },
-                { label: "In Progress", value: overallStats.inProgress, icon: CircleDot, color: "text-blue-600", bg: "bg-blue-50" },
-                { label: "At Risk", value: overallStats.atRisk, icon: AlertTriangle, color: "text-amber-600", bg: "bg-amber-50" },
-                { label: "Completion", value: `${overallStats.completion}%`, icon: TrendingUp, color: "text-violet-600", bg: "bg-violet-50" },
-              ].map((stat) => (
-                <Card key={stat.label} className="stat-card-accent">
-                  <CardContent className="pt-4 pb-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-xs text-muted-foreground font-medium">{stat.label}</p>
-                        <p className="text-2xl font-bold mt-1">{stat.value}</p>
-                      </div>
-                      <div className={`h-10 w-10 rounded-lg ${stat.bg} flex items-center justify-center`}>
-                        <stat.icon className={`h-5 w-5 ${stat.color}`} />
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
+              <StatCard label="Total items" value={overallStats.total} icon={ClipboardList} tone="brand" />
+              <StatCard label="Passed" value={overallStats.completed} icon={CheckCircle2} tone="success" />
+              <StatCard label="In progress" value={overallStats.inProgress} icon={CircleDot} tone="info" />
+              <StatCard label="At risk" value={overallStats.atRisk} icon={AlertTriangle} tone="warning" hint="Needs attention" />
+              <StatCard label="Completion" value={`${overallStats.completion}%`} icon={TrendingUp} tone="brand" />
             </div>
           )}
 
-          {/* Progress Visualization */}
+          {/* Status breakdown */}
           {progress && (
             <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <BarChart3 className="h-4 w-4 text-primary" />
-                  {progress.releaseName} — Status Breakdown
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <BarChart3 className="h-4 w-4 text-muted-foreground" aria-hidden />
+                  {progress.releaseName}: status breakdown
                 </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-6">
-                {/* Overall Progress Bar */}
-                <div className="space-y-2">
-                  <div className="flex justify-between text-sm">
-                    <span className="font-medium">Overall Completion</span>
-                    <span className="font-bold text-primary">{progress.progress.percentComplete}%</span>
+              <CardContent className="space-y-5">
+                <div className="space-y-3">
+                  <div className="flex items-baseline justify-between gap-4">
+                    <span className="text-sm text-muted-foreground">Overall completion</span>
+                    <span className="tabular text-2xl font-semibold tracking-tight">
+                      {progress.progress.percentComplete}%
+                    </span>
                   </div>
-                  <Progress value={progress.progress.percentComplete} className="h-3" />
+                  <SegmentedBar
+                    counts={{
+                      completed: progress.progress.completed,
+                      in_progress: progress.progress.in_progress,
+                      blocked: progress.progress.blocked,
+                      issue_raised: progress.progress.issue_raised,
+                      pending: progress.progress.pending,
+                    }}
+                  />
                 </div>
 
-                {/* Status Breakdown */}
-                <div className="grid grid-cols-5 gap-3">
-                  {[
-                    { label: "Completed", value: progress.progress.completed, icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-50" },
-                    { label: "In Progress", value: progress.progress.in_progress, icon: CircleDot, color: "text-blue-600", bg: "bg-blue-50" },
-                    { label: "Pending", value: progress.progress.pending, icon: Clock, color: "text-slate-500", bg: "bg-slate-50" },
-                    { label: "Blocked", value: progress.progress.blocked, icon: AlertTriangle, color: "text-amber-600", bg: "bg-amber-50" },
-                    { label: "Issues", value: progress.progress.issue_raised, icon: Bug, color: "text-rose-600", bg: "bg-rose-50" },
-                  ].map((status) => (
-                    <div key={status.label} className={`text-center rounded-lg ${status.bg} p-4`}>
-                      <status.icon className={`h-5 w-5 mx-auto mb-2 ${status.color}`} />
-                      <p className="text-2xl font-bold">{status.value}</p>
-                      <p className="text-xs text-muted-foreground mt-1">{status.label}</p>
-                    </div>
-                  ))}
-                </div>
+                <dl className="grid grid-cols-2 sm:grid-cols-5 gap-px overflow-hidden rounded-lg border bg-border">
+                  {TEST_STATUS_ORDER.map((key) => {
+                    const info = statusInfo(key);
+                    return (
+                      <div key={key} className="bg-card px-4 py-3">
+                        <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <span className={cn("size-2 rounded-full", TONE_CLASSES[info.tone].dot)} aria-hidden />
+                          {info.label}
+                        </dt>
+                        <dd className="tabular mt-1 text-xl font-semibold">{progress.progress[key]}</dd>
+                      </div>
+                    );
+                  })}
+                </dl>
 
-                {/* Visual Bar Chart */}
-                <div className="space-y-2">
-                  <p className="text-sm font-medium">Status Distribution</p>
-                  <div className="flex h-8 rounded-lg overflow-hidden">
-                    {progress.progress.completed > 0 && (
-                      <div
-                        className={`${getStatusColor("completed")} flex items-center justify-center text-xs text-white font-medium`}
-                        style={{ width: `${(progress.progress.completed / progress.progress.total) * 100}%` }}
-                      >
-                        {progress.progress.completed}
-                      </div>
-                    )}
-                    {progress.progress.in_progress > 0 && (
-                      <div
-                        className={`${getStatusColor("in_progress")} flex items-center justify-center text-xs text-white font-medium`}
-                        style={{ width: `${(progress.progress.in_progress / progress.progress.total) * 100}%` }}
-                      >
-                        {progress.progress.in_progress}
-                      </div>
-                    )}
-                    {progress.progress.pending > 0 && (
-                      <div
-                        className={`${getStatusColor("pending")} flex items-center justify-center text-xs text-white font-medium`}
-                        style={{ width: `${(progress.progress.pending / progress.progress.total) * 100}%` }}
-                      >
-                        {progress.progress.pending}
-                      </div>
-                    )}
-                    {progress.progress.blocked > 0 && (
-                      <div
-                        className={`${getStatusColor("blocked")} flex items-center justify-center text-xs text-white font-medium`}
-                        style={{ width: `${(progress.progress.blocked / progress.progress.total) * 100}%` }}
-                      >
-                        {progress.progress.blocked}
-                      </div>
-                    )}
-                    {progress.progress.issue_raised > 0 && (
-                      <div
-                        className={`${getStatusColor("issue_raised")} flex items-center justify-center text-xs text-white font-medium`}
-                        style={{ width: `${(progress.progress.issue_raised / progress.progress.total) * 100}%` }}
-                      >
-                        {progress.progress.issue_raised}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Quick Actions */}
-                <div className="flex gap-3 pt-2">
-                  <Button
-                    variant="outline"
-                    onClick={() => navigate(`/checklist/${progress.checklistId}/review`)}
-                  >
-                    <Eye className="h-4 w-4 mr-2" />
-                    View Checklist Details
+                <div>
+                  <Button variant="outline" onClick={() => navigate(`/checklist/${progress.checklistId}/review`)}>
+                    <Eye className="h-4 w-4 mr-2" aria-hidden />
+                    View checklist details
                   </Button>
                 </div>
               </CardContent>
             </Card>
           )}
 
-          {/* Team Workload Section */}
+          {/* Team workload */}
           <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base flex items-center gap-2">
-                <Users className="h-4 w-4 text-primary" />
-                Team Workload Distribution
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Users className="h-4 w-4 text-muted-foreground" aria-hidden />
+                Team workload distribution
               </CardTitle>
             </CardHeader>
-            <CardContent>
-              {workloadData.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
-                  <Users className="h-12 w-12 mb-3 opacity-20" />
-                  <p className="font-medium">No Assignment Data</p>
-                  <p className="text-xs mt-1">
-                    Workload data will appear once items are assigned to business users.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {workloadData.map((user) => (
-                    <div key={user.userId} className="flex items-center justify-between p-3 rounded-lg border">
-                      <div className="flex-1">
-                        <p className="font-medium text-sm">{user.displayName || user.email}</p>
-                        <p className="text-xs text-muted-foreground">{user.email}</p>
-                      </div>
-                      <div className="flex items-center gap-4 text-sm">
-                        <div className="text-center">
-                          <p className="font-bold text-lg">{user.assignedCount}</p>
-                          <p className="text-xs text-muted-foreground">Assigned</p>
-                        </div>
-                        <div className="text-center">
-                          <p className="font-bold text-lg text-emerald-600">{user.completedCount}</p>
-                          <p className="text-xs text-muted-foreground">Done</p>
-                        </div>
-                        <div className="text-center">
-                          <p className="font-bold text-lg text-amber-600">{user.overdueCount}</p>
-                          <p className="text-xs text-muted-foreground">Overdue</p>
-                        </div>
-                      </div>
+            {workloadData.length === 0 ? (
+              <EmptyState
+                icon={Users}
+                title="No assignment data"
+                description="Workload data will appear once items are assigned to business users."
+                className="py-10"
+              />
+            ) : (
+              <ul className="divide-y border-t">
+                {workloadData.map((user) => (
+                  <li key={user.userId} className="flex items-center justify-between gap-4 px-4 py-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">{user.displayName || user.email}</p>
+                      <p className="truncate text-xs text-muted-foreground">{user.email}</p>
                     </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
+                    <dl className="flex items-center gap-6 text-sm">
+                      <div className="flex flex-col-reverse text-right">
+                        <dt className="text-xs text-muted-foreground">Assigned</dt>
+                        <dd className="tabular font-semibold">{user.assignedCount}</dd>
+                      </div>
+                      <div className="flex flex-col-reverse text-right">
+                        <dt className="text-xs text-muted-foreground">Done</dt>
+                        <dd className={cn("tabular font-semibold", TONE_CLASSES.success.text)}>{user.completedCount}</dd>
+                      </div>
+                      <div className="flex flex-col-reverse text-right">
+                        <dt className="text-xs text-muted-foreground">Overdue</dt>
+                        <dd className={cn("tabular font-semibold", TONE_CLASSES.warning.text)}>{user.overdueCount}</dd>
+                      </div>
+                    </dl>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Card>
 
-          {/* Info Note */}
-          <Card className="bg-muted/30 border-dashed">
-            <CardContent className="py-4">
-              <div className="flex items-start gap-3">
-                <BarChart3 className="h-5 w-5 text-muted-foreground mt-0.5 shrink-0" />
-                <div>
-                  <p className="text-sm font-medium">Real-Time Progress Tracking</p>
-                  <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                    This dashboard updates in real-time as business users complete their assigned
-                    tasks. Use the checklist selector above to switch between different active
-                    UAT cycles. Items marked as blocked or with raised issues require your attention.
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+          <p className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+            <BarChart3 className="h-4 w-4 mt-px shrink-0" aria-hidden />
+            <span>
+              This dashboard updates in real time as business users complete their assigned tasks. Use the
+              checklist selector above to switch between active UAT cycles. Items marked as blocked or with raised
+              issues need your attention.
+            </span>
+          </p>
         </>
       )}
     </div>

@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { ProjectLabel } from "@/components/ui/project-chip";
 import { LoadingState } from "@/components/ui/loading-state";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DataTable, DataTableHeader, DataTableBody, DataTableRow, DataTableHead, DataTableCell } from "@/components/ui/data-table";
@@ -54,9 +55,9 @@ function greeting() {
 }
 
 const statusConfig: Record<string, { label: string; variant: ComponentProps<typeof StatusBadge>["variant"] }> = {
-  uploaded: { label: "Uploaded", variant: "success" },
+  uploaded: { label: "Uploaded", variant: "info" },
   processing: { label: "Processing", variant: "info" },
-  processed: { label: "Processed", variant: "neutral" },
+  processed: { label: "Checklist ready", variant: "success" },
   failed: { label: "Failed", variant: "error" },
 };
 
@@ -131,7 +132,7 @@ export function PmBaDashboard() {
     new Date(dateString).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
+    <div className="p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
       {/* Header */}
       <PageHeader
         greeting={greeting()}
@@ -146,42 +147,41 @@ export function PmBaDashboard() {
       )}
 
       {/* Stat cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           label="Total BRDs"
           value={stats.totalBrds}
           icon={FileText}
-          iconColor="text-blue-600"
-          iconBg="bg-blue-50"
+          tone="brand"
+          hint="Across your projects"
         />
         <StatCard
-          label="Ready for Checklist"
+          label="Ready for a checklist"
           value={stats.readyForChecklist}
           icon={ClipboardList}
-          iconColor="text-violet-600"
-          iconBg="bg-violet-50"
+          tone="signoff"
+          hint="Not generated yet"
         />
         <StatCard
           label="Processed"
           value={stats.processed}
           icon={CheckCircle2}
-          iconColor="text-emerald-600"
-          iconBg="bg-emerald-50"
+          tone="success"
         />
         <StatCard
           label="Failed"
           value={stats.failed}
           icon={AlertCircle}
-          iconColor="text-rose-600"
-          iconBg="bg-rose-50"
+          tone="danger"
+          hint={stats.failed > 0 ? "Text extraction failed" : "Nothing failing"}
         />
       </div>
 
       {/* Tabs */}
       <Tabs defaultValue="brds" className="space-y-4">
-        <TabsList className="gap-4">
+        <TabsList>
           <TabsTrigger value="brds" className="gap-2.5">
-            <FileText className="h-3.5 w-3.5" /> BRDs & Checklists
+            <FileText className="h-3.5 w-3.5" /> BRDs and checklists
           </TabsTrigger>
           <TabsTrigger value="issues" className="gap-2.5">
             <Bug className="h-3.5 w-3.5" /> Issues
@@ -192,7 +192,7 @@ export function PmBaDashboard() {
           {/* Upload form */}
           <Card>
             <CardHeader className="pb-4">
-              <CardTitle className="text-base flex items-center gap-2">
+              <CardTitle className="flex items-center gap-2">
                 <Upload className="h-4 w-4 text-primary" />
                 Upload a BRD
               </CardTitle>
@@ -219,12 +219,12 @@ export function PmBaDashboard() {
           {/* BRD list */}
           <Card>
             <CardHeader className="pb-4">
-              <CardTitle className="text-base flex items-center gap-2">
+              <CardTitle className="flex items-center gap-2">
                 <FileText className="h-4 w-4 text-primary" />
                 {selectedProject ? `BRDs in ${selectedProject.name}` : "Uploaded BRDs"}
               </CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className={brds.length > 0 && !loading ? "px-0" : undefined}>
               {loading ? (
                 <LoadingState message="Loading BRDs…" />
               ) : brds.length === 0 ? (
@@ -255,7 +255,7 @@ export function PmBaDashboard() {
                       const cfg = statusConfig[brd.status] || statusConfig.uploaded;
                       return (
                         <DataTableRow key={brd.id}>
-                          <DataTableCell className="font-medium">
+                          <DataTableCell className="font-medium min-w-48">
                             <div>
                               <div>{brd.title}</div>
                               {/* Mobile-only additional info */}
@@ -266,8 +266,8 @@ export function PmBaDashboard() {
                             </div>
                           </DataTableCell>
                           <DataTableCell hideOnMobile>
-                            <button type="button" className="text-left hover:text-primary hover:underline underline-offset-2" onClick={() => navigate(`/projects/${brd.projectId}`)}>
-                              {brd.projectName}
+                            <button type="button" className="text-left hover:text-primary hover:underline" onClick={() => navigate(`/projects/${brd.projectId}`)}>
+                              <ProjectLabel id={brd.projectId} name={brd.projectName} />
                             </button>
                           </DataTableCell>
                           <DataTableCell hideOnMobile>{brd.releaseName}</DataTableCell>
@@ -277,7 +277,7 @@ export function PmBaDashboard() {
                           <DataTableCell>
                             <StatusBadge status={cfg.label} variant={cfg.variant} />
                           </DataTableCell>
-                          <DataTableCell className="text-muted-foreground" hideOnMobile>
+                          <DataTableCell className="tabular whitespace-nowrap text-muted-foreground" hideOnMobile>
                             {formatDate(brd.createdAt)}
                           </DataTableCell>
                           <DataTableCell>
@@ -290,7 +290,7 @@ export function PmBaDashboard() {
                                   className="w-full sm:w-auto"
                                 >
                                   <Eye className="h-3.5 w-3.5 sm:mr-1.5" />
-                                  <span className="hidden sm:inline">View Checklist</span>
+                                  <span className="hidden sm:inline">View checklist</span>
                                   <span className="sm:hidden">View</span>
                                 </Button>
                               ) : (

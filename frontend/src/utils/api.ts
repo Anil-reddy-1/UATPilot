@@ -173,11 +173,29 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ assigned_to }),
     }),
-  updateChecklistItemStatus: (id: string, status: string, comment?: string, evidence_url?: string) =>
+  updateChecklistItemStatus: (id: string, status: string, comment?: string) =>
     fetchWithAuth(`/api/v1/checklist-items/${id}/status`, {
       method: "PATCH",
-      body: JSON.stringify({ status, comment, evidence_url }),
+      body: JSON.stringify({ status, comment }),
     }),
+  /** Attach a screenshot (PNG/JPG/WebP/GIF, up to 5 MB) as evidence for a test. */
+  uploadChecklistItemEvidence: (id: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return fetchWithAuthMultipart(`/api/v1/checklist-items/${id}/evidence`, form);
+  },
+  /** A test's screenshot as a Blob (the endpoint needs auth, so it can't be a plain <img src>). */
+  getChecklistItemEvidence: async (id: string): Promise<Blob> => {
+    const token = auth.currentUser ? await auth.currentUser.getIdToken() : "";
+    const response = await fetch(`${API_URL}/api/v1/checklist-items/${id}/evidence`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(apiErrorMessage(errorData, response.statusText));
+    }
+    return response.blob();
+  },
   addChecklistItem: (
     checklistId: string,
     body: { description: string; sourceAcReference?: string; dueAt?: string; groupId?: string; assignedTo?: string }
@@ -284,6 +302,7 @@ export const api = {
     action?: string;
     actor_id?: string;
     brd_id?: string;
+    q?: string;
     start_date?: string;
     end_date?: string;
     page?: number;
@@ -295,6 +314,7 @@ export const api = {
     if (params?.action) query.set("action", params.action);
     if (params?.actor_id) query.set("actor_id", params.actor_id);
     if (params?.brd_id) query.set("brd_id", params.brd_id);
+    if (params?.q) query.set("q", params.q);
     if (params?.start_date) query.set("start_date", params.start_date);
     if (params?.end_date) query.set("end_date", params.end_date);
     if (params?.page) query.set("page", params.page.toString());

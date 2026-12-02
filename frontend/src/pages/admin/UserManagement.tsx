@@ -2,9 +2,12 @@ import { useState, useEffect, useCallback } from "react";
 import { api } from "@/utils/api";
 import { errorMessage } from "@/lib/errors";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Notice } from "@/components/ui/notice";
+import { cn, initialsOf } from "@/lib/utils";
 import {
   Select,
   SelectContent,
@@ -12,17 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Users,
-  Search,
-  Loader2,
-  UserPlus,
-  Shield,
-  Mail,
-  Calendar,
-  Filter,
-  X,
-} from "lucide-react";
+import { Users, Search, Loader2, UserPlus, Filter, X } from "lucide-react";
 
 interface User {
   id: string;
@@ -34,11 +27,32 @@ interface User {
   updatedAt: string;
 }
 
-const roleConfig: Record<string, { label: string; color: string; icon: typeof Shield }> = {
-  business_user: { label: "Business User", color: "bg-emerald-100 text-emerald-700 border-emerald-200", icon: Users },
-  pm_ba: { label: "PM / BA", color: "bg-blue-100 text-blue-700 border-blue-200", icon: Shield },
-  business_owner: { label: "Business Owner", color: "bg-amber-100 text-amber-700 border-amber-200", icon: Shield },
-  admin: { label: "Admin", color: "bg-rose-100 text-rose-700 border-rose-200", icon: Shield },
+// Same role colours as the sidebar avatars.
+const roleConfig: Record<string, { label: string; pill: string; avatar: string; dot: string }> = {
+  business_user: {
+    label: "Business user",
+    pill: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
+    avatar: "bg-emerald-600 text-white",
+    dot: "bg-emerald-600",
+  },
+  pm_ba: {
+    label: "PM / BA",
+    pill: "bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300",
+    avatar: "bg-blue-600 text-white",
+    dot: "bg-blue-600",
+  },
+  business_owner: {
+    label: "Business owner",
+    pill: "bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300",
+    avatar: "bg-violet-600 text-white",
+    dot: "bg-violet-600",
+  },
+  admin: {
+    label: "Admin",
+    pill: "bg-slate-100 text-slate-700 dark:bg-slate-500/20 dark:text-slate-300",
+    avatar: "bg-slate-700 text-white",
+    dot: "bg-slate-700",
+  },
 };
 
 export function UserManagement() {
@@ -135,147 +149,133 @@ export function UserManagement() {
     });
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
-      {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold">User Management</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Manage user accounts and role assignments
-        </p>
-      </div>
+    <div className="p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
+      <PageHeader
+        title="User management"
+        description="Manage user accounts and role assignments"
+        action={
+          <Button disabled>
+            <UserPlus className="h-4 w-4 mr-2" aria-hidden />
+            Add user
+          </Button>
+        }
+      />
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+      {/* Role counts double as filters */}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         {[
-          { label: "Total Users", value: totalCount, role: "all" },
-          { label: "Business Users", value: users.filter((u) => u.role === "business_user").length, role: "business_user" },
+          { label: "Total users", value: totalCount, role: "all" },
+          { label: "Business users", value: users.filter((u) => u.role === "business_user").length, role: "business_user" },
           { label: "PM / BA", value: users.filter((u) => u.role === "pm_ba").length, role: "pm_ba" },
-          { label: "Business Owners", value: users.filter((u) => u.role === "business_owner").length, role: "business_owner" },
+          { label: "Business owners", value: users.filter((u) => u.role === "business_owner").length, role: "business_owner" },
           { label: "Admins", value: users.filter((u) => u.role === "admin").length, role: "admin" },
-        ].map((stat) => (
-          <Card
-            key={stat.role}
-            className={`cursor-pointer transition-all ${roleFilter === stat.role ? "ring-2 ring-primary" : ""}`}
-            onClick={() => handleRoleFilterChange(stat.role)}
-          >
-            <CardContent className="pt-4 pb-4">
-              <p className="text-xs text-muted-foreground font-medium">{stat.label}</p>
-              <p className="text-2xl font-bold mt-1">{stat.value}</p>
-            </CardContent>
-          </Card>
-        ))}
+        ].map((stat) => {
+          const selected = roleFilter === stat.role;
+          return (
+            <button
+              key={stat.role}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => handleRoleFilterChange(stat.role)}
+              className={cn(
+                "rounded-xl border bg-card p-4 text-left shadow-xs transition-[border-color,box-shadow] duration-150 hover:border-foreground/15 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                selected && "border-primary ring-1 ring-primary hover:border-primary"
+              )}
+            >
+              <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                {roleConfig[stat.role] && <span aria-hidden className={cn("size-2 rounded-full", roleConfig[stat.role].dot)} />}
+                {stat.label}
+              </span>
+              <span className="tabular mt-1.5 block text-2xl font-semibold leading-none tracking-tight text-foreground">
+                {stat.value}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Filters */}
+      {error && <Notice tone="error">{error}</Notice>}
+
       <Card>
-        <CardContent className="pt-6">
-          <div className="flex flex-col sm:flex-row gap-4">
-            {/* Search */}
-            <div className="flex-1 relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <CardHeader className="gap-4 pb-3">
+          <CardTitle className="flex items-center gap-2 text-[15px] font-semibold">
+            Users <span className="tabular text-sm font-normal text-muted-foreground">{filteredUsers.length}</span>
+          </CardTitle>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
               <Input
+                type="search"
+                aria-label="Search users"
                 placeholder="Search by email, name, or ID..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-9"
               />
             </div>
-
-            {/* Role Filter */}
             <div className="w-full sm:w-48">
               <Select value={roleFilter} onValueChange={handleRoleFilterChange}>
-                <SelectTrigger>
-                  <Filter className="h-4 w-4 mr-2" />
+                <SelectTrigger aria-label="Filter by role">
+                  <Filter className="h-4 w-4 mr-2" aria-hidden />
                   <SelectValue placeholder="Filter by role" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Roles</SelectItem>
-                  <SelectItem value="business_user">Business User</SelectItem>
+                  <SelectItem value="all">All roles</SelectItem>
+                  <SelectItem value="business_user">Business user</SelectItem>
                   <SelectItem value="pm_ba">PM / BA</SelectItem>
-                  <SelectItem value="business_owner">Business Owner</SelectItem>
+                  <SelectItem value="business_owner">Business owner</SelectItem>
                   <SelectItem value="admin">Admin</SelectItem>
                 </SelectContent>
               </Select>
             </div>
-
-            {/* Clear Filters */}
             {(roleFilter !== "all" || searchQuery) && (
-              <Button variant="outline" onClick={clearFilters}>
-                <X className="h-4 w-4 mr-2" />
+              <Button variant="ghost" onClick={clearFilters}>
+                <X className="h-4 w-4 mr-2" aria-hidden />
                 Clear
               </Button>
             )}
-
-            {/* Add User Button (Placeholder) */}
-            <Button disabled>
-              <UserPlus className="h-4 w-4 mr-2" />
-              Add User
-            </Button>
           </div>
-        </CardContent>
-      </Card>
-
-      {/* Error Message */}
-      {error && (
-        <Card className="border-destructive/30 bg-destructive/5">
-          <CardContent className="pt-4 pb-4">
-            <p className="text-sm text-destructive">{error}</p>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Users Table */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base flex items-center gap-2">
-            <Users className="h-4 w-4 text-primary" />
-            Users ({filteredUsers.length})
-          </CardTitle>
         </CardHeader>
         <CardContent>
           {loading ? (
             <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-              <Loader2 className="h-6 w-6 animate-spin mb-2" />
+              <Loader2 className="h-6 w-6 animate-spin mb-2" aria-hidden />
               <p className="text-sm">Loading users…</p>
             </div>
           ) : filteredUsers.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-              <Users className="h-12 w-12 mb-3 opacity-20" />
-              <p className="font-medium">No users found</p>
-              <p className="text-xs mt-1">
-                {searchQuery || roleFilter !== "all"
-                  ? "Try adjusting your filters"
-                  : "No users have been created yet"}
-              </p>
-            </div>
+            <EmptyState
+              icon={Users}
+              title="No users found"
+              description={searchQuery || roleFilter !== "all" ? "Try adjusting your filters" : "No users have been created yet"}
+            />
           ) : (
             <>
-              <div className="overflow-x-auto">
+              <div className="-mx-4 overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b text-left">
-                      <th className="pb-3 font-medium text-muted-foreground">User</th>
-                      <th className="pb-3 font-medium text-muted-foreground">Email</th>
-                      <th className="pb-3 font-medium text-muted-foreground">Role</th>
-                      <th className="pb-3 font-medium text-muted-foreground">Created</th>
-                      <th className="pb-3 font-medium text-muted-foreground">Actions</th>
+                    <tr className="border-b text-left text-xs text-muted-foreground">
+                      <th scope="col" className="px-4 pb-2.5 font-medium">User</th>
+                      <th scope="col" className="px-3 pb-2.5 font-medium">Email</th>
+                      <th scope="col" className="px-3 pb-2.5 font-medium">Role</th>
+                      <th scope="col" className="px-3 pb-2.5 font-medium">Created</th>
+                      <th scope="col" className="px-4 pb-2.5 font-medium"><span className="sr-only">Actions</span></th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredUsers.map((user) => {
                       const roleInfo = roleConfig[user.role];
                       return (
-                        <tr key={user.id} className="border-b last:border-0 table-row-hover">
-                          <td className="py-3">
-                            <div className="flex items-center gap-2">
-                              <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
-                                <span className="text-xs font-semibold text-primary">
-                                  {user.displayName?.slice(0, 2).toUpperCase() ||
-                                    user.email.slice(0, 2).toUpperCase()}
-                                </span>
-                              </div>
-                              <div>
-                                <p className="font-medium">
+                        <tr key={user.id} className="border-b transition-colors duration-150 last:border-0 hover:bg-muted/40">
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-3">
+                              <span
+                                aria-hidden
+                                className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-medium", roleInfo.avatar)}
+                              >
+                                {initialsOf(user.displayName, user.email.split("@")[0])}
+                              </span>
+                              <div className="min-w-0">
+                                <p className="truncate font-medium text-foreground">
                                   {user.displayName || "No name"}
                                 </p>
                                 <p className="text-xs text-muted-foreground">
@@ -284,50 +284,42 @@ export function UserManagement() {
                               </div>
                             </div>
                           </td>
-                          <td className="py-3">
-                            <div className="flex items-center gap-1.5">
-                              <Mail className="h-3.5 w-3.5 text-muted-foreground" />
-                              <span>{user.email}</span>
-                            </div>
-                          </td>
-                          <td className="py-3">
+                          <td className="px-3 py-3 text-foreground">{user.email}</td>
+                          <td className="px-3 py-3">
                             {editingUserId === user.id ? (
                               <Select value={newRole} onValueChange={setNewRole}>
-                                <SelectTrigger className="w-[160px] h-8">
+                                <SelectTrigger className="w-[160px] h-8" aria-label={`Role for ${user.displayName || user.email}`}>
                                   <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  <SelectItem value="business_user">Business User</SelectItem>
+                                  <SelectItem value="business_user">Business user</SelectItem>
                                   <SelectItem value="pm_ba">PM / BA</SelectItem>
-                                  <SelectItem value="business_owner">Business Owner</SelectItem>
+                                  <SelectItem value="business_owner">Business owner</SelectItem>
                                   <SelectItem value="admin">Admin</SelectItem>
                                 </SelectContent>
                               </Select>
                             ) : (
-                              <Badge variant="secondary" className={roleInfo.color}>
+                              <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium", roleInfo.pill)}>
                                 {roleInfo.label}
-                              </Badge>
+                              </span>
                             )}
                           </td>
-                          <td className="py-3">
-                            <div className="flex items-center gap-1.5 text-muted-foreground">
-                              <Calendar className="h-3.5 w-3.5" />
-                              <span className="text-xs">{formatDate(user.createdAt)}</span>
-                            </div>
+                          <td className="tabular whitespace-nowrap px-3 py-3 text-xs text-muted-foreground">
+                            {formatDate(user.createdAt)}
                           </td>
-                          <td className="py-3">
+                          <td className="px-4 py-3 text-right">
                             {editingUserId === user.id ? (
-                              <div className="flex gap-2">
-                                <Button 
-                                  size="sm" 
+                              <div className="flex justify-end gap-2">
+                                <Button
+                                  size="sm"
                                   onClick={() => handleSaveRole(user.id)}
                                   disabled={updatingId === user.id}
                                 >
                                   {updatingId === user.id ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save"}
                                 </Button>
-                                <Button 
-                                  size="sm" 
-                                  variant="outline" 
+                                <Button
+                                  size="sm"
+                                  variant="outline"
                                   onClick={() => setEditingUserId(null)}
                                   disabled={updatingId === user.id}
                                 >
@@ -335,12 +327,12 @@ export function UserManagement() {
                                 </Button>
                               </div>
                             ) : (
-                              <Button 
-                                size="sm" 
-                                variant="outline" 
+                              <Button
+                                size="sm"
+                                variant="outline"
                                 onClick={() => handleEditRole(user)}
                               >
-                                Edit Role
+                                Edit role
                               </Button>
                             )}
                           </td>
@@ -351,10 +343,9 @@ export function UserManagement() {
                 </table>
               </div>
 
-              {/* Pagination */}
               {totalPages > 1 && (
-                <div className="flex items-center justify-between mt-6 pt-4 border-t">
-                  <p className="text-sm text-muted-foreground">
+                <div className="mt-4 flex items-center justify-between border-t pt-4">
+                  <p className="tabular text-sm text-muted-foreground">
                     Page {currentPage} of {totalPages} ({totalCount} total users)
                   </p>
                   <div className="flex gap-2">
@@ -382,22 +373,11 @@ export function UserManagement() {
         </CardContent>
       </Card>
 
-      {/* Info Note */}
-      <Card className="bg-muted/30 border-dashed">
-        <CardContent className="py-4">
-          <div className="flex items-start gap-3">
-            <Shield className="h-5 w-5 text-muted-foreground mt-0.5 shrink-0" />
-            <div>
-              <p className="text-sm font-medium">User Management</p>
-              <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                Users are authenticated via Firebase. New users are automatically synced to the
-                database on first login. Role assignment functionality is planned for a future
-                release.
-              </p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      <Notice tone="info">
+        Users are authenticated via Firebase. New users are automatically synced to the
+        database on first login. Role assignment functionality is planned for a future
+        release.
+      </Notice>
     </div>
   );
 }

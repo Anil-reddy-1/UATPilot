@@ -19,30 +19,22 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { 
-  DataTable, 
-  DataTableHeader, 
-  DataTableBody, 
-  DataTableRow, 
-  DataTableHead, 
-  DataTableCell 
+import {
+  DataTable,
+  DataTableHeader,
+  DataTableBody,
+  DataTableRow,
+  DataTableHead,
+  DataTableCell
 } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadingState } from "@/components/ui/loading-state";
 import { ErrorState } from "@/components/ui/error-state";
-import { StatusBadge, statusVariants } from "@/components/ui/status-badge";
-import {
-  Bug,
-  RefreshCw,
-  ExternalLink,
-  AlertCircle,
-  CheckCircle2,
-  Clock,
-  AlertTriangle,
-  Zap,
-  X,
-} from "lucide-react";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { Bug, RefreshCw, ExternalLink, AlertCircle, CheckCircle2, X } from "lucide-react";
 import { errorMessage } from "@/lib/errors";
+import { TONE_CLASSES } from "@/lib/status";
+import { cn } from "@/lib/utils";
 
 interface Issue {
   id: string;
@@ -77,24 +69,10 @@ interface Issue {
   } | null;
 }
 
-const severityConfig = {
-  low: { icon: AlertCircle, variant: "neutral" as const },
-  medium: { icon: Clock, variant: "info" as const },
-  high: { icon: AlertTriangle, variant: "warning" as const },
-  critical: { icon: Zap, variant: "error" as const },
-};
-
-const statusConfig = {
-  open: { icon: AlertCircle, variant: "error" as const },
-  assigned: { icon: Clock, variant: "warning" as const },
-  resolved: { icon: CheckCircle2, variant: "success" as const },
-  closed: { icon: CheckCircle2, variant: "neutral" as const },
-};
-
 export function IssuesTab() {
   const [issues, setIssues] = useState<Issue[]>([]);
   const [error, setError] = useState("");
-  
+
   // Filters
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [severityFilter, setSeverityFilter] = useState<string>("all");
@@ -198,36 +176,29 @@ export function IssuesTab() {
 
   return (
     <div className="space-y-4">
-      <Card>
-        <CardHeader className="pb-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Bug className="h-5 w-5 text-primary" />
-              <CardTitle className="text-base">Reported Issues</CardTitle>
-            </div>
-            <Button 
-              onClick={refresh} 
-              variant="outline" 
-              size="sm"
-              disabled={loading}
-            >
-              <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
-              Refresh
-            </Button>
-          </div>
+      <Card className="gap-0 py-0">
+        <CardHeader className="flex flex-row items-center justify-between gap-4 border-b py-4">
+          <CardTitle className="flex items-center gap-2">
+            <Bug className="h-4 w-4 text-muted-foreground" aria-hidden />
+            Reported issues
+          </CardTitle>
+          <Button onClick={refresh} variant="outline" size="sm" disabled={loading}>
+            <RefreshCw className={cn("h-4 w-4 mr-2", loading && "animate-spin")} aria-hidden />
+            Refresh
+          </Button>
         </CardHeader>
 
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-4 py-4">
           {/* Filters */}
           <div className="flex flex-col sm:flex-row gap-4">
             <div className="flex-1 space-y-2">
-              <Label htmlFor="status-filter" className="text-xs">Filter by Status</Label>
+              <Label htmlFor="status-filter" className="text-xs">Filter by status</Label>
               <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger id="status-filter">
+                <SelectTrigger id="status-filter" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Statuses</SelectItem>
+                  <SelectItem value="all">All statuses</SelectItem>
                   <SelectItem value="open">Open</SelectItem>
                   <SelectItem value="assigned">Assigned</SelectItem>
                   <SelectItem value="resolved">Resolved</SelectItem>
@@ -237,13 +208,13 @@ export function IssuesTab() {
             </div>
 
             <div className="flex-1 space-y-2">
-              <Label htmlFor="severity-filter" className="text-xs">Filter by Severity</Label>
+              <Label htmlFor="severity-filter" className="text-xs">Filter by severity</Label>
               <Select value={severityFilter} onValueChange={setSeverityFilter}>
-                <SelectTrigger id="severity-filter">
+                <SelectTrigger id="severity-filter" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Severities</SelectItem>
+                  <SelectItem value="all">All severities</SelectItem>
                   <SelectItem value="low">Low</SelectItem>
                   <SelectItem value="medium">Medium</SelectItem>
                   <SelectItem value="high">High</SelectItem>
@@ -255,25 +226,18 @@ export function IssuesTab() {
             {hasActiveFilters && (
               <div className="flex items-end">
                 <Button variant="outline" size="sm" onClick={clearFilters}>
-                  <X className="h-4 w-4 mr-2" />
-                  Clear Filters
+                  <X className="h-4 w-4 mr-2" aria-hidden />
+                  Clear filters
                 </Button>
               </div>
             )}
           </div>
 
           {/* Error State */}
-          {error && (
-            <ErrorState 
-              message={error}
-              onRetry={refresh}
-            />
-          )}
+          {error && <ErrorState message={error} onRetry={refresh} />}
 
           {/* Loading State */}
-          {loading && !error && (
-            <LoadingState message="Loading issues…" />
-          )}
+          {loading && !error && <LoadingState message="Loading issues…" />}
 
           {/* Empty State */}
           {!loading && !error && issues.length === 0 && (
@@ -285,180 +249,154 @@ export function IssuesTab() {
                   ? "Try adjusting your filters to see more results."
                   : "Issues reported by business users during UAT will appear here."
               }
-              action={hasActiveFilters ? { label: "Clear Filters", onClick: clearFilters } : undefined}
+              action={hasActiveFilters ? { label: "Clear filters", onClick: clearFilters } : undefined}
             />
           )}
 
           {actionNotice && (
             <Notice tone={actionNotice.tone} onDismiss={() => setActionNotice(null)}>{actionNotice.text}</Notice>
           )}
-
-          {/* Issues Table */}
-          {!loading && !error && issues.length > 0 && (
-            <>
-              <DataTable>
-                <DataTableHeader>
-                  <tr>
-                    <DataTableHead>Description</DataTableHead>
-                    <DataTableHead hideOnMobile>Release</DataTableHead>
-                    <DataTableHead hideOnMobile>BRD</DataTableHead>
-                    <DataTableHead>Severity</DataTableHead>
-                    <DataTableHead>Status</DataTableHead>
-                    <DataTableHead hideOnMobile>Jira</DataTableHead>
-                    <DataTableHead hideOnMobile>Sync</DataTableHead>
-                    <DataTableHead hideOnMobile>Reported By</DataTableHead>
-                    <DataTableHead hideOnMobile>Created</DataTableHead>
-                    <DataTableHead>Actions</DataTableHead>
-                  </tr>
-                </DataTableHeader>
-                <DataTableBody>
-                  {issues.map((issue) => {
-                    const sevConfig = severityConfig[issue.severity];
-                    const statConfig = statusConfig[issue.status];
-                    
-                    return (
-                      <DataTableRow key={issue.id}>
-                        <DataTableCell className="max-w-xs">
-                          <div className="space-y-1">
-                            <p className="text-sm font-medium leading-snug line-clamp-2">
-                              {issue.description}
-                            </p>
-                            {issue.checklistItem && (
-                              <p className="text-xs text-muted-foreground line-clamp-1">
-                                Item: {issue.checklistItem.description}
-                              </p>
-                            )}
-                            {/* Mobile-only additional info */}
-                            <div className="flex flex-wrap gap-2 mt-2 sm:hidden">
-                              <span className="text-xs text-muted-foreground">
-                                {issue.checklist?.releaseName || "N/A"}
-                              </span>
-                              {issue.jiraIssueKey && (
-                                <span className="text-xs text-primary">
-                                  {issue.jiraIssueKey}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </DataTableCell>
-                        <DataTableCell hideOnMobile>
-                          <span className="text-sm">
-                            {issue.checklist?.releaseName || "N/A"}
-                          </span>
-                        </DataTableCell>
-                        <DataTableCell className="max-w-[150px]" hideOnMobile>
-                          <span className="text-sm truncate block">
-                            {issue.brd?.title || "N/A"}
-                          </span>
-                        </DataTableCell>
-                        <DataTableCell>
-                          <StatusBadge
-                            status={issue.severity}
-                            icon={sevConfig.icon}
-                            variant={sevConfig.variant}
-                          />
-                        </DataTableCell>
-                        <DataTableCell>
-                          <div className="space-y-1">
-                            <StatusBadge
-                              status={issue.status}
-                              icon={statConfig.icon}
-                              variant={statConfig.variant}
-                            />
-                            {issue.jiraStatus && (
-                              <p className="text-xs text-muted-foreground hidden sm:block">
-                                Jira: {issue.jiraStatus}
-                              </p>
-                            )}
-                          </div>
-                        </DataTableCell>
-                        <DataTableCell hideOnMobile>
-                          {issue.jiraIssueKey ? (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              asChild
-                            >
-                              <a
-                                href={getJiraUrl(undefined, issue.jiraIssueKey)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1"
-                              >
-                                {issue.jiraIssueKey}
-                                <ExternalLink className="h-3 w-3" />
-                              </a>
-                            </Button>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">
-                              No Jira
-                            </span>
-                          )}
-                        </DataTableCell>
-                        <DataTableCell hideOnMobile>
-                          {issue.jiraSyncStatus ? (
-                            <StatusBadge
-                              status={issue.jiraSyncStatus}
-                              variant={statusVariants[issue.jiraSyncStatus].variant}
-                            />
-                          ) : (
-                            <span className="text-xs text-muted-foreground">—</span>
-                          )}
-                        </DataTableCell>
-                        <DataTableCell hideOnMobile>
-                          <span className="text-sm">
-                            {issue.reporter?.displayName || issue.reporter?.email || "Unknown"}
-                          </span>
-                        </DataTableCell>
-                        <DataTableCell className="text-xs text-muted-foreground whitespace-nowrap" hideOnMobile>
-                          {formatDate(issue.createdAt)}
-                        </DataTableCell>
-                        <DataTableCell>
-                          {["open", "assigned"].includes(issue.status) ? (
-                            <div className="flex flex-col gap-1.5">
-                              <Button size="sm" variant="outline" onClick={() => setResolving(issue)} disabled={actionBusy === issue.id}>
-                                Resolve
-                              </Button>
-                              {issue.jiraSyncStatus === "failed" && (
-                                <Button size="sm" variant="ghost" onClick={() => retryJira(issue)} disabled={actionBusy === issue.id}>
-                                  Retry Jira
-                                </Button>
-                              )}
-                            </div>
-                          ) : issue.resolutionNote ? (
-                            <span className="text-xs text-muted-foreground line-clamp-2" title={issue.resolutionNote}>{issue.resolutionNote}</span>
-                          ) : null}
-                        </DataTableCell>
-                      </DataTableRow>
-                    );
-                  })}
-                </DataTableBody>
-              </DataTable>
-
-              {/* Summary Stats */}
-              <div className="flex flex-wrap gap-6 px-4 py-3 bg-muted/30 rounded-lg text-sm">
-                <div className="flex items-center gap-2">
-                  <span className="font-medium text-muted-foreground">Total:</span>
-                  <span className="font-semibold">{stats.total}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="font-medium text-muted-foreground">Open:</span>
-                  <span className="font-semibold">{stats.open}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="font-medium text-muted-foreground">Resolved:</span>
-                  <span className="font-semibold text-emerald-600">{stats.resolved}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="font-medium text-muted-foreground">Failed Sync:</span>
-                  <span className={`font-semibold ${stats.failedSync > 0 ? "text-rose-600" : ""}`}>
-                    {stats.failedSync}
-                  </span>
-                </div>
-              </div>
-            </>
-          )}
         </CardContent>
+
+        {/* Issues table */}
+        {!loading && !error && issues.length > 0 && (
+          <>
+            <DataTable>
+              <DataTableHeader>
+                <tr>
+                  <DataTableHead>Description</DataTableHead>
+                  <DataTableHead hideOnMobile>Release</DataTableHead>
+                  <DataTableHead hideOnMobile>BRD</DataTableHead>
+                  <DataTableHead>Severity</DataTableHead>
+                  <DataTableHead>Status</DataTableHead>
+                  <DataTableHead hideOnMobile>Jira</DataTableHead>
+                  <DataTableHead hideOnMobile>Sync</DataTableHead>
+                  <DataTableHead hideOnMobile>Reported by</DataTableHead>
+                  <DataTableHead hideOnMobile>Created</DataTableHead>
+                  <DataTableHead>
+                    <span className="sr-only">Actions</span>
+                  </DataTableHead>
+                </tr>
+              </DataTableHeader>
+              <DataTableBody>
+                {issues.map((issue) => (
+                  <DataTableRow key={issue.id}>
+                    <DataTableCell className="max-w-xs">
+                      <div className="space-y-1">
+                        <p className="text-sm font-medium leading-snug line-clamp-2">{issue.description}</p>
+                        {issue.checklistItem && (
+                          <p className="text-xs text-muted-foreground line-clamp-1">
+                            Item: {issue.checklistItem.description}
+                          </p>
+                        )}
+                        {/* Mobile-only additional info */}
+                        <div className="flex flex-wrap gap-2 mt-2 sm:hidden">
+                          <span className="text-xs text-muted-foreground">{issue.checklist?.releaseName || "N/A"}</span>
+                          {issue.jiraIssueKey && (
+                            <a
+                              href={getJiraUrl(undefined, issue.jiraIssueKey)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs font-medium text-primary hover:underline underline-offset-2"
+                            >
+                              {issue.jiraIssueKey}
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    </DataTableCell>
+                    <DataTableCell hideOnMobile>
+                      <span className="text-sm">{issue.checklist?.releaseName || "N/A"}</span>
+                    </DataTableCell>
+                    <DataTableCell className="max-w-[150px]" hideOnMobile>
+                      <span className="text-sm truncate block">{issue.brd?.title || "N/A"}</span>
+                    </DataTableCell>
+                    <DataTableCell>
+                      <StatusBadge status={issue.severity} />
+                    </DataTableCell>
+                    <DataTableCell>
+                      <div className="space-y-1">
+                        <StatusBadge status={issue.status} />
+                        {issue.jiraStatus && (
+                          <p className="text-xs text-muted-foreground hidden sm:block">Jira: {issue.jiraStatus}</p>
+                        )}
+                      </div>
+                    </DataTableCell>
+                    <DataTableCell hideOnMobile>
+                      {issue.jiraIssueKey ? (
+                        <a
+                          href={getJiraUrl(undefined, issue.jiraIssueKey)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 whitespace-nowrap text-sm font-medium text-primary hover:underline underline-offset-2"
+                        >
+                          {issue.jiraIssueKey}
+                          <ExternalLink className="h-3 w-3" aria-hidden />
+                          <span className="sr-only">(opens in a new tab)</span>
+                        </a>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">No Jira</span>
+                      )}
+                    </DataTableCell>
+                    <DataTableCell hideOnMobile>
+                      {issue.jiraSyncStatus ? (
+                        <StatusBadge status={issue.jiraSyncStatus === "pending" ? "sync_pending" : issue.jiraSyncStatus} />
+                      ) : (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      )}
+                    </DataTableCell>
+                    <DataTableCell hideOnMobile>
+                      <span className="text-sm">{issue.reporter?.displayName || issue.reporter?.email || "Unknown"}</span>
+                    </DataTableCell>
+                    <DataTableCell className="text-xs text-muted-foreground whitespace-nowrap" hideOnMobile>
+                      {formatDate(issue.createdAt)}
+                    </DataTableCell>
+                    <DataTableCell>
+                      {["open", "assigned"].includes(issue.status) ? (
+                        <div className="flex flex-col gap-1.5">
+                          <Button size="sm" variant="outline" onClick={() => setResolving(issue)} disabled={actionBusy === issue.id}>
+                            Resolve
+                          </Button>
+                          {issue.jiraSyncStatus === "failed" && (
+                            <Button size="sm" variant="ghost" onClick={() => retryJira(issue)} disabled={actionBusy === issue.id}>
+                              Retry Jira
+                            </Button>
+                          )}
+                        </div>
+                      ) : issue.resolutionNote ? (
+                        <span className="text-xs text-muted-foreground line-clamp-2" title={issue.resolutionNote}>
+                          {issue.resolutionNote}
+                        </span>
+                      ) : null}
+                    </DataTableCell>
+                  </DataTableRow>
+                ))}
+              </DataTableBody>
+            </DataTable>
+
+            {/* Summary stats */}
+            <dl className="flex flex-wrap gap-x-6 gap-y-1 border-t bg-muted/30 px-4 py-3 text-sm">
+              <div className="flex items-center gap-1.5">
+                <dt className="text-muted-foreground">Total</dt>
+                <dd className="tabular font-semibold">{stats.total}</dd>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <dt className="text-muted-foreground">Open</dt>
+                <dd className="tabular font-semibold">{stats.open}</dd>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <dt className="text-muted-foreground">Resolved</dt>
+                <dd className={cn("tabular font-semibold", TONE_CLASSES.success.text)}>{stats.resolved}</dd>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <dt className="text-muted-foreground">Failed sync</dt>
+                <dd className={cn("tabular font-semibold", stats.failedSync > 0 && TONE_CLASSES.danger.text)}>
+                  {stats.failedSync}
+                </dd>
+              </div>
+            </dl>
+          </>
+        )}
       </Card>
 
       <Dialog open={Boolean(resolving)} onOpenChange={(o) => !o && setResolving(null)}>
@@ -471,9 +409,9 @@ export function IssuesTab() {
           </DialogHeader>
           {resolving && <p className="text-sm rounded-md bg-muted px-3 py-2">{resolving.description}</p>}
           <div className="space-y-2">
-            <Label>Outcome</Label>
+            <Label htmlFor="resolution-outcome">Outcome</Label>
             <Select value={resolution.status} onValueChange={(v) => setResolution({ ...resolution, status: v as "resolved" | "closed" })}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger id="resolution-outcome" className="w-full"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="resolved">Fixed</SelectItem>
                 <SelectItem value="closed">Closed without a fix</SelectItem>

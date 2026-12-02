@@ -7,7 +7,8 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter }
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Loader2, AlertTriangle } from "lucide-react";
+import { Notice } from "@/components/ui/notice";
+import { Loader2, Check } from "lucide-react";
 
 export function Login() {
   const [email, setEmail] = useState("");
@@ -45,25 +46,25 @@ export function Login() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-muted/30 p-4">
-      <Card className="w-full max-w-md shadow-xl border-muted/50 page-enter">
-        <CardHeader className="space-y-1 text-center pb-6">
-          <div className="flex justify-center mb-4">
-            <div className="h-12 w-12 rounded-lg bg-primary flex items-center justify-center text-primary-foreground font-bold text-xl shadow-lg">
-              U
-            </div>
-          </div>
-          <CardTitle className="text-2xl font-bold tracking-tight">Welcome back</CardTitle>
+    <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4 py-12">
+      <div className="mb-6 flex items-center gap-2.5">
+        <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+          <Check className="size-5" strokeWidth={3} aria-hidden />
+        </span>
+        <span className="text-lg font-semibold tracking-tight text-foreground">UATPilot</span>
+      </div>
+      <Card className="w-full max-w-sm shadow-sm [--card-spacing:--spacing(6)]">
+        <CardHeader className="space-y-1 text-center">
+          <CardTitle className="text-2xl font-semibold tracking-tight">Welcome back</CardTitle>
           <CardDescription>Sign in to your UATPilot account</CardDescription>
         </CardHeader>
         <CardContent>
           {error && (
-            <div className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive flex items-start gap-2 bounce-in">
-              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-              <span>{error}</span>
-            </div>
+            <Notice tone="error" className="mb-4">
+              {error}
+            </Notice>
           )}
-          
+
           <form onSubmit={handleEmailLogin} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
@@ -81,9 +82,9 @@ export function Login() {
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <Label htmlFor="password">Password</Label>
-                <Link 
-                  to="/forgot-password" 
-                  className="text-xs text-primary hover:underline font-medium transition-colors"
+                <Link
+                  to="/forgot-password"
+                  className="text-xs font-medium text-primary hover:underline"
                 >
                   Forgot password?
                 </Link>
@@ -99,30 +100,30 @@ export function Login() {
                 autoComplete="current-password"
               />
             </div>
-            
+
             <Button type="submit" className="w-full" disabled={loading}>
-              {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
               {loading ? "Signing in..." : "Sign in"}
             </Button>
           </form>
 
           <div className="relative my-6">
             <div className="absolute inset-0 flex items-center">
-              <span className="w-full border-t border-muted-foreground/20" />
+              <span className="w-full border-t" />
             </div>
-            <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-card px-2 text-muted-foreground font-medium">Or continue with</span>
+            <div className="relative flex justify-center text-xs">
+              <span className="bg-card px-2 text-muted-foreground">Or continue with</span>
             </div>
           </div>
 
-          <Button 
-            variant="outline" 
-            type="button" 
-            className="w-full" 
-            onClick={handleGoogleLogin} 
+          <Button
+            variant="outline"
+            type="button"
+            className="w-full"
+            onClick={handleGoogleLogin}
             disabled={loading}
           >
-            <svg className="mr-2 h-4 w-4" viewBox="0 0 48 48">
+            <svg className="mr-2 h-4 w-4" viewBox="0 0 48 48" aria-hidden>
               <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
               <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
               <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
@@ -131,9 +132,9 @@ export function Login() {
             Google
           </Button>
         </CardContent>
-        <CardFooter className="flex justify-center border-t p-4 text-sm text-muted-foreground">
+        <CardFooter className="flex justify-center border-t text-sm text-muted-foreground">
           Don't have an account?{" "}
-          <Link to="/signup" className="ml-1 text-primary hover:underline font-medium transition-colors">
+          <Link to="/signup" className="ml-1 font-medium text-primary hover:underline">
             Sign up
           </Link>
         </CardFooter>

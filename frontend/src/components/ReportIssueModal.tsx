@@ -8,6 +8,14 @@ import { useState } from "react";
 import { api } from "../utils/api";
 import { Sparkles, Loader2 } from "lucide-react";
 import { errorMessage } from "@/lib/errors";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Notice } from "@/components/ui/notice";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { TONE_CLASSES } from "@/lib/status";
+import { cn } from "@/lib/utils";
 
 // Must match reportIssueSchema in backend/src/middleware/issueValidation.js
 export const MIN_DESCRIPTION_LENGTH = 10;
@@ -88,216 +96,115 @@ export function ReportIssueModal({
     }
   };
 
-  const getSeverityBadgeClass = (sev: string) => {
-    switch (sev) {
-      case "low":
-        return "badge-default";
-      case "medium":
-        return "badge-info";
-      case "high":
-        return "badge-warning";
-      case "critical":
-        return "badge-error";
-      default:
-        return "badge-default";
-    }
-  };
-
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 600 }}>
-        <div className="modal-header">
-          <h3>Report Issue</h3>
-          <button className="modal-close" onClick={onClose}>
-            ×
-          </button>
-        </div>
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="flex max-h-[90vh] flex-col gap-0 p-0 sm:max-w-xl">
+        <DialogHeader className="border-b px-5 py-4">
+          <DialogTitle>Report issue</DialogTitle>
+          <DialogDescription>Tell the team what went wrong while testing this item.</DialogDescription>
+        </DialogHeader>
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
-          <div className="modal-body">
-            {error && (
-              <div className="alert alert-error" style={{ marginBottom: 16 }}>
-                {error}
-              </div>
-            )}
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
+            {error && <Notice tone="error">{error}</Notice>}
 
-            <div
-              style={{
-                marginBottom: 16,
-                padding: 12,
-                background: "var(--bg)",
-                borderRadius: "var(--radius)",
-              }}
-            >
-              <div
-                style={{
-                  fontSize: 12,
-                  color: "var(--text-secondary)",
-                  marginBottom: 4,
-                }}
-              >
-                Checklist Item
-              </div>
-              <div style={{ fontSize: 14 }}>{checklistItemDescription}</div>
+            <div className="rounded-lg bg-muted/60 px-3 py-2.5">
+              <p className="text-xs text-muted-foreground">Checklist item</p>
+              <p className="mt-0.5 text-sm text-foreground">{checklistItemDescription}</p>
             </div>
 
-            <div className="form-group">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                <label className="form-label" style={{ marginBottom: 0 }}>Issue Description *</label>
-                <button
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="issue-description">Issue description</Label>
+                <Button
                   type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={handleEnhance}
                   disabled={isEnhancing || !description.trim() || isSubmitting}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    padding: '4px 12px',
-                    fontSize: 12,
-                    fontWeight: 500,
-                    borderRadius: 'var(--radius)',
-                    background: 'var(--primary-bg)',
-                    color: 'var(--primary)',
-                    border: '1px solid var(--primary)',
-                    cursor: (isEnhancing || !description.trim() || isSubmitting) ? 'not-allowed' : 'pointer',
-                    opacity: (isEnhancing || !description.trim() || isSubmitting) ? 0.6 : 1,
-                    transition: 'all 0.2s',
-                  }}
+                  className="text-primary"
                 >
-                  {isEnhancing ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
-                  {isEnhancing ? "Enhancing..." : "Enhance with AI"}
-                </button>
+                  {isEnhancing ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <Sparkles className="h-3.5 w-3.5" aria-hidden />}
+                  {isEnhancing ? "Enhancing…" : "Enhance with AI"}
+                </Button>
               </div>
-              <textarea
+              <Textarea
                 id="issue-description"
-                className="form-input"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 rows={5}
-                placeholder="Describe the issue you encountered during testing..."
+                placeholder="Describe the issue you encountered during testing…"
                 required
+                aria-required="true"
                 aria-label="Issue description"
                 aria-describedby="issue-description-hint"
                 disabled={isSubmitting}
               />
-              <small
-                id="issue-description-hint"
-                style={{
-                  color: "var(--text-secondary)",
-                  display: "flex",
-                  justifyContent: "space-between",
-                  gap: 12,
-                  marginTop: 4,
-                }}
-              >
+              <p id="issue-description-hint" className="flex justify-between gap-3 text-xs text-muted-foreground">
                 <span>
                   Provide clear details about what went wrong and how to reproduce it (at least{" "}
                   {MIN_DESCRIPTION_LENGTH} characters).
                 </span>
                 <span
                   aria-live="polite"
-                  style={{
-                    whiteSpace: "nowrap",
-                    color: trimmedLength > 0 && !isLongEnough ? "var(--error, #dc2626)" : undefined,
-                  }}
+                  className={cn("tabular whitespace-nowrap", trimmedLength > 0 && !isLongEnough && TONE_CLASSES.danger.text)}
                 >
                   {isLongEnough
                     ? `${trimmedLength} characters`
                     : `${MIN_DESCRIPTION_LENGTH - trimmedLength} more needed`}
                 </span>
-              </small>
+              </p>
             </div>
 
-            <div className="form-group">
-              <label className="form-label">Severity *</label>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <fieldset className="space-y-2">
+              <legend className="mb-2 text-sm font-medium">Severity</legend>
+              <div className="flex flex-wrap gap-2">
                 {(["low", "medium", "high", "critical"] as const).map((sev) => (
                   <label
                     key={sev}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 8,
-                      padding: "8px 12px",
-                      border: "1px solid var(--border)",
-                      borderRadius: "var(--radius)",
-                      cursor: "pointer",
-                      background:
-                        severity === sev
-                          ? "var(--primary-bg)"
-                          : "var(--bg)",
-                      borderColor:
-                        severity === sev
-                          ? "var(--primary)"
-                          : "var(--border)",
-                    }}
+                    className={cn(
+                      "flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 transition-colors duration-150 has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+                      severity === sev ? "border-primary bg-accent" : "hover:bg-muted/50"
+                    )}
                   >
                     <input
                       type="radio"
                       name="severity"
                       value={sev}
                       checked={severity === sev}
-                      onChange={(e) =>
-                        setSeverity(
-                          e.target.value as "low" | "medium" | "high" | "critical"
-                        )
-                      }
+                      onChange={(e) => setSeverity(e.target.value as "low" | "medium" | "high" | "critical")}
                       disabled={isSubmitting}
+                      className="accent-primary"
                     />
-                    <span className={`badge ${getSeverityBadgeClass(sev)}`}>
-                      {sev.charAt(0).toUpperCase() + sev.slice(1)}
-                    </span>
+                    <StatusBadge status={sev} />
                   </label>
                 ))}
               </div>
-              <small
-                style={{
-                  color: "var(--text-secondary)",
-                  display: "block",
-                  marginTop: 8,
-                }}
-              >
-                <strong>Low:</strong> Minor cosmetic issue • <strong>Medium:</strong>{" "}
-                Affects functionality but has workaround • <strong>High:</strong> Major
-                feature broken • <strong>Critical:</strong> Blocking issue, cannot
-                proceed
-              </small>
-            </div>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                <span className="font-medium text-foreground">Low:</span> Minor cosmetic issue •{" "}
+                <span className="font-medium text-foreground">Medium:</span> Affects functionality but has workaround •{" "}
+                <span className="font-medium text-foreground">High:</span> Major feature broken •{" "}
+                <span className="font-medium text-foreground">Critical:</span> Blocking issue, cannot proceed
+              </p>
+            </fieldset>
 
-            <div
-              style={{
-                padding: 12,
-                background: "var(--info-bg)",
-                border: "1px solid var(--info)",
-                borderRadius: "var(--radius)",
-                fontSize: 13,
-              }}
-            >
-              <strong>📋 Note:</strong> This issue will be automatically created in Jira
-              and tracked for resolution. The checklist item status will be set to
-              "issue_raised" until all issues are resolved.
-            </div>
+            <Notice tone="info">
+              This issue will be automatically created in Jira and tracked for resolution. The checklist item status
+              will be set to “Issue raised” until all issues are resolved.
+            </Notice>
           </div>
 
-          <div className="modal-footer">
-            <button
-              type="button"
-              className="btn btn-outline"
-              onClick={onClose}
-              disabled={isSubmitting}
-            >
+          <DialogFooter className="mx-0 mb-0 px-5 py-3">
+            <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
               Cancel
-            </button>
-            <button
-              type="submit"
-              className="btn btn-error"
-              disabled={isSubmitting || !isLongEnough}
-            >
-              {isSubmitting ? "Reporting..." : "Report Issue"}
-            </button>
-          </div>
+            </Button>
+            <Button type="submit" disabled={isSubmitting || !isLongEnough}>
+              {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+              {isSubmitting ? "Reporting…" : "Report issue"}
+            </Button>
+          </DialogFooter>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
