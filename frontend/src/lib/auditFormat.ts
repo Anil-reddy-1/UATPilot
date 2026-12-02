@@ -251,6 +251,15 @@ const FORMATTERS: Record<string, Formatter> = {
       notes,
     };
   },
+  "message.sent": (log, m) => {
+    const ids = Array.isArray(m.recipient_ids) ? m.recipient_ids : [];
+    const names = ids.map((id) => person(log, id));
+    return {
+      tone: m.failed ? "alert" : "add",
+      sentence: ["emailed ", s(names.length <= 3 ? names.join(", ") || plural(m.recipient_count, "person") : plural(names.length, "person")), ": ", s(String(m.subject ?? ""))],
+      notes: m.failed ? [{ label: "Failed", value: `${m.failed} of ${m.recipient_count} not delivered` }] : [],
+    };
+  },
   "checklist_item.evidence_uploaded": (log, m) => ({
     tone: "add",
     sentence: [m.replaced ? "replaced the screenshot on " : "attached a screenshot to ", s(thing(log))],

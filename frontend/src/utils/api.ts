@@ -90,6 +90,14 @@ export const api = {
     }),
 
   // Notification endpoints
+  // User-to-user email
+  getMessageRecipients: () => fetchWithAuth("/api/v1/messages/recipients"),
+  getSentMessages: () => fetchWithAuth("/api/v1/messages/sent"),
+  sendMessage: (recipientIds: string[], subject: string, body: string) =>
+    fetchWithAuth("/api/v1/messages", {
+      method: "POST",
+      body: JSON.stringify({ recipient_ids: recipientIds, subject, body }),
+    }),
   getNotifications: (params?: { limit?: number; offset?: number }) => 
     fetchWithAuth(`/api/v1/notifications${queryString(params)}`, { method: "GET" }),
   markNotificationRead: (id: string) => 

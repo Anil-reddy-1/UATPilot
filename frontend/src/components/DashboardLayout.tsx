@@ -39,6 +39,7 @@ import {
   Bell,
   FolderKanban,
   Check,
+  Mail,
 } from "lucide-react";
 import { ProjectFilterProvider, useProjectFilter } from "@/context/ProjectFilterContext";
 import { ProjectChip } from "@/components/ui/project-chip";
@@ -54,6 +55,7 @@ const navByRole: Record<string, NavItem[]> = {
   business_user: [
     { label: "My tasks",      icon: ClipboardList,   href: "/dashboard/business-user" },
     { label: "Projects",      icon: FolderKanban,    href: "/projects", match: ["/projects/"] },
+    { label: "Email",         icon: Mail,            href: "/messages" },
     { label: "Notifications", icon: Bell,            href: "/notifications", match: ["/dashboard/business-user/notifications"] },
   ],
   pm_ba: [
@@ -62,12 +64,14 @@ const navByRole: Record<string, NavItem[]> = {
     { label: "Checklists",    icon: ClipboardList,   href: "/dashboard/pm-ba/checklists", match: ["/checklist/"] },
     { label: "Progress",      icon: BarChart3,       href: "/dashboard/pm-ba/progress" },
     { label: "Sign-offs",     icon: CheckSquare,     href: "/dashboard/pm-ba/signoffs", match: ["/dashboard/pm-ba/signoff/"] },
+    { label: "Email",         icon: Mail,            href: "/messages" },
     { label: "Notifications", icon: Bell,            href: "/notifications" },
   ],
   business_owner: [
     { label: "Dashboard",     icon: LayoutDashboard, href: "/dashboard/business-owner" },
     { label: "Projects",      icon: FolderKanban,    href: "/projects", match: ["/projects/"] },
     { label: "Sign-offs",     icon: CheckSquare,     href: "/dashboard/business-owner/signoffs", match: ["/dashboard/business-owner/signoff/"] },
+    { label: "Email",         icon: Mail,            href: "/messages" },
     { label: "Notifications", icon: Bell,            href: "/notifications" },
   ],
   admin: [
@@ -76,6 +80,7 @@ const navByRole: Record<string, NavItem[]> = {
     { label: "User management",   icon: Users,           href: "/dashboard/admin/users" },
     { label: "Audit log",         icon: ScrollText,      href: "/dashboard/admin/audit-log" },
     { label: "Integrations",      icon: Plug,            href: "/dashboard/admin/integrations" },
+    { label: "Email",         icon: Mail,            href: "/messages" },
     { label: "Notifications",     icon: Bell,            href: "/notifications" },
   ],
 };

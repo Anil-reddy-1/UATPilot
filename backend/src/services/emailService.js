@@ -35,7 +35,7 @@ function sleep(ms) {
  * Build the Brevo /v3/smtp/email payload.
  * Uses BREVO templateId + params when configured; otherwise sends htmlContent + subject.
  */
-function buildBrevoPayload({ to, toName, subject, htmlContent, templateId, params }) {
+function buildBrevoPayload({ to, toName, subject, htmlContent, templateId, params, replyTo }) {
   const payload = {
     sender: brevoConfig.getSender(),
     to: [
@@ -45,6 +45,10 @@ function buildBrevoPayload({ to, toName, subject, htmlContent, templateId, param
       },
     ],
   };
+
+  if (replyTo && isValidEmail(replyTo.email)) {
+    payload.replyTo = { email: replyTo.email.trim(), name: replyTo.name || replyTo.email.trim() };
+  }
 
   if (templateId) {
     payload.templateId = Number(templateId);
@@ -101,6 +105,8 @@ async function sendTemplatedEmail({
   toName,
   data,
   initialRetryCount = 0,
+  replyTo = null,
+  queueOnFailure = true,
 }) {
   if (!isValidEmail(to)) {
     const errMsg = `Invalid recipient email address: ${to}`;
@@ -138,6 +144,7 @@ async function sendTemplatedEmail({
     htmlContent: built.htmlContent,
     templateId: built.templateId,
     params: built.params,
+    replyTo,
   });
 
   const maxAttempts = Math.max(1, config.brevo?.maxRetries || 3);
@@ -195,7 +202,7 @@ async function sendTemplatedEmail({
   }
 
   // Record failure — never mark as sent
-  const queued = await enqueueEmailRetry({
+  const queued = queueOnFailure && await enqueueEmailRetry({
     notificationId,
     type,
     to,

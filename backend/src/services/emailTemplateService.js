@@ -20,6 +20,7 @@ const EMAIL_TYPES = {
   SIGNOFF_DECISION: 'signoff_decision',
   SIGNOFF_CANCELLED: 'signoff_cancelled',
   CHECKLIST_ITEM_UPDATED: 'checklist_item_updated',
+  DIRECT_MESSAGE: 'direct_message',
 };
 
 const CATEGORY_THEMES = {
@@ -770,6 +771,30 @@ function buildEmail(type, data) {
         templateId: getConfiguredTemplateId('checklistItemUpdated'),
         params,
         summaryMessage: `${data.editorName || 'Your PM'} updated "${data.checklistItemTitle}" (${changes.map((c) => c.field).join(', ')}).${data.revertedToPending ? ' Please retest.' : ''}`,
+      };
+    }
+
+    // Z. Direct message from one UATPilot user to another
+    case EMAIL_TYPES.DIRECT_MESSAGE: {
+      const senderLabel = data.senderRole ? `${data.senderName} (${data.senderRole})` : data.senderName;
+      const bodyHtml = `<div style="margin:16px 0; padding:16px 20px; background:#f9fafb; border-radius:6px; color:#111827; font-size:15px; line-height:1.6;">${escapeHtml(data.body).replace(/\r?\n/g, '<br>')}</div>`;
+      const htmlContent = renderLayout({
+        themeKey: 'normal',
+        headerSubtitle: 'Message from a UATPilot user',
+        heading: data.subject,
+        greetingName: data.recipientName,
+        introHtml: `<p style="margin:0 0 12px 0;"><strong>${escapeHtml(senderLabel)}</strong> sent you a message through UATPilot.</p>`,
+        bodyHtml,
+        ctaText: 'Open UATPilot',
+        ctaUrl: clientUrl,
+        footerNote: `Reply to this email to answer ${data.senderName} directly.`,
+      });
+      return {
+        subject: data.subject,
+        htmlContent,
+        templateId: null,
+        params: {},
+        summaryMessage: `${data.senderName}: ${data.subject}`,
       };
     }
 

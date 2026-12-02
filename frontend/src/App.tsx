@@ -9,6 +9,7 @@ import { ForgotPassword } from "./pages/ForgotPassword";
 import { Unauthorized } from "./pages/Unauthorized";
 import { BusinessUserDashboard } from "./pages/business-user/Dashboard";
 import { Notifications } from "./pages/business-user/Notifications";
+import { Messages } from "./pages/Messages";
 import { PmBaDashboard } from "./pages/pm-ba/Dashboard";
 import { ChecklistReview } from "./pages/pm-ba/ChecklistReview";
 import { SignoffReview as PmBaSignoffReview } from "./pages/pm-ba/SignoffReview";
@@ -70,6 +71,7 @@ function App() {
             <Route path="/projects" element={<ProjectsList />} />
             <Route path="/projects/:id" element={<ProjectDetail />} />
             <Route path="/notifications" element={<Notifications />} />
+            <Route path="/messages" element={<Messages />} />
 
             {/* Role dashboards. Allowed roles mirror the backend's: a page is only open to a role
                 whose API calls will succeed. Wrong-role visits are resolved in lib/access.ts. */}

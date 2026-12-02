@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { Loader2, UserPlus, Users } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Loader2, Mail, UserPlus, Users } from "lucide-react";
 import { api } from "@/utils/api";
+import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -38,6 +40,7 @@ const initials = (m: { displayName: string | null; email: string }) =>
  * someone unassigns their open items in this project.
  */
 export function ProjectMembersPanel({ projectId, canManage }: { projectId: string; canManage: boolean }) {
+  const { profile } = useAuth();
   const [members, setMembers] = useState<ProjectMember[]>([]);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [loading, setLoading] = useState(true);
@@ -166,6 +169,13 @@ export function ProjectMembersPanel({ projectId, canManage }: { projectId: strin
                   <p className="text-xs text-muted-foreground truncate">{m.email}</p>
                 </div>
                 <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", roleStyle[m.role]?.pill ?? "bg-muted text-muted-foreground")}>{roleName[m.role] ?? m.role}</span>
+                {m.id !== profile?.id && (
+                  <Button asChild size="icon-sm" variant="ghost">
+                    <Link to={`/messages?to=${m.id}`} aria-label={`Email ${label}`} title={`Email ${label}`}>
+                      <Mail aria-hidden />
+                    </Link>
+                  </Button>
+                )}
                 {canManage &&
                   (confirming ? (
                     <div className="flex items-center gap-1.5">

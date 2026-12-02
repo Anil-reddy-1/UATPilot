@@ -1,8 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render as rtlRender, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import { ProjectMembersPanel } from "../components/ProjectMembersPanel";
 import { api } from "../utils/api";
+
+// The panel links each member to the email composer, so it needs a router and the signed-in user.
+vi.mock("../context/AuthContext", () => ({ useAuth: () => ({ profile: { id: "me" } }) }));
+const render = (ui: React.ReactElement) => rtlRender(<MemoryRouter>{ui}</MemoryRouter>);
 
 vi.mock("../utils/api", () => ({
   api: {
@@ -31,6 +36,7 @@ describe("ProjectMembersPanel", () => {
     expect(screen.getByText("Olive Owner")).toBeInTheDocument();
     expect(screen.getByText("Tester")).toBeInTheDocument();
     expect(screen.getByText("Business owner")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Email Tess Tester" })).toHaveAttribute("href", "/messages?to=u1");
   });
 
   it("hides add and remove controls for people who can't manage the project", async () => {

@@ -163,7 +163,14 @@ const chatWriteLimiter = createUserRateLimiter(
   "chat message",
 );
 
+/**
+ * User-to-user email: 30 messages per hour per user, so the feature can't be
+ * used to spam colleagues or burn the Brevo sending quota.
+ */
+const directMessageLimiter = createUserRateLimiter(60 * 60 * 1000, 30, "email");
+
 module.exports = {
+  directMessageLimiter,
   chatReadLimiter,
   chatWriteLimiter,
   jiraWebhookLimiter,

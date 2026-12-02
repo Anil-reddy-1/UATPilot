@@ -54,6 +54,7 @@ app.use("/api/v1", signoffRoutes);
 app.use("/api/v1/audit-logs", auditLogRoutes);
 app.use("/api/v1/stats", statsRoutes);
 app.use("/api/v1/notifications", notificationRoutes);
+app.use("/api/v1/messages", require("./routes/message.routes.js"));
 app.use("/api/v1/projects", projectRoutes);
 app.use("/api/v1", checklistGroupRoutes);
 
