@@ -6,6 +6,12 @@
 const express = require('express');
 const checklistController = require('../controller/checklistController');
 const { authenticate, requireRole } = require('../middleware/auth');
+const { imageUpload, handleMulterError } = require('../middleware/upload');
+const projectAccess = require('../services/projectAccess');
+
+// Check project access before accepting a file, so outsiders never get one stored.
+const requireItemAccess = (req, res, next) =>
+  projectAccess.assertAccessVia('projectIdForItem', req.params.id, req.user).then(() => next(), next);
 const {
   validateUpdateChecklist,
   validateUpdateChecklistItem,
@@ -115,6 +121,31 @@ router.patch(
   requireRole('business_user', 'pm_ba', 'admin'),
   validateUpdateChecklistItemStatus,
   checklistController.updateChecklistItemStatus
+);
+
+/**
+ * POST /api/v1/checklist-items/:id/evidence
+ * Attach a screenshot (PNG/JPG/WebP/GIF, up to 5MB) as test evidence.
+ * Role: business_user (own items only), pm_ba, admin
+ */
+router.post(
+  '/checklist-items/:id/evidence',
+  authenticate,
+  requireRole('business_user', 'pm_ba', 'admin'),
+  requireItemAccess,
+  imageUpload.single('file'),
+  handleMulterError,
+  checklistController.uploadChecklistItemEvidence
+);
+
+/**
+ * GET /api/v1/checklist-items/:id/evidence
+ * View a test's screenshot. Any member of the project.
+ */
+router.get(
+  '/checklist-items/:id/evidence',
+  authenticate,
+  checklistController.getChecklistItemEvidence
 );
 
 /**

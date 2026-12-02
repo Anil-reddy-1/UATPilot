@@ -42,6 +42,7 @@ function mapChecklistItemRow(row) {
     status: row.status,
     comment: row.comment,
     evidenceUrl: row.evidence_url,
+    hasEvidenceImage: Boolean(row.evidence_path),
     dueAt: row.due_at,
     completedAt: row.completed_at,
     remindedAt: row.reminded_at,
@@ -246,6 +247,30 @@ async function updateChecklistItem(id, updateFields) {
 /**
  * Delete checklist item
  */
+/**
+ * Point an item at a new screenshot. Returns the updated item and the
+ * filename it replaced (so the caller can delete the old file).
+ */
+async function setChecklistItemEvidencePath(id, evidencePath) {
+  const result = await pool.query(
+    `UPDATE checklist_items ci
+     SET evidence_path = $2, updated_at = CURRENT_TIMESTAMP
+     FROM checklist_items prev
+     WHERE ci.id = prev.id AND ci.id = $1
+     RETURNING ci.*, prev.evidence_path AS previous_evidence_path`,
+    [id, evidencePath]
+  );
+  const row = result.rows[0];
+  if (!row) return { item: null, previousPath: null };
+  return { item: mapChecklistItemRow(row), previousPath: row.previous_evidence_path };
+}
+
+/** Stored screenshot filename for an item, or null. */
+async function findChecklistItemEvidencePath(id) {
+  const result = await pool.query('SELECT evidence_path FROM checklist_items WHERE id = $1', [id]);
+  return result.rows[0] ? result.rows[0].evidence_path : null;
+}
+
 async function deleteChecklistItem(id) {
   const query = "DELETE FROM checklist_items WHERE id = $1 RETURNING *;";
   const result = await pool.query(query, [id]);
@@ -401,6 +426,8 @@ async function findMyChecklistItems(userId, filters = {}, scope = null) {
 }
 
 module.exports = {
+  setChecklistItemEvidencePath,
+  findChecklistItemEvidencePath,
   createChecklist,
   createChecklistItem,
   findChecklistById,
@@ -527,4 +554,6 @@ module.exports = {
   findMyChecklistItems,
   findAllChecklists,
   countChecklists,
+  setChecklistItemEvidencePath,
+  findChecklistItemEvidencePath,
 };

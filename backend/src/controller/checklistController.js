@@ -283,7 +283,40 @@ async function addChecklistItem(req, res, next) {
   }
 }
 
+/**
+ * POST /api/v1/checklist-items/:id/evidence  (multipart, field "file")
+ * Attach a screenshot as test evidence.
+ * Role: business_user (own items only), pm_ba, admin
+ */
+async function uploadChecklistItemEvidence(req, res, next) {
+  try {
+    const item = await checklistService.uploadChecklistItemEvidence(req.params.id, req.file, req.user);
+    return response.success(res, { data: item, message: "Screenshot attached" });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+/**
+ * GET /api/v1/checklist-items/:id/evidence
+ * Stream a test's screenshot to project members.
+ */
+async function getChecklistItemEvidence(req, res, next) {
+  try {
+    await access.assertAccessVia("projectIdForItem", req.params.id, req.user);
+    const { fullPath, contentType } = await checklistService.getChecklistItemEvidence(req.params.id);
+    res.set("Content-Type", contentType);
+    res.set("Cache-Control", "private, max-age=300");
+    res.set("X-Content-Type-Options", "nosniff");
+    return res.sendFile(fullPath);
+  } catch (error) {
+    return next(error);
+  }
+}
+
 module.exports = {
+  uploadChecklistItemEvidence,
+  getChecklistItemEvidence,
   addChecklistItem,
   generateChecklist,
   getChecklist,

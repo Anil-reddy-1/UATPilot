@@ -13,7 +13,10 @@ const {
   BadRequestError,
   ServiceUnavailableError,
   ConflictError,
+  ForbiddenError,
 } = require("../utils/error");
+const fileStorageService = require("./fileStorageService");
+const fsp = require("fs/promises");
 const logger = require("../utils/logger");
 const checklistLock = require("./checklistLock");
 const projectAccess = require("./projectAccess");
@@ -851,7 +854,72 @@ async function getAllChecklists({ page = 1, limit = 20, filters = {}, user = nul
   };
 }
 
+/**
+ * Attach a screenshot to a checklist item as test evidence, replacing any
+ * previous one. Testers may only attach to tests assigned to them.
+ * The temp file is always consumed (stored or deleted).
+ *
+ * @param {string} itemId
+ * @param {{ path: string, originalname: string }} file - multer temp file
+ * @param {Object} user
+ */
+async function uploadChecklistItemEvidence(itemId, file, user) {
+  const discard = () => (file ? fsp.unlink(file.path).catch(() => {}) : Promise.resolve());
+  try {
+    if (!file) throw new BadRequestError('Attach a screenshot in the "file" field');
+
+    const item = await checklistModel.findChecklistItemById(itemId);
+    if (!item) throw new NotFoundError(`Checklist item with ID '${itemId}' not found`, "ChecklistItem");
+
+    if (user.role === "business_user" && item.assignedTo !== user.id) {
+      throw new ForbiddenError("You can only attach screenshots to tests assigned to you");
+    }
+
+    const parent = await checklistModel.findChecklistById(item.checklistId);
+    if (parent && parent.status === "archived") throw new ConflictError("Checklist is signed off");
+
+    const kind = await fileStorageService.detectImageType(file.path);
+    if (!kind) throw new BadRequestError("That file isn't a PNG, JPG, WebP or GIF image");
+
+    const stored = await fileStorageService.saveEvidenceFile(file.path, kind.ext);
+    const { item: updated, previousPath } = await checklistModel.setChecklistItemEvidencePath(itemId, stored);
+    if (previousPath) await fileStorageService.deleteEvidenceFile(previousPath);
+
+    await auditLogModel.createAuditLog({
+      actorId: user.id,
+      action: "checklist_item.evidence_uploaded",
+      entityType: "checklist_item",
+      entityId: itemId,
+      metadata: {
+        checklist_id: item.checklistId,
+        file_type: kind.type,
+        replaced: Boolean(previousPath),
+      },
+    });
+
+    return updated;
+  } catch (error) {
+    await discard();
+    throw error;
+  }
+}
+
+/** Absolute path + content type of an item's screenshot, or NotFound. */
+async function getChecklistItemEvidence(itemId) {
+  const name = await checklistModel.findChecklistItemEvidencePath(itemId);
+  const fullPath = name && fileStorageService.evidenceFilePath(name);
+  if (!fullPath) throw new NotFoundError("This test has no screenshot", "Evidence");
+  try {
+    await fsp.access(fullPath);
+  } catch {
+    throw new NotFoundError("The screenshot file is missing", "Evidence");
+  }
+  return { fullPath, contentType: fileStorageService.evidenceContentType(name) };
+}
+
 module.exports = {
+  uploadChecklistItemEvidence,
+  getChecklistItemEvidence,
   addChecklistItem,
   generateChecklistFromBrd,
   getChecklistWithItems,

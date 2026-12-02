@@ -38,7 +38,7 @@ COPY --chown=nodejs:nodejs package*.json ./
 COPY --chown=nodejs:nodejs . .
 
 # Create directories for uploads and logs
-RUN mkdir -p uploads/brds uploads/temp logs && \
+RUN mkdir -p uploads/brds uploads/temp uploads/evidence logs && \
     chown -R nodejs:nodejs uploads logs
 
 # Switch to non-root user

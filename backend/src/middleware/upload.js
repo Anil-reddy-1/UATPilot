@@ -81,13 +81,40 @@ const upload = multer({
 });
 
 /**
+ * Screenshot evidence for checklist items: images only, up to 5MB.
+ * The file's real type is checked again from its bytes in the service layer.
+ */
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+const IMAGE_EXTENSIONS = [".png", ".jpg", ".jpeg", ".webp", ".gif"];
+
+const imageUpload = multer({
+  storage,
+  fileFilter: (req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    if (!IMAGE_EXTENSIONS.includes(ext)) {
+      return cb(
+        new BadRequestError(
+          `Screenshots must be PNG, JPG, WebP or GIF images. Got: ${ext || "unknown"}`,
+        ),
+        false,
+      );
+    }
+    req.uploadLimitMb = MAX_IMAGE_SIZE / (1024 * 1024);
+    cb(null, true);
+  },
+  limits: { fileSize: MAX_IMAGE_SIZE, files: 1 },
+});
+
+/**
  * Error handler for multer errors
  */
 function handleMulterError(err, req, res, next) {
   if (err instanceof multer.MulterError) {
     if (err.code === "LIMIT_FILE_SIZE") {
       return next(
-        new BadRequestError(`File size exceeds maximum allowed size of 10MB`),
+        new BadRequestError(
+          `File size exceeds maximum allowed size of ${req.uploadLimitMb || 10}MB`,
+        ),
       );
     }
     if (err.code === "LIMIT_FILE_COUNT") {
@@ -109,5 +136,6 @@ function handleMulterError(err, req, res, next) {
 
 module.exports = {
   upload,
+  imageUpload,
   handleMulterError,
 };
