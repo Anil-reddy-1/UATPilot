@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, FileText, FolderInput, Loader2, Sparkles, Trash2, Upload, Users, Settings2, ClipboardList } from "lucide-react";
+import { ArrowLeft, FileText, FolderInput, Loader2, Sparkles, Trash2, Upload, Users, Settings2, ClipboardList, MessagesSquare } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useProjectFilter } from "@/context/ProjectFilterContext";
 import { api } from "@/utils/api";
@@ -16,6 +16,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Notice } from "@/components/ui/notice";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { ProjectMembersPanel } from "@/components/ProjectMembersPanel";
+import { ProjectChatPanel } from "@/components/ProjectChatPanel";
 import { BrdUploadForm } from "@/components/BrdUploadForm";
 import { MoveBrdDialog } from "@/components/MoveBrdDialog";
 import { isUnassignedProject, type ProjectBrd, type ProjectDetail as ProjectDetailType } from "@/types/project";
@@ -202,6 +203,7 @@ export function ProjectDetail() {
       <Tabs defaultValue="brds" className="space-y-4">
         <TabsList>
           <TabsTrigger value="brds" className="gap-2"><FileText className="h-3.5 w-3.5" /> BRDs ({brdCount})</TabsTrigger>
+          <TabsTrigger value="chat" className="gap-2"><MessagesSquare className="h-3.5 w-3.5" /> Chat</TabsTrigger>
           <TabsTrigger value="members" className="gap-2"><Users className="h-3.5 w-3.5" /> Members</TabsTrigger>
           {project.canManage && (
             <TabsTrigger value="settings" className="gap-2"><Settings2 className="h-3.5 w-3.5" /> Settings</TabsTrigger>
@@ -277,6 +279,10 @@ export function ProjectDetail() {
               </section>
             ))
           )}
+        </TabsContent>
+
+        <TabsContent value="chat">
+          <ProjectChatPanel key={project.id} projectId={project.id} pmId={project.pmId} canManage={project.canManage} />
         </TabsContent>
 
         <TabsContent value="members">

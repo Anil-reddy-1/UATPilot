@@ -147,7 +147,25 @@ const jiraWebhookLimiter = rateLimit({
   message: { error: { code: "RATE_LIMIT_EXCEEDED", message: "Too many webhook deliveries" } },
 });
 
+/**
+ * Project chat. Mounted ahead of the general per-IP limiter: the chat tab polls
+ * every few seconds, which would otherwise eat the shared 300/15min budget.
+ * Keyed per user (authenticate runs first).
+ */
+const chatReadLimiter = createUserRateLimiter(
+  15 * 60 * 1000,
+  900, // ~1 req/s sustained: a couple of open tabs polling every 4s
+  "chat",
+);
+const chatWriteLimiter = createUserRateLimiter(
+  60 * 1000,
+  30, // 30 messages/deletes per minute per user
+  "chat message",
+);
+
 module.exports = {
+  chatReadLimiter,
+  chatWriteLimiter,
   jiraWebhookLimiter,
   generalApiLimiter,
   geminiEndpointLimiter,

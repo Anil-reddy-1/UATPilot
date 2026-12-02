@@ -45,3 +45,20 @@ export const isUnassignedProject = (p: { name: string }) => p.name.startsWith("U
 
 export const completionPercent = (p: ProjectSummary) =>
   p.itemCount ? Math.round(((p.completedItemCount ?? 0) / p.itemCount) * 100) : 0;
+
+export interface ChatMessage {
+  id: string;
+  projectId: string;
+  body: string | null;
+  deleted: boolean;
+  author: { id: string; displayName: string | null; email: string; role: Role } | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ChatPage {
+  messages: ChatMessage[];
+  serverTime: string;
+  hasMore?: boolean;
+  reset?: boolean;
+}

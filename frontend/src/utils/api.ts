@@ -99,6 +99,18 @@ export const api = {
     fetchWithAuth(`/api/v1/projects/${id}/members`, { method: "POST", body: JSON.stringify({ userIds }) }),
   removeProjectMember: (id: string, userId: string) =>
     fetchWithAuth(`/api/v1/projects/${id}/members/${userId}`, { method: "DELETE" }),
+  getProjectMessages: (id: string, params: { before?: string; after?: string; limit?: number } = {}) => {
+    const q = new URLSearchParams();
+    if (params.before) q.set("before", params.before);
+    if (params.after) q.set("after", params.after);
+    if (params.limit) q.set("limit", String(params.limit));
+    const qs = q.toString();
+    return fetchWithAuth(`/api/v1/projects/${id}/messages${qs ? `?${qs}` : ""}`);
+  },
+  postProjectMessage: (id: string, body: string) =>
+    fetchWithAuth(`/api/v1/projects/${id}/messages`, { method: "POST", body: JSON.stringify({ body }) }),
+  deleteProjectMessage: (id: string, messageId: string) =>
+    fetchWithAuth(`/api/v1/projects/${id}/messages/${messageId}`, { method: "DELETE" }),
   moveBrd: (brdId: string, projectId: string) =>
     fetchWithAuth(`/api/v1/brds/${brdId}/project`, { method: "PATCH", body: JSON.stringify({ project_id: projectId }) }),
 
