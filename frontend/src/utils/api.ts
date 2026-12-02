@@ -109,6 +109,9 @@ export const api = {
   },
   postProjectMessage: (id: string, body: string) =>
     fetchWithAuth(`/api/v1/projects/${id}/messages`, { method: "POST", body: JSON.stringify({ body }) }),
+  markProjectChatRead: (id: string) =>
+    fetchWithAuth(`/api/v1/projects/${id}/messages/read`, { method: "POST" }),
+  getChatUnread: () => fetchWithAuth("/api/v1/chat/unread"),
   deleteProjectMessage: (id: string, messageId: string) =>
     fetchWithAuth(`/api/v1/projects/${id}/messages/${messageId}`, { method: "DELETE" }),
   moveBrd: (brdId: string, projectId: string) =>

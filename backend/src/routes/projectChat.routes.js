@@ -22,6 +22,15 @@ const validatePostMessage = validate(Joi.object({
 
 router.get('/', authenticate, requireRole(...VALID_ROLES), chatReadLimiter, chatController.listMessages);
 router.post('/', authenticate, requireRole(...VALID_ROLES), chatWriteLimiter, validatePostMessage, chatController.postMessage);
+router.post('/read', authenticate, requireRole(...VALID_ROLES), chatReadLimiter, chatController.markRead);
 router.delete('/:messageId', authenticate, requireRole(...VALID_ROLES), chatWriteLimiter, chatController.deleteMessage);
 
+/**
+ * GET /api/v1/chat/unread — unread message counts across the user's projects.
+ * Polled by the app shell for badges.
+ */
+const unreadRouter = express.Router();
+unreadRouter.get('/', authenticate, requireRole(...VALID_ROLES), chatReadLimiter, chatController.unreadCounts);
+
 module.exports = router;
+module.exports.unreadRouter = unreadRouter;

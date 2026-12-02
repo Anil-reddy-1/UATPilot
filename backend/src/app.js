@@ -38,7 +38,9 @@ app.use(requestLogger);
 app.use("/api/v1/webhooks", require("./routes/webhook.routes.js"));
 
 // Project chat polls frequently: per-user limits instead of the per-IP one
-app.use("/api/v1/projects/:id/messages", require("./routes/projectChat.routes.js"));
+const projectChatRoutes = require("./routes/projectChat.routes.js");
+app.use("/api/v1/projects/:id/messages", projectChatRoutes);
+app.use("/api/v1/chat/unread", projectChatRoutes.unreadRouter);
 
 const { generalApiLimiter } = require("./middleware/rateLimiter");
 app.use("/api/v1", generalApiLimiter); // General rate limit: 300 req/15min per IP

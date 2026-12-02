@@ -9,6 +9,7 @@ vi.mock("../utils/api", () => ({
     getProjectMessages: vi.fn(),
     postProjectMessage: vi.fn(),
     deleteProjectMessage: vi.fn(),
+    markProjectChatRead: vi.fn(),
   },
 }));
 
@@ -27,6 +28,13 @@ const messages = [
 describe("ProjectChatPanel", () => {
   beforeEach(() => {
     vi.mocked(api.getProjectMessages).mockResolvedValue({ success: true, data: { messages, serverTime: now, hasMore: false } });
+    vi.mocked(api.markProjectChatRead).mockResolvedValue({ success: true, data: { projectId: "p1", unread: 0 } });
+  });
+
+  it("marks the chat read once it has loaded", async () => {
+    render(<ProjectChatPanel projectId="p1" pmId="pm" canManage={false} />);
+    await screen.findByText("On it");
+    await waitFor(() => expect(api.markProjectChatRead).toHaveBeenCalledWith("p1"));
   });
 
   it("shows the thread with author names and the PM label", async () => {

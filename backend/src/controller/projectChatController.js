@@ -22,6 +22,12 @@ module.exports = {
   postMessage: handle(async (req, res) =>
     response.created(res, { data: publicMessage(await chatService.postMessage(req.params.id, req.user, req.body.body)) })
   ),
+  markRead: handle(async (req, res) =>
+    response.success(res, { data: await chatService.markRead(req.params.id, req.user) })
+  ),
+  unreadCounts: handle(async (req, res) =>
+    response.success(res, { data: await chatService.unreadCounts(req.user) })
+  ),
   deleteMessage: handle(async (req, res) =>
     response.success(res, { data: await chatService.deleteMessage(req.params.id, req.params.messageId, req.user) })
   ),

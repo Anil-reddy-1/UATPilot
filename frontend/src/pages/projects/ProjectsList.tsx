@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AlertTriangle, FolderKanban, Loader2, Plus } from "lucide-react";
+import { AlertTriangle, FolderKanban, Loader2, MessagesSquare, Plus } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useProjectFilter } from "@/context/ProjectFilterContext";
+import { useChatUnread, badgeLabel } from "@/context/ChatUnreadContext";
 import { api } from "@/utils/api";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
@@ -88,6 +89,7 @@ function NewProjectDialog({ open, onOpenChange, onCreated }: {
 
 function ProjectRow({ project, onOpen }: { project: ProjectSummary; onOpen: () => void }) {
   const pct = completionPercent(project);
+  const unreadChat = useChatUnread().unreadByProject[project.id] ?? 0;
   const openIssues = project.openIssueCount ?? 0;
   return (
     <button
@@ -111,6 +113,12 @@ function ProjectRow({ project, onOpen }: { project: ProjectSummary; onOpen: () =
       <div className="flex items-center gap-4 text-sm text-muted-foreground md:justify-end">
         <span className="tabular-nums">{project.brdCount ?? 0} BRD{project.brdCount === 1 ? "" : "s"}</span>
         <span className="tabular-nums">{project.memberCount ?? 0} member{project.memberCount === 1 ? "" : "s"}</span>
+        {unreadChat > 0 && (
+          <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-primary tabular-nums">
+            <MessagesSquare className="h-3.5 w-3.5" aria-hidden /> {badgeLabel(unreadChat)} new
+            <span className="sr-only"> chat {unreadChat === 1 ? "message" : "messages"}</span>
+          </span>
+        )}
         {openIssues > 0 ? (
           <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200 tabular-nums">
             <AlertTriangle className="h-3.5 w-3.5" /> {openIssues} open

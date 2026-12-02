@@ -138,3 +138,107 @@ describe('deleting', () => {
     expect((await api(pm).del(`${url()}/${msg.id}`)).status).toBe(404);
   });
 });
+
+describe('unread counts', () => {
+  const unread = async (user) => (await api(user).get('/api/v1/chat/unread')).body.data;
+  // Step out of the "reading right now" window while keeping existing messages
+  // older than the reads.
+  const ageReads = async () => {
+    await pool.query(`UPDATE project_messages SET created_at = created_at - interval '20 minutes'`);
+    await pool.query(`UPDATE project_chat_reads SET last_read_at = now() - interval '10 minutes'`);
+  };
+
+  test('counts others\' messages until the chat is read; own messages never count', async () => {
+    await api(pm).post(url(), { body: 'one' });
+    await api(pm).post(url(), { body: 'two' });
+    expect(await unread(tester)).toEqual([{ projectId: project.id, unread: 2 }]);
+    expect(await unread(pm)).toEqual([]);
+
+    expect((await api(tester).post(`${url()}/read`)).status).toBe(200);
+    expect(await unread(tester)).toEqual([]);
+
+    await ageReads();
+    await api(owner).post(url(), { body: 'three' });
+    expect(await unread(tester)).toEqual([{ projectId: project.id, unread: 1 }]);
+  });
+
+  test('deleted messages stop counting; outsiders see nothing', async () => {
+    const msg = (await api(pm).post(url(), { body: 'oops' })).body.data;
+    expect(await unread(tester)).toHaveLength(1);
+    await api(pm).del(`${url()}/${msg.id}`);
+    expect(await unread(tester)).toEqual([]);
+    expect(await unread(outsider)).toEqual([]);
+    expect((await api(outsider).post(`${url()}/read`)).status).toBe(404);
+  });
+
+  test('admins only count chats they have opened', async () => {
+    await api(pm).post(url(), { body: 'hello' });
+    expect(await unread(admin)).toEqual([]);
+    await api(admin).post(`${url()}/read`);
+    await ageReads();
+    await api(pm).post(url(), { body: 'again' });
+    expect(await unread(admin)).toEqual([{ projectId: project.id, unread: 1 }]);
+  });
+});
+
+describe('notifications', () => {
+  const chatNotes = async (user) =>
+    (await pool.query(
+      `SELECT * FROM notifications WHERE user_id = $1 AND type = 'chat_message' ORDER BY created_at`,
+      [user.id]
+    )).rows;
+  const ageReads = () => pool.query(`UPDATE project_chat_reads SET last_read_at = now() - interval '10 minutes'`);
+
+  test('notifies the PM and members but not the author or uninvolved admins', async () => {
+    await api(tester).post(url(), { body: 'Login page is broken' });
+    for (const user of [pm, owner]) {
+      const notes = await chatNotes(user);
+      expect(notes).toHaveLength(1);
+      expect(notes[0]).toMatchObject({ related_entity_type: 'project', related_entity_id: project.id, is_read: false });
+      expect(notes[0].title).toBe(`New messages in ${project.name}`);
+      expect(notes[0].message).toBe(`${tester.display_name}: Login page is broken`);
+    }
+    expect(await chatNotes(tester)).toHaveLength(0);
+    expect(await chatNotes(admin)).toHaveLength(0);
+    expect(await chatNotes(outsider)).toHaveLength(0);
+  });
+
+  test('keeps one unread notification per project, refreshed with the latest message', async () => {
+    await api(tester).post(url(), { body: 'first' });
+    await ageReads();
+    await api(tester).post(url(), { body: 'second' });
+    const notes = await chatNotes(pm);
+    expect(notes).toHaveLength(1);
+    expect(notes[0].message).toBe(`${tester.display_name}: second`);
+  });
+
+  test('reading the chat clears the notification; the next message makes a new one', async () => {
+    await api(tester).post(url(), { body: 'first' });
+    await api(pm).post(`${url()}/read`);
+    expect((await chatNotes(pm)).map((n) => n.is_read)).toEqual([true]);
+    await ageReads();
+    await api(tester).post(url(), { body: 'second' });
+    expect((await chatNotes(pm)).map((n) => n.is_read)).toEqual([true, false]);
+  });
+
+  test('people reading the chat right now are not notified', async () => {
+    await api(pm).post(`${url()}/read`);
+    await api(tester).post(url(), { body: 'live' });
+    expect(await chatNotes(pm)).toHaveLength(0);
+    expect(await chatNotes(owner)).toHaveLength(1);
+  });
+
+  test('admins who opened the chat are notified', async () => {
+    await api(admin).post(`${url()}/read`);
+    await ageReads();
+    await api(tester).post(url(), { body: 'ping' });
+    expect(await chatNotes(admin)).toHaveLength(1);
+  });
+
+  test('long messages are trimmed in the notification', async () => {
+    await api(tester).post(url(), { body: 'x'.repeat(500) });
+    const [note] = await chatNotes(pm);
+    expect(note.message.length).toBeLessThan(200);
+    expect(note.message.endsWith('…')).toBe(true);
+  });
+});

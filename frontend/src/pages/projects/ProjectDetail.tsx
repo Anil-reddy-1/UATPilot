@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, FileText, FolderInput, Loader2, Sparkles, Trash2, Upload, Users, Settings2, ClipboardList, MessagesSquare } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useProjectFilter } from "@/context/ProjectFilterContext";
+import { useChatUnread, badgeLabel } from "@/context/ChatUnreadContext";
 import { api } from "@/utils/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,6 +27,8 @@ const checklistLabel: Record<string, { label: string; variant: "neutral" | "info
   active: { label: "UAT in progress", variant: "info" },
   archived: { label: "Signed off", variant: "success" },
 };
+
+const TABS = ["brds", "chat", "members", "settings"];
 
 const formatDate = (d: string) => new Date(d).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
 
@@ -108,6 +111,8 @@ export function ProjectDetail() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
   const { projects, reloadProjects } = useProjectFilter();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const chatUnread = useChatUnread().unreadByProject[id] ?? 0;
   const [project, setProject] = useState<ProjectDetailType | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -200,10 +205,20 @@ export function ProjectDetail() {
       )}
       {notice && <Notice tone={notice.tone} onDismiss={() => setNotice(null)}>{notice.text}</Notice>}
 
-      <Tabs defaultValue="brds" className="space-y-4">
+      <Tabs
+        value={TABS.includes(searchParams.get("tab") ?? "") && (searchParams.get("tab") !== "settings" || project.canManage) ? (searchParams.get("tab") as string) : "brds"}
+        onValueChange={(tab) => setSearchParams(tab === "brds" ? {} : { tab }, { replace: true })}
+        className="space-y-4"
+      >
         <TabsList>
           <TabsTrigger value="brds" className="gap-2"><FileText className="h-3.5 w-3.5" /> BRDs ({brdCount})</TabsTrigger>
-          <TabsTrigger value="chat" className="gap-2"><MessagesSquare className="h-3.5 w-3.5" /> Chat</TabsTrigger>
+          <TabsTrigger value="chat" className="gap-2"><MessagesSquare className="h-3.5 w-3.5" /> Chat
+            {chatUnread > 0 && (
+              <span className="ml-0.5 rounded-full bg-primary px-1.5 text-[10px] font-semibold leading-4 text-primary-foreground tabular-nums">
+                {badgeLabel(chatUnread)}<span className="sr-only"> unread</span>
+              </span>
+            )}
+          </TabsTrigger>
           <TabsTrigger value="members" className="gap-2"><Users className="h-3.5 w-3.5" /> Members</TabsTrigger>
           {project.canManage && (
             <TabsTrigger value="settings" className="gap-2"><Settings2 className="h-3.5 w-3.5" /> Settings</TabsTrigger>

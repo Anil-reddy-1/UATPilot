@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { ArrowDown, Loader2, MessagesSquare, SendHorizontal, Trash2 } from "lucide-react";
 import { api } from "@/utils/api";
 import { useAuth } from "@/context/AuthContext";
+import { useChatUnread } from "@/context/ChatUnreadContext";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -14,6 +15,9 @@ import type { ChatMessage, ChatPage, Role } from "@/types/project";
 const POLL_MS = 4000;
 const MAX_LENGTH = 4000;
 const NEAR_BOTTOM_PX = 80;
+// While the chat is open and visible, re-mark it read this often so the server
+// knows someone is reading and skips notifying them.
+const READ_HEARTBEAT_MS = 20_000;
 
 const roleName: Record<Role, string> = {
   admin: "Admin",
@@ -37,6 +41,7 @@ const errorText = (err: unknown, fallback: string) => (err instanceof Error && e
  */
 export function ProjectChatPanel({ projectId, pmId, canManage }: { projectId: string; pmId: string; canManage: boolean }) {
   const { profile } = useAuth();
+  const { clearProject, refresh: refreshUnread } = useChatUnread();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [hasMore, setHasMore] = useState(false);
@@ -46,12 +51,31 @@ export function ProjectChatPanel({ projectId, pmId, canManage }: { projectId: st
   const [error, setError] = useState<string | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [unseen, setUnseen] = useState(0);
+  const myId = profile?.id;
 
   const cursor = useRef<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
   const preserveFrom = useRef<number | null>(null);
   const lastCount = useRef(0);
+  const lastMarkedRead = useRef(0);
+
+  const markRead = useCallback(
+    (refreshCounts: boolean) => {
+      lastMarkedRead.current = Date.now();
+      api
+        .markProjectChatRead(projectId)
+        .then(() => {
+          clearProject(projectId);
+          // Reading also clears this project's chat notification.
+          if (refreshCounts) refreshUnread();
+        })
+        .catch(() => {
+          // Not critical: the next heartbeat retries.
+        });
+    },
+    [projectId, clearProject, refreshUnread]
+  );
 
   const isNearBottom = () => {
     const el = listRef.current;
@@ -82,13 +106,17 @@ export function ProjectChatPanel({ projectId, pmId, canManage }: { projectId: st
     let cancelled = false;
     api
       .getProjectMessages(projectId)
-      .then((res) => !cancelled && applyLatest(res.data))
+      .then((res) => {
+        if (cancelled) return;
+        applyLatest(res.data);
+        markRead(true);
+      })
       .catch((err) => !cancelled && setError(errorText(err, "Couldn't load the chat.")))
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
     };
-  }, [projectId, applyLatest]);
+  }, [projectId, applyLatest, markRead]);
 
   // Poll for new and deleted messages while the browser tab is visible.
   useEffect(() => {
@@ -104,10 +132,13 @@ export function ProjectChatPanel({ projectId, pmId, canManage }: { projectId: st
         if (stopped) return;
         if (page.reset) {
           await loadLatest();
+          markRead(true);
         } else {
           cursor.current = page.serverTime;
           stickToBottom.current = isNearBottom();
           setMessages((cur) => mergeMessages(cur, page.messages));
+          const fromOthers = page.messages.some((m) => !m.deleted && m.author?.id !== myId);
+          if (fromOthers || Date.now() - lastMarkedRead.current > READ_HEARTBEAT_MS) markRead(fromOthers);
         }
       } catch {
         // Transient failures are retried on the next tick.
@@ -123,7 +154,7 @@ export function ProjectChatPanel({ projectId, pmId, canManage }: { projectId: st
       window.clearInterval(id);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [projectId, loading, loadLatest]);
+  }, [projectId, loading, loadLatest, markRead, myId]);
 
   // Keep the view pinned: to the bottom for new messages (if the reader was
   // already there), or in place when older history is prepended.

@@ -11,6 +11,7 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
@@ -39,6 +40,7 @@ import {
   FolderKanban,
 } from "lucide-react";
 import { ProjectFilterProvider } from "@/context/ProjectFilterContext";
+import { ChatUnreadProvider, useChatUnread, badgeLabel } from "@/context/ChatUnreadContext";
 import { ProjectSwitcher } from "@/components/ProjectSwitcher";
 
 /* ── Nav items per role ── */
@@ -71,6 +73,7 @@ const navByRole: Record<string, NavItem[]> = {
     { label: "User Management",   icon: Users,           href: "/dashboard/admin/users" },
     { label: "Audit Log",         icon: ScrollText,      href: "/dashboard/admin/audit-log" },
     { label: "Integrations",      icon: Plug,            href: "/dashboard/admin/integrations" },
+    { label: "Notifications",     icon: Bell,            href: "/notifications" },
   ],
 };
 
@@ -108,6 +111,12 @@ function AppSidebar() {
   const location = useLocation();
   const role = profile?.role ?? "";
   const navItems = getNavItems(role);
+  const { totalChatUnread, notificationsUnread } = useChatUnread();
+  // Unread counts shown next to nav items, keyed by destination.
+  const badges: Record<string, { count: number; label: string }> = {
+    "/projects": { count: totalChatUnread, label: "unread chat messages" },
+    "/notifications": { count: notificationsUnread, label: "unread notifications" },
+  };
 
   return (
     <Sidebar collapsible="icon" variant="sidebar">
@@ -133,6 +142,7 @@ function AppSidebar() {
             <SidebarMenu className="gap-1">
               {navItems.map((item) => {
                 const isActive = isNavItemActive(item, location.pathname);
+                const badge = badges[item.href];
                 return (
                   <SidebarMenuItem key={item.label}>
                     <SidebarMenuButton
@@ -144,8 +154,14 @@ function AppSidebar() {
                       <Link to={item.href} aria-current={isActive ? "page" : undefined}>
                         <item.icon className="h-4 w-4" />
                         <span>{item.label}</span>
+                        {badge && badge.count > 0 && <span className="sr-only">, {badge.count} {badge.label}</span>}
                       </Link>
                     </SidebarMenuButton>
+                    {badge && badge.count > 0 && (
+                      <SidebarMenuBadge aria-hidden className="bg-primary text-primary-foreground peer-data-active/menu-button:text-primary-foreground peer-hover/menu-button:text-primary-foreground rounded-full">
+                        {badgeLabel(badge.count)}
+                      </SidebarMenuBadge>
+                    )}
                   </SidebarMenuItem>
                 );
               })}
@@ -253,6 +269,7 @@ export function DashboardLayout() {
   return (
     <TooltipProvider delayDuration={300}>
       <ProjectFilterProvider>
+      <ChatUnreadProvider>
       <PageTitleProvider>
       <SidebarProvider defaultOpen={true}>
         <div className="flex min-h-screen w-full">
@@ -268,6 +285,7 @@ export function DashboardLayout() {
         </div>
       </SidebarProvider>
       </PageTitleProvider>
+      </ChatUnreadProvider>
       </ProjectFilterProvider>
     </TooltipProvider>
   );

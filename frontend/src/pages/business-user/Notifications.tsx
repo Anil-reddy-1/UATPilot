@@ -1,8 +1,10 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { api } from "@/utils/api";
+import { useChatUnread } from "@/context/ChatUnreadContext";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Bell, CheckCircle2, Circle, Loader2 } from "lucide-react";
+import { Bell, CheckCircle2, Circle, Loader2, MessagesSquare } from "lucide-react";
 
 interface Notification {
   id: string;
@@ -20,6 +22,8 @@ export function Notifications() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [markingId, setMarkingId] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const { refresh: refreshUnread } = useChatUnread();
 
   useEffect(() => {
     fetchNotifications();
@@ -45,6 +49,7 @@ export function Notifications() {
       setMarkingId(id);
       await api.markNotificationRead(id);
       setNotifications(notifications.map(n => n.id === id ? { ...n, isRead: true } : n));
+      refreshUnread();
     } catch (err: any) {
       console.error("Failed to mark as read", err);
     } finally {
@@ -56,6 +61,7 @@ export function Notifications() {
     try {
       await api.markAllNotificationsRead();
       setNotifications(notifications.map(n => ({ ...n, isRead: true })));
+      refreshUnread();
     } catch (err: any) {
       console.error("Failed to mark all as read", err);
     }
@@ -135,6 +141,17 @@ export function Notifications() {
               </CardHeader>
               <CardContent>
                 <p className="text-sm text-foreground/80">{notification.message}</p>
+                {notification.type === "chat_message" && notification.relatedEntityId && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="mt-3"
+                    onClick={() => navigate(`/projects/${notification.relatedEntityId}?tab=chat`)}
+                  >
+                    <MessagesSquare className="mr-1.5 h-3.5 w-3.5" />
+                    Open chat
+                  </Button>
+                )}
               </CardContent>
             </Card>
           ))}

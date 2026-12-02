@@ -11,12 +11,18 @@
  */
 const access = require('./projectAccess');
 const messageModel = require('../models/projectMessageModel');
+const readModel = require('../models/projectChatReadModel');
+const pool = require('../config/db');
+const logger = require('../utils/logger');
 const { NotFoundError, ForbiddenError, BadRequestError } = require('../utils/error');
 
 const PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 100;
 const POLL_LIMIT = 200;
 const POLL_OVERLAP_MS = 30 * 1000;
+// Someone who marked the chat read this recently is looking at it: no notification.
+const ACTIVE_READER_SEC = 30;
+const SNIPPET_LENGTH = 140;
 
 async function listMessages(projectId, user, { before, after, limit } = {}) {
   await access.assertProjectAccess(user, projectId);
@@ -40,7 +46,47 @@ async function listMessages(projectId, user, { before, after, limit } = {}) {
 
 async function postMessage(projectId, user, body) {
   await access.assertProjectAccess(user, projectId);
-  return messageModel.create({ projectId, authorId: user.id, body });
+  const message = await messageModel.create({ projectId, authorId: user.id, body });
+  // Posting implies you've read everything up to here.
+  await readModel.markRead(projectId, user.id);
+  try {
+    await notifyNewMessage(projectId, message);
+  } catch (err) {
+    // A failed notification must never fail the post itself.
+    logger.error('Chat notification failed', { projectId, messageId: message.id, error: err.message });
+  }
+  return message;
+}
+
+/**
+ * One in-app notification per recipient per project, refreshed with the
+ * latest message while it stays unread. No email: chat is too chatty for it.
+ */
+async function notifyNewMessage(projectId, message) {
+  const recipients = await readModel.notificationRecipients(projectId, message.authorId, ACTIVE_READER_SEC);
+  if (recipients.length === 0) return;
+  const { rows } = await pool.query('SELECT name FROM projects WHERE id = $1', [projectId]);
+  const projectName = rows[0] ? rows[0].name : 'your project';
+  const authorName = message.author ? message.author.displayName || message.author.email : 'Someone';
+  const text = message.body.length > SNIPPET_LENGTH ? `${message.body.slice(0, SNIPPET_LENGTH - 1)}…` : message.body;
+  for (const userId of recipients) {
+    await readModel.upsertChatNotification({
+      userId,
+      projectId,
+      title: `New messages in ${projectName}`,
+      message: `${authorName}: ${text}`,
+    });
+  }
+}
+
+async function markRead(projectId, user) {
+  await access.assertProjectAccess(user, projectId);
+  await readModel.markRead(projectId, user.id);
+  return { projectId, unread: 0 };
+}
+
+async function unreadCounts(user) {
+  return readModel.unreadCounts(user);
 }
 
 async function deleteMessage(projectId, messageId, user) {
@@ -61,4 +107,13 @@ async function deleteMessage(projectId, messageId, user) {
   return deleted;
 }
 
-module.exports = { listMessages, postMessage, deleteMessage, PAGE_SIZE, POLL_OVERLAP_MS };
+module.exports = {
+  listMessages,
+  postMessage,
+  deleteMessage,
+  markRead,
+  unreadCounts,
+  PAGE_SIZE,
+  POLL_OVERLAP_MS,
+  ACTIVE_READER_SEC,
+};
