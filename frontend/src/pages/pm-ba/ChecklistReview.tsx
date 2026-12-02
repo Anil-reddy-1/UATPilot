@@ -15,6 +15,7 @@ import { AddChecklistItemForm } from "@/components/AddChecklistItemForm";
 import { ChecklistGroupCard } from "@/components/ChecklistGroupCard";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { ProjectMember } from "@/types/project";
+import { errorMessage } from "@/lib/errors";
 
 interface ChecklistItem {
   id: string;
@@ -96,7 +97,9 @@ export function ChecklistReview() {
   const [groups, setGroups] = useState<Group[]>([]);
   const [signoffs, setSignoffs] = useState<Signoff[]>([]);
   const [progress, setProgress] = useState<Progress | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Spinner until data for the current checklist id has loaded once.
+  const [loadedId, setLoadedId] = useState<string | null>(null);
+  const loading = loadedId !== id;
   const [loadError, setLoadError] = useState("");
   const [notice, setNotice] = useState<{ tone: "success" | "error" | "info" | "warning"; text: string } | null>(null);
 
@@ -109,35 +112,56 @@ export function ChecklistReview() {
   const [newGroupName, setNewGroupName] = useState("");
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      const res = await api.getChecklist(id);
-      const cl: Checklist = res.data.checklist;
-      setChecklist(cl);
-      setItems(res.data.items || []);
-      setProjectId(res.data.projectId ?? null);
-
-      const [groupsRes, signoffsRes, membersRes, progressRes] = await Promise.allSettled([
-        api.getChecklistGroups(id),
-        api.getSignoffs({ checklistId: id, limit: 20 }),
-        res.data.projectId ? api.getProjectMembers(res.data.projectId) : Promise.resolve({ data: [] }),
-        cl.status !== "draft" ? api.getChecklistProgress(id) : Promise.resolve(null),
-      ]);
-      if (groupsRes.status === "fulfilled") setGroups(groupsRes.value.data || []);
-      if (signoffsRes.status === "fulfilled") setSignoffs(signoffsRes.value.data || []);
-      if (membersRes.status === "fulfilled") setMembers(membersRes.value.data || []);
-      if (progressRes.status === "fulfilled" && progressRes.value) setProgress(progressRes.value.data.progress);
-    } catch (err: any) {
-      setLoadError(err.message || "Couldn't load this checklist.");
-    } finally {
-      setLoading(false);
-    }
+  // Fetching is kept free of state updates so the mount effect can apply the
+  // result in a callback; actions re-run the same fetch through `load`.
+  const fetchChecklistData = useCallback(async () => {
+    const res = await api.getChecklist(id);
+    const cl: Checklist = res.data.checklist;
+    const [groupsRes, signoffsRes, membersRes, progressRes] = await Promise.allSettled([
+      api.getChecklistGroups(id),
+      api.getSignoffs({ checklistId: id, limit: 20 }),
+      res.data.projectId ? api.getProjectMembers(res.data.projectId) : Promise.resolve({ data: [] }),
+      cl.status !== "draft" ? api.getChecklistProgress(id) : Promise.resolve(null),
+    ]);
+    return { res, cl, groupsRes, signoffsRes, membersRes, progressRes };
   }, [id]);
 
+  const applyChecklistData = useCallback((d: Awaited<ReturnType<typeof fetchChecklistData>>) => {
+    setChecklist(d.cl);
+    setItems(d.res.data.items || []);
+    setProjectId(d.res.data.projectId ?? null);
+    if (d.groupsRes.status === "fulfilled") setGroups(d.groupsRes.value.data || []);
+    if (d.signoffsRes.status === "fulfilled") setSignoffs(d.signoffsRes.value.data || []);
+    if (d.membersRes.status === "fulfilled") setMembers(d.membersRes.value.data || []);
+    if (d.progressRes.status === "fulfilled" && d.progressRes.value) setProgress(d.progressRes.value.data.progress);
+  }, []);
+
+  const load = useCallback(async () => {
+    try {
+      applyChecklistData(await fetchChecklistData());
+    } catch (err) {
+      setLoadError(errorMessage(err, "Couldn't load this checklist."));
+    } finally {
+      setLoadedId(id);
+    }
+  }, [id, fetchChecklistData, applyChecklistData]);
+
   useEffect(() => {
-    setLoading(true);
-    load();
-  }, [load]);
+    let cancelled = false;
+    fetchChecklistData()
+      .then((d) => {
+        if (!cancelled) applyChecklistData(d);
+      })
+      .catch((err) => {
+        if (!cancelled) setLoadError(errorMessage(err, "Couldn't load this checklist."));
+      })
+      .finally(() => {
+        if (!cancelled) setLoadedId(id);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id, fetchChecklistData, applyChecklistData]);
 
   const testers = useMemo(() => members.filter((m) => m.role === "business_user"), [members]);
   const latestSignoff = signoffs[0] ?? null;
@@ -154,8 +178,8 @@ export function ChecklistReview() {
     setNotice(null);
     try {
       await action();
-    } catch (err: any) {
-      setNotice({ tone: "error", text: `${errorPrefix}: ${err.message}` });
+    } catch (err) {
+      setNotice({ tone: "error", text: `${errorPrefix}: ${errorMessage(err, "unexpected error")}` });
     } finally {
       setBusy(null);
       setConfirm(null);

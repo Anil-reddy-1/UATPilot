@@ -52,7 +52,7 @@ function StatusTransitionSelect({ currentStatus, onStatusChange, disabled }: Sta
 }
 
 describe('Status Transition Dropdown (State Machine UI)', () => {
-  let mockOnStatusChange: any;
+  let mockOnStatusChange: ReturnType<typeof vi.fn<(newStatus: string) => void>>;
 
   beforeEach(() => {
     mockOnStatusChange = vi.fn();
@@ -319,7 +319,7 @@ describe('Status Transition Dropdown (State Machine UI)', () => {
   });
 
   describe('Comprehensive Transition Matrix', () => {
-    const transitionMatrix = [
+    const transitionMatrix: { from: StatusTransitionSelectProps['currentStatus']; to: string; valid: boolean }[] = [
       { from: 'pending', to: 'in_progress', valid: true },
       { from: 'pending', to: 'blocked', valid: true },
       { from: 'pending', to: 'completed', valid: false },
@@ -350,7 +350,7 @@ describe('Status Transition Dropdown (State Machine UI)', () => {
       it(`transition from ${from} to ${to} should be ${valid ? 'visible' : 'hidden'}`, () => {
         render(
           <StatusTransitionSelect
-            currentStatus={from as any}
+            currentStatus={from}
             onStatusChange={mockOnStatusChange}
           />
         );

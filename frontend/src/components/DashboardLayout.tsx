@@ -91,11 +91,11 @@ const roleBadgeColor: Record<string, string> = {
   admin:          "bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300",
 };
 
-export function isNavItemActive(item: NavItem, pathname: string) {
+function isNavItemActive(item: NavItem, pathname: string) {
   return pathname === item.href || (item.match ?? []).some((prefix) => pathname.startsWith(prefix));
 }
 
-export function getNavItems(role: string | null | undefined): NavItem[] {
+function getNavItems(role: string | null | undefined): NavItem[] {
   return (role && navByRole[role]) || [];
 }
 

@@ -16,6 +16,7 @@ import { LoadingState } from "@/components/ui/loading-state";
 import { Notice } from "@/components/ui/notice";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { completionPercent, isUnassignedProject, type ProjectSummary } from "@/types/project";
+import { errorMessage } from "@/lib/errors";
 
 function NewProjectDialog({ open, onOpenChange, onCreated }: {
   open: boolean;
@@ -44,8 +45,8 @@ function NewProjectDialog({ open, onOpenChange, onCreated }: {
       setClientName("");
       setDescription("");
       onOpenChange(false);
-    } catch (err: any) {
-      setError(err.message || "Couldn't create the project.");
+    } catch (err) {
+      setError(errorMessage(err, "Couldn't create the project."));
     } finally {
       setSaving(false);
     }

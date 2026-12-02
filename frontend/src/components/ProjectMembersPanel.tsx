@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Loader2, UserPlus, Users } from "lucide-react";
 import { api } from "@/utils/api";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Notice } from "@/components/ui/notice";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { ProjectMember, Role } from "@/types/project";
+import { errorMessage } from "@/lib/errors";
 
 const roleName: Partial<Record<Role, string>> = {
   business_user: "Tester",
@@ -36,21 +37,18 @@ export function ProjectMembersPanel({ projectId, canManage }: { projectId: strin
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await api.getProjectMembers(projectId);
-      setMembers(res.data || []);
-    } catch (err: any) {
-      setMessage({ tone: "error", text: err.message || "Couldn't load members." });
-    } finally {
-      setLoading(false);
-    }
-  }, [projectId]);
-
+  // Loading starts true; state is only set once the request settles.
   useEffect(() => {
-    load();
-  }, [load]);
+    let cancelled = false;
+    api
+      .getProjectMembers(projectId)
+      .then((res) => !cancelled && setMembers(res.data || []))
+      .catch((err) => !cancelled && setMessage({ tone: "error", text: errorMessage(err, "Couldn't load members.") }))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId]);
 
   useEffect(() => {
     if (!canManage) return;
@@ -76,8 +74,8 @@ export function ProjectMembersPanel({ projectId, canManage }: { projectId: strin
       setMembers(res.data || []);
       setPickedUserId("");
       setMessage({ tone: "success", text: "Member added. They can now see this project." });
-    } catch (err: any) {
-      setMessage({ tone: "error", text: err.message || "Couldn't add that person." });
+    } catch (err) {
+      setMessage({ tone: "error", text: errorMessage(err, "Couldn't add that person.") });
     } finally {
       setBusyId(null);
     }
@@ -97,8 +95,8 @@ export function ProjectMembersPanel({ projectId, canManage }: { projectId: strin
             ? `${member.displayName || member.email} was removed. ${count} open item${count === 1 ? " is" : "s are"} now unassigned.`
             : `${member.displayName || member.email} was removed.`,
       });
-    } catch (err: any) {
-      setMessage({ tone: "error", text: err.message || "Couldn't remove that member." });
+    } catch (err) {
+      setMessage({ tone: "error", text: errorMessage(err, "Couldn't remove that member.") });
     } finally {
       setBusyId(null);
       setConfirmingId(null);

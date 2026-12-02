@@ -22,6 +22,7 @@ import { ProjectChatPanel } from "@/components/ProjectChatPanel";
 import { BrdUploadForm } from "@/components/BrdUploadForm";
 import { MoveBrdDialog } from "@/components/MoveBrdDialog";
 import { isUnassignedProject, type ProjectBrd, type ProjectDetail as ProjectDetailType } from "@/types/project";
+import { errorMessage } from "@/lib/errors";
 
 const checklistLabel: Record<string, { label: string; variant: "neutral" | "info" | "success" }> = {
   draft: { label: "Checklist draft", variant: "neutral" },
@@ -62,8 +63,8 @@ function SettingsPanel({ project, onSaved }: { project: ProjectDetailType; onSav
       });
       setMessage({ tone: "success", text: "Project saved." });
       onSaved();
-    } catch (err: any) {
-      setMessage({ tone: "error", text: err.message || "Couldn't save the project." });
+    } catch (err) {
+      setMessage({ tone: "error", text: errorMessage(err, "Couldn't save the project.") });
     } finally {
       setSaving(false);
     }
@@ -116,7 +117,10 @@ export function ProjectDetail() {
   const [searchParams, setSearchParams] = useSearchParams();
   const chatUnread = useChatUnread().unreadByProject[id] ?? 0;
   const [project, setProject] = useState<ProjectDetailType | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Spinner until the project for the current route id has loaded once;
+  // later reloads (after an action) refresh in place.
+  const [loadedId, setLoadedId] = useState<string | null>(null);
+  const loading = loadedId !== id;
   const [error, setError] = useState("");
   const [notice, setNotice] = useState<{ tone: "success" | "error" | "info"; text: string } | null>(null);
   const [busyBrd, setBusyBrd] = useState<string | null>(null);
@@ -128,17 +132,32 @@ export function ProjectDetail() {
       setError("");
       const res = await api.getProject(id);
       setProject(res.data);
-    } catch (err: any) {
-      setError(err.message || "Project not found.");
+    } catch (err) {
+      setError(errorMessage(err, "Project not found."));
     } finally {
-      setLoading(false);
+      setLoadedId(id);
     }
   }, [id]);
 
   useEffect(() => {
-    setLoading(true);
-    load();
-  }, [load]);
+    let cancelled = false;
+    api
+      .getProject(id)
+      .then((res) => {
+        if (cancelled) return;
+        setError("");
+        setProject(res.data);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(errorMessage(err, "Project not found."));
+      })
+      .finally(() => {
+        if (!cancelled) setLoadedId(id);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
 
   const releases = useMemo(
     () => (project ? Object.entries(project.brdsByRelease).sort(([a], [b]) => a.localeCompare(b)) : []),
@@ -151,8 +170,8 @@ export function ProjectDetail() {
     try {
       const res = await api.generateChecklist(brd.id);
       navigate(`/checklist/${res.data.checklist.id}/review`);
-    } catch (err: any) {
-      setNotice({ tone: "error", text: `Couldn't generate a checklist for "${brd.title}": ${err.message}` });
+    } catch (err) {
+      setNotice({ tone: "error", text: `Couldn't generate a checklist for "${brd.title}": ${errorMessage(err, "unexpected error")}` });
     } finally {
       setBusyBrd(null);
     }
@@ -165,8 +184,8 @@ export function ProjectDetail() {
       setNotice({ tone: "success", text: `"${brd.title}" deleted.` });
       await load();
       reloadProjects();
-    } catch (err: any) {
-      setNotice({ tone: "error", text: err.message || "Couldn't delete the BRD." });
+    } catch (err) {
+      setNotice({ tone: "error", text: errorMessage(err, "Couldn't delete the BRD.") });
     } finally {
       setBusyBrd(null);
       setConfirmDelete(null);

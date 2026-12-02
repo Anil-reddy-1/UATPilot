@@ -29,6 +29,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
+import { errorMessage } from "@/lib/errors";
 
 interface Signoff {
   id: string;
@@ -91,8 +92,6 @@ const statusConfig: Record<string, { label: string; color: string; icon: typeof 
 export function SignoffsTracking() {
   const navigate = useNavigate();
   const [signoffs, setSignoffs] = useState<Signoff[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [currentPage, setCurrentPage] = useState(1);
@@ -100,32 +99,38 @@ export function SignoffsTracking() {
   const [totalCount, setTotalCount] = useState(0);
   const limit = 20;
 
+  // Loading and errors belong to a query: a new page/filter shows the spinner
+  // and hides the previous error until its own result arrives.
+  const queryKey = `${currentPage}|${statusFilter}`;
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ key: string; message: string } | null>(null);
+  const loading = loadedKey !== queryKey;
+  const error = failure?.key === queryKey ? failure.message : "";
+
   useEffect(() => {
-    fetchSignoffs();
-  }, [currentPage, statusFilter]);
-
-  const fetchSignoffs = async () => {
-    try {
-      setLoading(true);
-      setError("");
-      const params: any = {
-        page: currentPage,
-        limit,
-      };
-      if (statusFilter !== "all") params.status = statusFilter;
-
-      const response: PaginatedResponse = await api.getSignoffs(params);
-      setSignoffs(response.data || []);
-      if (response.meta?.pagination) {
-        setTotalPages(response.meta.pagination.totalPages);
-        setTotalCount(response.meta.pagination.total);
-      }
-    } catch (error: any) {
-      setError(error.message || "Failed to fetch signoffs");
-    } finally {
-      setLoading(false);
-    }
-  };
+    let cancelled = false;
+    const params: Parameters<typeof api.getSignoffs>[0] = { page: currentPage, limit };
+    if (statusFilter !== "all") params.status = statusFilter;
+    api
+      .getSignoffs(params)
+      .then((response: PaginatedResponse) => {
+        if (cancelled) return;
+        setSignoffs(response.data || []);
+        if (response.meta?.pagination) {
+          setTotalPages(response.meta.pagination.totalPages);
+          setTotalCount(response.meta.pagination.total);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) setFailure({ key: queryKey, message: errorMessage(err, "Failed to fetch signoffs") });
+      })
+      .finally(() => {
+        if (!cancelled) setLoadedKey(queryKey);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [queryKey, currentPage, statusFilter]);
 
   const clearFilters = () => {
     setStatusFilter("all");

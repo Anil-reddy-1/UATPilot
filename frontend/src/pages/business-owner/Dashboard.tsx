@@ -1,7 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useProjectFilter } from "@/context/ProjectFilterContext";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/utils/api";
+import { errorMessage } from "@/lib/errors";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { PageHeader } from "@/components/ui/page-header";
@@ -60,23 +61,18 @@ export function BusinessOwnerDashboard() {
 
   const { selectedProjectId } = useProjectFilter();
 
-  useEffect(() => {
-    fetchData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedProjectId]);
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
       
       // Fetch all active checklists with progress data
       const checklistsResponse = await api.getChecklists({ status: "active", limit: 50, project_id: selectedProjectId });
-      const activeChecklists = checklistsResponse.data || [];
+      const activeChecklists: Checklist[] = checklistsResponse.data || [];
       
       // Fetch progress for every checklist in parallel (was one request at a time)
       const results = await Promise.allSettled(
-        activeChecklists.map((checklist: any) => api.getChecklistProgress(checklist.id))
+        activeChecklists.map((checklist) => api.getChecklistProgress(checklist.id))
       );
       const checklistsData: ChecklistProgress[] = [];
       results.forEach((r, i) => {
@@ -100,13 +96,18 @@ export function BusinessOwnerDashboard() {
       if (statsRes.success) {
         setStats(statsRes.data);
       }
-    } catch (error: any) {
-      setError(error.message || "Failed to load dashboard data");
+    } catch (error) {
+      setError(errorMessage(error, "Failed to load dashboard data"));
       setChecklists([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedProjectId]);
+
+  // Loads start a microtask after the effect, so no state is set synchronously inside it.
+  useEffect(() => {
+    void Promise.resolve().then(fetchData);
+  }, [fetchData]);
 
   return (
     <div className="p-6 space-y-6 max-w-7xl mx-auto">

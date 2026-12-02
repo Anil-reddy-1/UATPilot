@@ -1,8 +1,9 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { Navbar } from "../../components/Navbar";
 
 import { api } from "../../utils/api";
+import { errorMessage } from "../../lib/errors";
 
 interface AuditLog {
   id: string;
@@ -10,7 +11,7 @@ interface AuditLog {
   action: string;
   entityType: string;
   entityId: string;
-  metadata: any;
+  metadata: Record<string, unknown> | null;
   createdAt: string;
   actor: {
     id: string;
@@ -54,15 +55,7 @@ export function AuditLogViewer() {
   // Expanded row (to show metadata)
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchFilterOptions();
-  }, []);
-
-  useEffect(() => {
-    fetchAuditLogs();
-  }, [page, entityType, action, actorId, startDate, endDate]);
-
-  const fetchFilterOptions = async () => {
+  const fetchFilterOptions = useCallback(async () => {
     try {
       const filters = api.getAuditLogFilters();
       const [actionsRes, entityTypesRes] = await Promise.all([
@@ -71,12 +64,12 @@ export function AuditLogViewer() {
       ]);
       setAvailableActions(actionsRes.data || []);
       setAvailableEntityTypes(entityTypesRes.data || []);
-    } catch (error: any) {
+    } catch (error) {
       console.error("Failed to fetch filter options:", error);
     }
-  };
+  }, []);
 
-  const fetchAuditLogs = async () => {
+  const fetchAuditLogs = useCallback(async () => {
     try {
       setLoading(true);
       const response = await api.getAuditLogs({
@@ -95,12 +88,21 @@ export function AuditLogViewer() {
 
       setLogs(data.logs || []);
       setTotal(data.total || 0);
-    } catch (error: any) {
-      setError(error.message || "Failed to load audit logs");
+    } catch (error) {
+      setError(errorMessage(error, "Failed to load audit logs"));
     } finally {
       setLoading(false);
     }
-  };
+  }, [page, limit, entityType, action, actorId, startDate, endDate]);
+
+  // Loads start a microtask after the effect, so no state is set synchronously inside it.
+  useEffect(() => {
+    void Promise.resolve().then(fetchFilterOptions);
+  }, [fetchFilterOptions]);
+
+  useEffect(() => {
+    void Promise.resolve().then(fetchAuditLogs);
+  }, [fetchAuditLogs]);
 
   const handleResetFilters = () => {
     setEntityType("");

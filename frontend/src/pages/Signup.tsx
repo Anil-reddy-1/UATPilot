@@ -34,8 +34,8 @@ export function Signup() {
     try {
       await createUserWithEmailAndPassword(auth, email, password);
       navigate("/");
-    } catch (err: any) {
-      setError(mapFirebaseError(err.code));
+    } catch (err) {
+      setError(mapFirebaseError(firebaseErrorCode(err)));
     } finally {
       setLoading(false);
     }
@@ -47,8 +47,8 @@ export function Signup() {
     try {
       await signInWithPopup(auth, googleProvider);
       navigate("/");
-    } catch (err: any) {
-      setError(mapFirebaseError(err.code));
+    } catch (err) {
+      setError(mapFirebaseError(firebaseErrorCode(err)));
     } finally {
       setLoading(false);
     }
@@ -166,4 +166,9 @@ function mapFirebaseError(code: string): string {
     case "auth/unauthorized-domain": return "This domain is not authorized. Add localhost to Firebase Authorized Domains.";
     default: return "An error occurred. Please try again.";
   }
+}
+
+/** Firebase Auth errors carry a string `code` like "auth/wrong-password". */
+function firebaseErrorCode(err: unknown): string {
+  return typeof err === "object" && err !== null && "code" in err && typeof err.code === "string" ? err.code : "";
 }

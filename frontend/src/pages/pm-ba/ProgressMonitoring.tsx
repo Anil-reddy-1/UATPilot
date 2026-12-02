@@ -25,6 +25,7 @@ import {
   ClipboardList,
   AlertCircle,
 } from "lucide-react";
+import { errorMessage } from "@/lib/errors";
 
 interface Checklist {
   id: string;
@@ -66,52 +67,57 @@ export function ProgressMonitoring() {
   const [selectedChecklistId, setSelectedChecklistId] = useState<string>("");
   const [progress, setProgress] = useState<ChecklistProgress | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [listError, setListError] = useState("");
+  // A progress error belongs to the checklist it was for, so picking another
+  // checklist hides it straight away.
+  const [progressFailure, setProgressFailure] = useState<{ checklistId: string; message: string } | null>(null);
   const [workloadData, setWorkloadData] = useState<UserWorkload[]>([]);
+  const error =
+    listError || (progressFailure?.checklistId === selectedChecklistId ? progressFailure.message : "");
 
   useEffect(() => {
-    fetchActiveChecklists();
+    let cancelled = false;
+    api
+      .getChecklists({ status: "active", limit: 100 })
+      .then((response) => {
+        if (cancelled) return;
+        const checklistsData: Checklist[] = response.data || [];
+        setChecklists(checklistsData);
+        // Auto-select the first checklist unless one is already chosen
+        if (checklistsData.length > 0) setSelectedChecklistId((cur) => cur || checklistsData[0].id);
+      })
+      .catch((err) => {
+        if (!cancelled) setListError(errorMessage(err, "Failed to load checklists"));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
-    if (selectedChecklistId) {
-      fetchProgress(selectedChecklistId);
-    }
+    if (!selectedChecklistId) return;
+    let cancelled = false;
+    api
+      .getChecklistProgress(selectedChecklistId)
+      .then((response) => {
+        if (cancelled) return;
+        setProgress(response.data);
+        // Mock workload data - in production, this would come from a dedicated API
+        // For now, we'll show placeholder data
+        setWorkloadData([]);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setProgressFailure({ checklistId: selectedChecklistId, message: errorMessage(err, "Failed to load progress data") });
+        setProgress(null);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedChecklistId]);
-
-  const fetchActiveChecklists = async () => {
-    try {
-      setLoading(true);
-      setError("");
-      const response = await api.getChecklists({ status: "active", limit: 100 });
-      const checklistsData = response.data || [];
-      setChecklists(checklistsData);
-      
-      // Auto-select first checklist
-      if (checklistsData.length > 0 && !selectedChecklistId) {
-        setSelectedChecklistId(checklistsData[0].id);
-      }
-    } catch (error: any) {
-      setError(error.message || "Failed to load checklists");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchProgress = async (checklistId: string) => {
-    try {
-      setError("");
-      const response = await api.getChecklistProgress(checklistId);
-      setProgress(response.data);
-      
-      // Mock workload data - in production, this would come from a dedicated API
-      // For now, we'll show placeholder data
-      setWorkloadData([]);
-    } catch (error: any) {
-      setError(error.message || "Failed to load progress data");
-      setProgress(null);
-    }
-  };
 
   const getStatusColor = (status: string) => {
     switch (status) {

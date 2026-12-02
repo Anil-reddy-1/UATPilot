@@ -1,4 +1,4 @@
-import { useState, useEffect, Fragment } from "react";
+import { useCallback, useState, useEffect, Fragment } from "react";
 import { useProjectFilter } from "@/context/ProjectFilterContext";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/utils/api";
@@ -26,9 +26,11 @@ import {
   AlertTriangle,
   Bug,
   CircleDot,
+  type LucideIcon,
 } from "lucide-react";
 
 import { statusVariants } from "@/components/ui/status-badge";
+import { errorMessage } from "@/lib/errors";
 
 interface ChecklistItem {
   id: string;
@@ -62,7 +64,7 @@ const STATUS_TRANSITIONS: Record<string, string[]> = {
   issue_raised: ["pending", "in_progress"],
 };
 
-const statusBadge: Record<string, { className: string; icon: any }> = {
+const statusBadge: Record<string, { className: string; icon: LucideIcon }> = {
   pending:      { className: "bg-slate-100 text-slate-600 border-slate-200",   icon: Clock },
   in_progress:  { className: "bg-blue-50 text-blue-700 border-blue-200",       icon: CircleDot },
   completed:    { className: "bg-emerald-50 text-emerald-700 border-emerald-200", icon: CheckCircle2 },
@@ -81,7 +83,6 @@ export function BusinessUserDashboard() {
   const { profile } = useAuth();
   const [items, setItems] = useState<ChecklistItem[]>([]);
   const [stats, setStats] = useState({ total: 0, pending: 0, inProgress: 0, completed: 0, blocked: 0 });
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
@@ -100,26 +101,55 @@ export function BusinessUserDashboard() {
     .filter((i) => !selectedProjectId || i.project?.id === selectedProjectId)
     .slice()
     .sort((a, b) => (a.project?.name ?? "").localeCompare(b.project?.name ?? ""));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { fetchMyItems(); }, [selectedProjectId]);
+  // Fetching is kept free of state updates so the effect can apply the result
+  // in a callback; retries and post-update refreshes go through fetchMyItems.
+  const fetchDashboard = useCallback(
+    () => Promise.all([api.getMyItems(), api.getBusinessUserStats(selectedProjectId)]),
+    [selectedProjectId]
+  );
+  const applyDashboard = useCallback(([itemsRes, statsRes]: Awaited<ReturnType<typeof fetchDashboard>>) => {
+    setItems(itemsRes.data || []);
+    if (statsRes.success) setStats(statsRes.data);
+  }, []);
+  const failDashboard = useCallback((err: unknown) => {
+    setError(errorMessage(err, "Failed to load dashboard data"));
+    setItems([]);
+  }, []);
+
+  // Spinner until data for the current project filter has arrived, and during refreshes.
+  const projectKey = selectedProjectId ?? "all";
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const loading = loadedKey !== projectKey || refreshing;
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchDashboard()
+      .then((res) => {
+        if (cancelled) return;
+        setError("");
+        applyDashboard(res);
+      })
+      .catch((err) => {
+        if (!cancelled) failDashboard(err);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadedKey(projectKey);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectKey, fetchDashboard, applyDashboard, failDashboard]);
 
   const fetchMyItems = async () => {
     try {
-      setLoading(true);
+      setRefreshing(true);
       setError("");
-      const [itemsRes, statsRes] = await Promise.all([
-        api.getMyItems(),
-        api.getBusinessUserStats(selectedProjectId)
-      ]);
-      setItems(itemsRes.data || []);
-      if (statsRes.success) {
-        setStats(statsRes.data);
-      }
-    } catch (error: any) {
-      setError(error.message || "Failed to load dashboard data");
-      setItems([]);
+      applyDashboard(await fetchDashboard());
+    } catch (err) {
+      failDashboard(err);
     } finally {
-      setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -144,8 +174,8 @@ export function BusinessUserDashboard() {
       await api.updateChecklistItemStatus(selectedItem.id, newStatus, comment.trim() || undefined, evidenceUrl.trim() || undefined);
       await fetchMyItems();
       closeStatusModal();
-    } catch (error: any) {
-      alert(`Failed to update status: ${error.message}`);
+    } catch (error) {
+      alert(`Failed to update status: ${errorMessage(error, "unexpected error")}`);
     } finally {
       setUpdatingId(null);
     }

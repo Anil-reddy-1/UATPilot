@@ -7,6 +7,7 @@
 import { useState } from "react";
 import { api } from "../utils/api";
 import { Sparkles, Loader2 } from "lucide-react";
+import { errorMessage } from "@/lib/errors";
 
 // Must match reportIssueSchema in backend/src/middleware/issueValidation.js
 export const MIN_DESCRIPTION_LENGTH = 10;
@@ -45,8 +46,8 @@ export function ReportIssueModal({
       if (response.success && response.data?.enhancedText) {
         setDescription(response.data.enhancedText);
       }
-    } catch (err: any) {
-      setError(err.message || "Failed to enhance description");
+    } catch (err) {
+      setError(errorMessage(err, "Failed to enhance description"));
     } finally {
       setIsEnhancing(false);
     }
@@ -80,8 +81,8 @@ export function ReportIssueModal({
 
       onSuccess();
       onClose();
-    } catch (err: any) {
-      setError(err.message || "Failed to report issue");
+    } catch (err) {
+      setError(errorMessage(err, "Failed to report issue"));
     } finally {
       setIsSubmitting(false);
     }

@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Notice } from "@/components/ui/notice";
 import type { ProjectSummary } from "@/types/project";
+import { errorMessage } from "@/lib/errors";
 
 const ALLOWED = [".pdf", ".docx", ".txt", ".md"];
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -73,8 +74,8 @@ export function BrdUploadForm({
       setFile(null);
       setInputKey((k) => k + 1);
       onUploaded?.();
-    } catch (err: any) {
-      setMessage({ tone: "error", text: err.message || "Upload failed." });
+    } catch (err) {
+      setMessage({ tone: "error", text: errorMessage(err, "Upload failed.") });
     } finally {
       setUploading(false);
     }

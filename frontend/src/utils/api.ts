@@ -3,6 +3,25 @@ import { apiErrorMessage } from "./apiError";
 
 const API_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:4001";
 
+/** Fields the PM can edit on a checklist item (PATCH /checklist-items/:id). */
+export interface ChecklistItemUpdate {
+  description?: string;
+  sourceAcReference?: string | null;
+  dueAt?: string | null;
+  groupId?: string | null;
+}
+
+/** `?a=1&b=2` from defined values, or "" when there are none. */
+function queryString(params?: Record<string, string | number | undefined>): string {
+  if (!params) return "";
+  const q = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined) q.set(key, String(value));
+  }
+  const qs = q.toString();
+  return qs ? `?${qs}` : "";
+}
+
 async function fetchWithAuth(endpoint: string, options: RequestInit = {}) {
   const user = auth.currentUser;
   let token = "";
@@ -72,7 +91,7 @@ export const api = {
 
   // Notification endpoints
   getNotifications: (params?: { limit?: number; offset?: number }) => 
-    fetchWithAuth(`/api/v1/notifications${params ? `?${new URLSearchParams(params as any)}` : ''}`, { method: "GET" }),
+    fetchWithAuth(`/api/v1/notifications${queryString(params)}`, { method: "GET" }),
   markNotificationRead: (id: string) => 
     fetchWithAuth(`/api/v1/notifications/${id}/read`, { method: "PATCH" }),
   markAllNotificationsRead: () => 
@@ -140,7 +159,7 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ status }),
     }),
-  updateChecklistItem: (id: string, data: any) =>
+  updateChecklistItem: (id: string, data: ChecklistItemUpdate) =>
     fetchWithAuth(`/api/v1/checklist-items/${id}`, {
       method: "PATCH",
       body: JSON.stringify(data),

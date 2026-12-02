@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { onAuthStateChanged, signOut as firebaseSignOut, signInWithEmailAndPassword, type User } from "firebase/auth";
 import { auth } from "../firebase";
 import { api } from "../utils/api";
+import { errorMessage } from "@/lib/errors";
 
 interface BackendProfile {
   id: string;
@@ -41,8 +42,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setError(null);
       const data = await api.getMe();
       setProfile(data.data);
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(errorMessage(err, "Something went wrong."));
       setProfile(null);
     }
   };
@@ -55,8 +56,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         try {
           await api.syncUser();
           await fetchProfile();
-        } catch (err: any) {
-          setError(err.message);
+        } catch (err) {
+          setError(errorMessage(err, "Something went wrong."));
         }
       } else {
         setProfile(null);
@@ -72,8 +73,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await signInWithEmailAndPassword(auth, email, password);
       // onAuthStateChanged will trigger profile sync automatically
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(errorMessage(err, "Something went wrong."));
       throw err;
     }
   };

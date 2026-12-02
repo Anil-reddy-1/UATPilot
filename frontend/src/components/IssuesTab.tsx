@@ -4,7 +4,7 @@
  * Displays all issues with status, severity, Jira link, and sync status
  */
 
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Notice } from "@/components/ui/notice";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -42,6 +42,7 @@ import {
   Zap,
   X,
 } from "lucide-react";
+import { errorMessage } from "@/lib/errors";
 
 interface Issue {
   id: string;
@@ -92,15 +93,43 @@ const statusConfig = {
 
 export function IssuesTab() {
   const [issues, setIssues] = useState<Issue[]>([]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   
   // Filters
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [severityFilter, setSeverityFilter] = useState<string>("all");
   const [resolving, setResolving] = useState<Issue | null>(null);
   const [resolution, setResolution] = useState<{ status: "resolved" | "closed"; note: string }>({ status: "resolved", note: "" });
   const [actionBusy, setActionBusy] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+
+  // Loading = the current filters haven't been fetched yet. State is only set
+  // in promise callbacks, so this can run from an effect.
+  const filterKey = `${statusFilter}|${severityFilter}`;
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const loading = loadedKey !== filterKey;
+
+  const fetchIssues = useCallback(() => {
+    const params: { status?: string; severity?: string } = {};
+    if (statusFilter !== "all") params.status = statusFilter;
+    if (severityFilter !== "all") params.severity = severityFilter;
+    const key = `${statusFilter}|${severityFilter}`;
+    return api
+      .getIssues(params)
+      .then((response) => {
+        setIssues(response.data.issues);
+        setError("");
+      })
+      .catch((err) => setError(errorMessage(err, "Failed to load issues")))
+      .finally(() => setLoadedKey(key));
+  }, [statusFilter, severityFilter]);
+
+  /** Manual refresh: show the spinner again while reloading. */
+  const refresh = () => {
+    setLoadedKey(null);
+    setError("");
+    fetchIssues();
+  };
 
   const submitResolution = async () => {
     if (!resolving || !resolution.note.trim()) return;
@@ -111,8 +140,8 @@ export function IssuesTab() {
       setResolving(null);
       setResolution({ status: "resolved", note: "" });
       fetchIssues();
-    } catch (err: any) {
-      setActionNotice({ tone: "error", text: err.message || "Couldn't update the issue." });
+    } catch (err) {
+      setActionNotice({ tone: "error", text: errorMessage(err, "Couldn't update the issue.") });
     } finally {
       setActionBusy(null);
     }
@@ -125,35 +154,16 @@ export function IssuesTab() {
       const key = res.data?.jiraIssueKey || res.data?.issue?.jiraIssueKey;
       setActionNotice({ tone: "success", text: key ? `Synced to Jira as ${key}.` : "Already synced to Jira." });
       fetchIssues();
-    } catch (err: any) {
-      setActionNotice({ tone: "error", text: `${err.message || "Jira sync failed"}. You can resolve the issue manually instead.` });
+    } catch (err) {
+      setActionNotice({ tone: "error", text: `${errorMessage(err, "Jira sync failed")}. You can resolve the issue manually instead.` });
     } finally {
       setActionBusy(null);
     }
   };
-  const [severityFilter, setSeverityFilter] = useState<string>("all");
 
   useEffect(() => {
     fetchIssues();
-  }, [statusFilter, severityFilter]);
-
-  const fetchIssues = async () => {
-    try {
-      setLoading(true);
-      setError("");
-      
-      const params: any = {};
-      if (statusFilter !== "all") params.status = statusFilter;
-      if (severityFilter !== "all") params.severity = severityFilter;
-      
-      const response = await api.getIssues(params);
-      setIssues(response.data.issues);
-    } catch (err: any) {
-      setError(err.message || "Failed to load issues");
-    } finally {
-      setLoading(false);
-    }
-  };
+  }, [fetchIssues]);
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString("en-US", {
@@ -196,7 +206,7 @@ export function IssuesTab() {
               <CardTitle className="text-base">Reported Issues</CardTitle>
             </div>
             <Button 
-              onClick={fetchIssues} 
+              onClick={refresh} 
               variant="outline" 
               size="sm"
               disabled={loading}
@@ -256,7 +266,7 @@ export function IssuesTab() {
           {error && (
             <ErrorState 
               message={error}
-              onRetry={fetchIssues}
+              onRetry={refresh}
             />
           )}
 

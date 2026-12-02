@@ -4,7 +4,7 @@
  * Displays all issues with filtering, sorting, bulk actions, and priority management
  */
 
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api } from "../utils/api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -39,6 +39,7 @@ import {
   RefreshCw,
   ArrowUpDown,
 } from "lucide-react";
+import { errorMessage } from "@/lib/errors";
 
 interface Issue {
   id: string;
@@ -88,7 +89,6 @@ const statusConfig: Record<string, { label: string; color: string; icon: typeof 
 
 export function IssuesTabEnhanced() {
   const [issues, setIssues] = useState<Issue[]>([]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -97,28 +97,38 @@ export function IssuesTabEnhanced() {
   const [selectedIssues, setSelectedIssues] = useState<Set<string>>(new Set());
   const [bulkActionDialogOpen, setBulkActionDialogOpen] = useState(false);
 
-  useEffect(() => {
-    fetchIssues();
+  // Loading = the current filters haven't been fetched yet. State is only set
+  // in promise callbacks, so this can run from an effect.
+  const filterKey = `${statusFilter}|${severityFilter}`;
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const loading = loadedKey !== filterKey;
+
+  const fetchIssues = useCallback(() => {
+    const params: { status?: string; severity?: string } = {};
+    if (statusFilter !== "all") params.status = statusFilter;
+    if (severityFilter !== "all") params.severity = severityFilter;
+    const key = `${statusFilter}|${severityFilter}`;
+    return api
+      .getIssues(params)
+      .then((response) => {
+        setIssues(response.data.issues || []);
+        setSelectedIssues(new Set());
+        setError("");
+      })
+      .catch((err) => setError(errorMessage(err, "Failed to load issues")))
+      .finally(() => setLoadedKey(key));
   }, [statusFilter, severityFilter]);
 
-  const fetchIssues = async () => {
-    try {
-      setLoading(true);
-      setError("");
-      
-      const params: any = {};
-      if (statusFilter !== "all") params.status = statusFilter;
-      if (severityFilter !== "all") params.severity = severityFilter;
-      
-      const response = await api.getIssues(params);
-      setIssues(response.data.issues || []);
-      setSelectedIssues(new Set());
-    } catch (err: any) {
-      setError(err.message || "Failed to load issues");
-    } finally {
-      setLoading(false);
-    }
+  /** Manual refresh: show the spinner again while reloading. */
+  const refresh = () => {
+    setLoadedKey(null);
+    setError("");
+    fetchIssues();
   };
+
+  useEffect(() => {
+    fetchIssues();
+  }, [fetchIssues]);
 
   const clearFilters = () => {
     setStatusFilter("all");
@@ -268,7 +278,7 @@ export function IssuesTabEnhanced() {
 
               {/* Sort */}
               <div className="w-full sm:w-40">
-                <Select value={sortBy} onValueChange={(v: any) => setSortBy(v)}>
+                <Select value={sortBy} onValueChange={(v) => setSortBy(v as typeof sortBy)}>
                   <SelectTrigger>
                     <ArrowUpDown className="h-4 w-4 mr-2" />
                     <SelectValue />
@@ -286,7 +296,7 @@ export function IssuesTabEnhanced() {
                 Clear
               </Button>
 
-              <Button variant="outline" onClick={fetchIssues}>
+              <Button variant="outline" onClick={refresh}>
                 <RefreshCw className="h-4 w-4 mr-2" />
                 Refresh
               </Button>

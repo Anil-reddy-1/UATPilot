@@ -22,8 +22,8 @@ export function ForgotPassword() {
     try {
       await sendPasswordResetEmail(auth, email);
       setMessage("Password reset email sent! Check your inbox.");
-    } catch (err: any) {
-      setError(err.code === "auth/user-not-found"
+    } catch (err) {
+      setError(firebaseErrorCode(err) === "auth/user-not-found"
         ? "No account found with this email."
         : "Failed to send reset email. Please try again.");
     } finally {
@@ -90,4 +90,9 @@ export function ForgotPassword() {
       </Card>
     </div>
   );
+}
+
+/** Firebase Auth errors carry a string `code` like "auth/wrong-password". */
+function firebaseErrorCode(err: unknown): string {
+  return typeof err === "object" && err !== null && "code" in err && typeof err.code === "string" ? err.code : "";
 }

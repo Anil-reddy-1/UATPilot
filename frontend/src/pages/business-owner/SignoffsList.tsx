@@ -1,6 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "@/utils/api";
+import { errorMessage } from "@/lib/errors";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -74,22 +75,23 @@ export function SignoffsList() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
 
-  useEffect(() => {
-    fetchSignoffs();
-  }, []);
-
-  const fetchSignoffs = async () => {
+  const fetchSignoffs = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
       const response = await api.getSignoffs();
       setSignoffs(response.data || []);
-    } catch (error: any) {
-      setError(error.message || "Failed to fetch signoffs");
+    } catch (error) {
+      setError(errorMessage(error, "Failed to fetch signoffs"));
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  // Loads start a microtask after the effect, so no state is set synchronously inside it.
+  useEffect(() => {
+    void Promise.resolve().then(fetchSignoffs);
+  }, [fetchSignoffs]);
 
   const clearFilters = () => {
     setStatusFilter("all");

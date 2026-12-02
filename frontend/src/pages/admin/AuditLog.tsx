@@ -1,5 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { api } from "@/utils/api";
+import { errorMessage } from "@/lib/errors";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -31,7 +32,7 @@ interface AuditLog {
   action: string;
   entityType: string;
   entityId: string;
-  metadata: Record<string, any> | null;
+  metadata: Record<string, unknown> | null;
   createdAt: string;
   actor?: {
     email: string;
@@ -72,15 +73,7 @@ export function AuditLog() {
   const [brds, setBrds] = useState<Array<{ id: string; title: string; releaseName: string }>>([]);
   const limit = 50;
 
-  useEffect(() => {
-    fetchFilters();
-  }, []);
-
-  useEffect(() => {
-    fetchLogs();
-  }, [currentPage, entityTypeFilter, actionFilter, brdFilter]);
-
-  const fetchFilters = async () => {
+  const fetchFilters = useCallback(async () => {
     try {
       const [actionsRes, entityTypesRes, brdsRes] = await Promise.all([
         api.getAuditLogFilters().actions,
@@ -90,16 +83,16 @@ export function AuditLog() {
       setActions(actionsRes.data || []);
       setEntityTypes(entityTypesRes.data || []);
       setBrds(brdsRes.data || []);
-    } catch (error: any) {
+    } catch (error) {
       console.error("Failed to fetch filters:", error);
     }
-  };
+  }, []);
 
-  const fetchLogs = async () => {
+  const fetchLogs = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
-      const params: any = {
+      const params: NonNullable<Parameters<typeof api.getAuditLogs>[0]> = {
         page: currentPage,
         limit,
       };
@@ -113,12 +106,21 @@ export function AuditLog() {
         setTotalPages(response.meta.pagination.totalPages);
         setTotalCount(response.meta.pagination.total);
       }
-    } catch (error: any) {
-      setError(error.message || "Failed to fetch audit logs");
+    } catch (error) {
+      setError(errorMessage(error, "Failed to fetch audit logs"));
     } finally {
       setLoading(false);
     }
-  };
+  }, [currentPage, entityTypeFilter, actionFilter, brdFilter]);
+
+  // Loads start a microtask after the effect, so no state is set synchronously inside it.
+  useEffect(() => {
+    void Promise.resolve().then(fetchFilters);
+  }, [fetchFilters]);
+
+  useEffect(() => {
+    void Promise.resolve().then(fetchLogs);
+  }, [fetchLogs]);
 
   const clearFilters = () => {
     setEntityTypeFilter("all");

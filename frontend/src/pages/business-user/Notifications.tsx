@@ -5,6 +5,7 @@ import { useChatUnread } from "@/context/ChatUnreadContext";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Bell, CheckCircle2, Circle, Loader2, MessagesSquare } from "lucide-react";
+import { errorMessage } from "@/lib/errors";
 
 interface Notification {
   id: string;
@@ -26,23 +27,22 @@ export function Notifications() {
   const { refresh: refreshUnread } = useChatUnread();
 
   useEffect(() => {
-    fetchNotifications();
+    let cancelled = false;
+    api
+      .getNotifications()
+      .then((response) => {
+        if (!cancelled && response.success) setNotifications(response.data.notifications);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(errorMessage(err, "Failed to load notifications"));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
-
-  const fetchNotifications = async () => {
-    try {
-      setLoading(true);
-      setError("");
-      const response = await api.getNotifications();
-      if (response.success) {
-        setNotifications(response.data.notifications);
-      }
-    } catch (err: any) {
-      setError(err.message || "Failed to load notifications");
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleMarkAsRead = async (id: string) => {
     try {
@@ -50,7 +50,7 @@ export function Notifications() {
       await api.markNotificationRead(id);
       setNotifications(notifications.map(n => n.id === id ? { ...n, isRead: true } : n));
       refreshUnread();
-    } catch (err: any) {
+    } catch (err) {
       console.error("Failed to mark as read", err);
     } finally {
       setMarkingId(null);
@@ -62,7 +62,7 @@ export function Notifications() {
       await api.markAllNotificationsRead();
       setNotifications(notifications.map(n => ({ ...n, isRead: true })));
       refreshUnread();
-    } catch (err: any) {
+    } catch (err) {
       console.error("Failed to mark all as read", err);
     }
   };

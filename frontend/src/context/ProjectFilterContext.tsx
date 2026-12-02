@@ -38,27 +38,33 @@ export function ProjectFilterProvider({ children }: { children: ReactNode }) {
   const { profile } = useAuth();
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [selectedProjectId, setSelected] = useState<string | null>(readStored);
-  const [loading, setLoading] = useState(false);
+  // Starts true so pages show "loading" rather than an empty list on first render.
+  const [loading, setLoading] = useState(true);
+
+  // Sets state only after the request settles, so it can run from an effect.
+  const fetchProjects = useCallback(async () => {
+    if (!profile) return;
+    return api
+      .getProjects()
+      .then((res) => {
+        const list: ProjectSummary[] = res.data || [];
+        setProjects(list);
+        // Drop a remembered project the user can no longer see
+        setSelected((current) => (current && !list.some((p) => p.id === current) ? null : current));
+      })
+      .catch(() => setProjects([]))
+      .finally(() => setLoading(false));
+  }, [profile]);
+
+  useEffect(() => {
+    fetchProjects();
+  }, [fetchProjects]);
 
   const reloadProjects = useCallback(async () => {
     if (!profile) return;
     setLoading(true);
-    try {
-      const res = await api.getProjects();
-      const list: ProjectSummary[] = res.data || [];
-      setProjects(list);
-      // Drop a remembered project the user can no longer see
-      setSelected((current) => (current && !list.some((p) => p.id === current) ? null : current));
-    } catch {
-      setProjects([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [profile]);
-
-  useEffect(() => {
-    reloadProjects();
-  }, [reloadProjects]);
+    await fetchProjects();
+  }, [profile, fetchProjects]);
 
   const setSelectedProjectId = useCallback((id: string | null) => {
     setSelected(id);
@@ -72,9 +78,10 @@ export function ProjectFilterProvider({ children }: { children: ReactNode }) {
       selectedProject: projects.find((p) => p.id === selectedProjectId) ?? null,
       setSelectedProjectId,
       reloadProjects,
-      loading,
+      // Nothing is loading while signed out.
+      loading: Boolean(profile) && loading,
     }),
-    [projects, selectedProjectId, setSelectedProjectId, reloadProjects, loading]
+    [projects, selectedProjectId, setSelectedProjectId, reloadProjects, loading, profile]
   );
 
   return <ProjectFilterContext.Provider value={value}>{children}</ProjectFilterContext.Provider>;

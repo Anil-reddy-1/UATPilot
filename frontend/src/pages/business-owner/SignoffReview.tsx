@@ -1,7 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/utils/api";
+import { errorMessage } from "@/lib/errors";
 import { Loader2 } from "lucide-react";
 import { Notice } from "@/components/ui/notice";
 
@@ -61,23 +62,23 @@ export function SignoffReview() {
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    if (id) {
-      fetchSignoff();
-    }
-  }, [id]);
-
-  const fetchSignoff = async () => {
+  const fetchSignoff = useCallback(async () => {
+    if (!id) return;
     try {
       setLoading(true);
-      const response = await api.getSignoff(id!);
+      const response = await api.getSignoff(id);
       setSignoff(response.data);
-    } catch (error: any) {
-      setError(error.message || "Failed to load sign-off");
+    } catch (error) {
+      setError(errorMessage(error, "Failed to load sign-off"));
     } finally {
       setLoading(false);
     }
-  };
+  }, [id]);
+
+  // Loads start a microtask after the effect, so no state is set synchronously inside it.
+  useEffect(() => {
+    void Promise.resolve().then(fetchSignoff);
+  }, [fetchSignoff]);
 
   const handleApprove = async () => {
     if (!confirm("Approve this sign-off? This will mark the UAT as complete and approved for release.")) {
@@ -89,8 +90,8 @@ export function SignoffReview() {
       await api.decideSignoff(signoff!.id, "approved");
       setNotice({ tone: "success", text: "Sign-off approved. The checklist is now locked." });
       await fetchSignoff(); // Refresh to show updated status
-    } catch (error: any) {
-      setNotice({ tone: "error", text: `Couldn't approve: ${error.message}` });
+    } catch (error) {
+      setNotice({ tone: "error", text: `Couldn't approve: ${errorMessage(error, "unknown error")}` });
       await fetchSignoff();
     } finally {
       setSubmitting(false);
@@ -109,8 +110,8 @@ export function SignoffReview() {
       setNotice({ tone: "success", text: "Sign-off rejected. The checklist is back in testing for rework." });
       setShowRejectModal(false);
       await fetchSignoff(); // Refresh to show updated status
-    } catch (error: any) {
-      setNotice({ tone: "error", text: `Couldn't reject: ${error.message}` });
+    } catch (error) {
+      setNotice({ tone: "error", text: `Couldn't reject: ${errorMessage(error, "unknown error")}` });
     } finally {
       setSubmitting(false);
     }

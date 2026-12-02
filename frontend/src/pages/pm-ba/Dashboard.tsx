@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, type ComponentProps } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/utils/api";
@@ -28,6 +28,7 @@ import {
   Trash2,
   Eye,
 } from "lucide-react";
+import { errorMessage } from "@/lib/errors";
 
 interface BRD {
   id: string;
@@ -52,18 +53,17 @@ function greeting() {
   return "Good evening";
 }
 
-const statusConfig: Record<string, { label: string; variant: any; className: string }> = {
-  uploaded: { label: "Uploaded", variant: "secondary", className: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-800" },
-  processing: { label: "Processing", variant: "secondary", className: "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-300 dark:border-blue-800" },
-  processed: { label: "Processed", variant: "secondary", className: "bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-900/30 dark:text-violet-300 dark:border-violet-800" },
-  failed: { label: "Failed", variant: "destructive", className: "" },
+const statusConfig: Record<string, { label: string; variant: ComponentProps<typeof StatusBadge>["variant"] }> = {
+  uploaded: { label: "Uploaded", variant: "success" },
+  processing: { label: "Processing", variant: "info" },
+  processed: { label: "Processed", variant: "neutral" },
+  failed: { label: "Failed", variant: "error" },
 };
 
 export function PmBaDashboard() {
   const { profile } = useAuth();
   const navigate = useNavigate();
   const [brds, setBrds] = useState<BRD[]>([]);
-  const [loading, setLoading] = useState(true);
   const { projects, selectedProjectId, selectedProject, reloadProjects } = useProjectFilter();
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [generatingId, setGeneratingId] = useState<string | null>(null);
@@ -71,28 +71,33 @@ export function PmBaDashboard() {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [stats, setStats] = useState({ totalBrds: 0, readyForChecklist: 0, processed: 0, failed: 0 });
 
-  useEffect(() => {
-    fetchData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedProjectId]);
+  // Spinner until the data for the current project filter (or the latest
+  // reload) has arrived.
+  const [reloadTick, setReloadTick] = useState(0);
+  const queryKey = `${selectedProjectId ?? "all"}|${reloadTick}`;
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const loading = loadedKey !== queryKey;
+  const fetchData = () => setReloadTick((n) => n + 1);
 
-  const fetchData = async () => {
-    try {
-      setLoading(true);
-      const [brdsRes, statsRes] = await Promise.all([
-        api.getBrds({ page: 1, limit: 50, project_id: selectedProjectId }),
-        api.getPmBaStats(selectedProjectId)
-      ]);
-      setBrds(brdsRes.data);
-      if (statsRes.success) {
-        setStats(statsRes.data);
-      }
-    } catch (error: any) {
-      console.error("Failed to fetch dashboard data:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      api.getBrds({ page: 1, limit: 50, project_id: selectedProjectId }),
+      api.getPmBaStats(selectedProjectId),
+    ])
+      .then(([brdsRes, statsRes]) => {
+        if (cancelled) return;
+        setBrds(brdsRes.data);
+        if (statsRes.success) setStats(statsRes.data);
+      })
+      .catch((err) => console.error("Failed to fetch dashboard data:", err))
+      .finally(() => {
+        if (!cancelled) setLoadedKey(queryKey);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [queryKey, selectedProjectId]);
 
   const handleGenerateChecklist = async (brdId: string) => {
     setGeneratingId(brdId);
@@ -100,8 +105,8 @@ export function PmBaDashboard() {
       const response = await api.generateChecklist(brdId);
       const checklistId = response.data.checklist.id;
       navigate(`/checklist/${checklistId}/review`);
-    } catch (error: any) {
-      setNotice({ tone: "error", text: `Couldn't generate the checklist: ${error.message}` });
+    } catch (error) {
+      setNotice({ tone: "error", text: `Couldn't generate the checklist: ${errorMessage(error, "unexpected error")}` });
     } finally {
       setGeneratingId(null);
     }
@@ -114,8 +119,8 @@ export function PmBaDashboard() {
       setNotice({ tone: "success", text: `"${brdTitle}" deleted.` });
       fetchData();
       reloadProjects();
-    } catch (error: any) {
-      setNotice({ tone: "error", text: `Couldn't delete "${brdTitle}": ${error.message}` });
+    } catch (error) {
+      setNotice({ tone: "error", text: `Couldn't delete "${brdTitle}": ${errorMessage(error, "unexpected error")}` });
     } finally {
       setDeletingId(null);
       setConfirmDeleteId(null);

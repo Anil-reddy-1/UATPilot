@@ -1,5 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { api } from "@/utils/api";
+import { errorMessage } from "@/lib/errors";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -54,11 +55,7 @@ export function UserManagement() {
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const limit = 20;
 
-  useEffect(() => {
-    fetchUsers();
-  }, [currentPage, roleFilter]);
-
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
@@ -75,12 +72,17 @@ export function UserManagement() {
         setTotalPages(response.meta.pagination.totalPages);
         setTotalCount(response.meta.pagination.total);
       }
-    } catch (error: any) {
-      setError(error.message || "Failed to fetch users");
+    } catch (error) {
+      setError(errorMessage(error, "Failed to fetch users"));
     } finally {
       setLoading(false);
     }
-  };
+  }, [currentPage, roleFilter]);
+
+  // Loads start a microtask after the effect, so no state is set synchronously inside it.
+  useEffect(() => {
+    void Promise.resolve().then(fetchUsers);
+  }, [fetchUsers]);
 
   const handleEditRole = (user: User) => {
     setEditingUserId(user.id);
@@ -94,8 +96,8 @@ export function UserManagement() {
       await api.updateUserRole(userId, newRole);
       setEditingUserId(null);
       fetchUsers();
-    } catch (err: any) {
-      alert(`Failed to update role: ${err.message}`);
+    } catch (err) {
+      alert(`Failed to update role: ${errorMessage(err, "unknown error")}`);
     } finally {
       setUpdatingId(null);
     }

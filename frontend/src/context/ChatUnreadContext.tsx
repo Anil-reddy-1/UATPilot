@@ -87,9 +87,7 @@ export function ChatUnreadProvider({ children }: { children: ReactNode }) {
 }
 
 /** Outside the provider (e.g. isolated component tests) this is a no-op. */
-// eslint-disable-next-line react-refresh/only-export-components
 export const useChatUnread = () => useContext(ChatUnreadContext);
 
 /** "99+" style label for a count badge. */
-// eslint-disable-next-line react-refresh/only-export-components
 export const badgeLabel = (n: number) => (n > 99 ? "99+" : String(n));

@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Notice } from "@/components/ui/notice";
 import type { ProjectSummary } from "@/types/project";
+import { errorMessage } from "@/lib/errors";
 
 /**
  * Move a BRD (with its checklist, issues and sign-offs) to another project the
@@ -40,8 +41,8 @@ export function MoveBrdDialog({
       onMoved(res.data?.unassignedItemIds?.length ?? 0);
       setTarget("");
       onOpenChange(false);
-    } catch (err: any) {
-      setError(err.message || "Couldn't move this BRD.");
+    } catch (err) {
+      setError(errorMessage(err, "Couldn't move this BRD."));
     } finally {
       setMoving(false);
     }

@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Check, Copy, Loader2, RefreshCw, Webhook } from "lucide-react";
 import { api } from "@/utils/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
+import { errorMessage } from "@/lib/errors";
 
 type Outcome = "processed" | "ignored" | "stale" | "duplicate" | "rejected" | "failed";
 
@@ -64,22 +65,29 @@ export function JiraWebhookPanel() {
   const [error, setError] = useState("");
   const webhookUrl = `${window.location.origin}/api/v1/webhooks/jira`;
 
-  const load = async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const res = await api.getJiraWebhookStatus();
-      setStatus(res.data);
-    } catch (err: any) {
-      setError(err.message || "Couldn't load webhook status.");
-    } finally {
-      setLoading(false);
-    }
-  };
+  // Sets state only after the request settles, so it can run from an effect.
+  const fetchStatus = useCallback(
+    () =>
+      api
+        .getJiraWebhookStatus()
+        .then((res) => {
+          setStatus(res.data);
+          setError("");
+        })
+        .catch((err) => setError(errorMessage(err, "Couldn't load webhook status.")))
+        .finally(() => setLoading(false)),
+    []
+  );
 
   useEffect(() => {
-    load();
-  }, []);
+    fetchStatus();
+  }, [fetchStatus]);
+
+  const refresh = () => {
+    setLoading(true);
+    setError("");
+    fetchStatus();
+  };
 
   const counts = status?.last24h;
   const problems = counts ? counts.rejected + counts.failed : 0;
@@ -90,7 +98,7 @@ export function JiraWebhookPanel() {
         <CardTitle className="text-base flex items-center gap-2">
           <Webhook className="h-4 w-4 text-primary" /> Jira webhook
         </CardTitle>
-        <Button size="sm" variant="ghost" onClick={load} disabled={loading} aria-label="Refresh webhook status">
+        <Button size="sm" variant="ghost" onClick={refresh} disabled={loading} aria-label="Refresh webhook status">
           {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
         </Button>
       </CardHeader>

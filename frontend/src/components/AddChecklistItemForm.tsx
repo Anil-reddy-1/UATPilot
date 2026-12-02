@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Notice } from "@/components/ui/notice";
 import type { ProjectMember } from "@/types/project";
+import { errorMessage } from "@/lib/errors";
 
 const NONE = "__none__";
 
@@ -58,8 +59,8 @@ export function AddChecklistItemForm({
       setGroupId(NONE);
       setAssignee(NONE);
       onAdded();
-    } catch (err: any) {
-      setError(err.message || "Couldn't add the item.");
+    } catch (err) {
+      setError(errorMessage(err, "Couldn't add the item."));
     } finally {
       setSaving(false);
     }

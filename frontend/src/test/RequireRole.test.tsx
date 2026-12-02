@@ -11,6 +11,14 @@ import { render, screen } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import { RequireRole } from '../components/RequireRole';
 import * as AuthContext from '../context/AuthContext';
+import type { User } from 'firebase/auth';
+
+// Typed builders for partial auth state (the component only reads a few fields).
+type AuthValue = ReturnType<typeof AuthContext.useAuth>;
+type Profile = NonNullable<AuthValue['profile']>;
+const authValue = (value: Partial<AuthValue>) => value as AuthValue;
+const profileOf = (profile: Partial<Profile>) => profile as Profile;
+const firebaseUserOf = (user: Partial<User>) => user as User;
 
 // Mock the AuthContext
 vi.mock('../context/AuthContext', () => ({
@@ -39,13 +47,13 @@ describe('RequireRole Component', () => {
 
   describe('Loading State', () => {
     it('should show loading spinner while auth is loading', () => {
-      mockUseAuth.mockReturnValue({
+      mockUseAuth.mockReturnValue(authValue({
         firebaseUser: null,
         profile: null,
         loading: true,
         error: null,
         signOut: vi.fn(),
-      } as any);
+      }));
 
       renderWithRouter(
         <RequireRole roles={['pm_ba']}>
@@ -60,13 +68,13 @@ describe('RequireRole Component', () => {
 
   describe('Unauthenticated User', () => {
     it('should redirect to login when user is not authenticated', () => {
-      mockUseAuth.mockReturnValue({
+      mockUseAuth.mockReturnValue(authValue({
         firebaseUser: null,
         profile: null,
         loading: false,
         error: null,
         signOut: vi.fn(),
-      } as any);
+      }));
 
       renderWithRouter(
         <RequireRole roles={['pm_ba']}>
@@ -82,13 +90,13 @@ describe('RequireRole Component', () => {
   describe('Error State', () => {
     it('should show error screen when backend sync fails', () => {
       const mockSignOut = vi.fn();
-      mockUseAuth.mockReturnValue({
-        firebaseUser: { uid: 'test-uid' } as any,
+      mockUseAuth.mockReturnValue(authValue({
+        firebaseUser: firebaseUserOf({ uid: 'test-uid' }),
         profile: null,
         loading: false,
         error: 'Failed to sync user profile with backend',
         signOut: mockSignOut,
-      } as any);
+      }));
 
       renderWithRouter(
         <RequireRole roles={['pm_ba']}>
@@ -104,13 +112,13 @@ describe('RequireRole Component', () => {
 
   describe('Profile Syncing State', () => {
     it('should show "setting up account" when authenticated but profile not yet loaded', () => {
-      mockUseAuth.mockReturnValue({
-        firebaseUser: { uid: 'test-uid', email: 'test@example.com' } as any,
+      mockUseAuth.mockReturnValue(authValue({
+        firebaseUser: firebaseUserOf({ uid: 'test-uid', email: 'test@example.com' }),
         profile: null,
         loading: false,
         error: null,
         signOut: vi.fn(),
-      } as any);
+      }));
 
       renderWithRouter(
         <RequireRole roles={['pm_ba']}>
@@ -125,18 +133,18 @@ describe('RequireRole Component', () => {
 
   describe('Role Authorization - Single Role', () => {
     it('should render children when user has required role', () => {
-      mockUseAuth.mockReturnValue({
-        firebaseUser: { uid: 'pm-uid' } as any,
-        profile: {
+      mockUseAuth.mockReturnValue(authValue({
+        firebaseUser: firebaseUserOf({ uid: 'pm-uid' }),
+        profile: profileOf({
           id: 'pm-id',
           email: 'pm@test.com',
           role: 'pm_ba',
           displayName: 'PM User',
-        } as any,
+        }),
         loading: false,
         error: null,
         signOut: vi.fn(),
-      } as any);
+      }));
 
       renderWithRouter(
         <RequireRole roles={['pm_ba']}>
@@ -149,18 +157,18 @@ describe('RequireRole Component', () => {
     });
 
     it('should redirect to unauthorized when user lacks required role', () => {
-      mockUseAuth.mockReturnValue({
-        firebaseUser: { uid: 'user-uid' } as any,
-        profile: {
+      mockUseAuth.mockReturnValue(authValue({
+        firebaseUser: firebaseUserOf({ uid: 'user-uid' }),
+        profile: profileOf({
           id: 'user-id',
           email: 'user@test.com',
           role: 'business_user',
           displayName: 'Business User',
-        } as any,
+        }),
         loading: false,
         error: null,
         signOut: vi.fn(),
-      } as any);
+      }));
 
       renderWithRouter(
         <RequireRole roles={['pm_ba']}>
@@ -175,17 +183,17 @@ describe('RequireRole Component', () => {
 
   describe('Role Authorization - Multiple Roles', () => {
     it('should render children when user has one of multiple allowed roles (pm_ba)', () => {
-      mockUseAuth.mockReturnValue({
-        firebaseUser: { uid: 'pm-uid' } as any,
-        profile: {
+      mockUseAuth.mockReturnValue(authValue({
+        firebaseUser: firebaseUserOf({ uid: 'pm-uid' }),
+        profile: profileOf({
           id: 'pm-id',
           email: 'pm@test.com',
           role: 'pm_ba',
-        } as any,
+        }),
         loading: false,
         error: null,
         signOut: vi.fn(),
-      } as any);
+      }));
 
       renderWithRouter(
         <RequireRole roles={['pm_ba', 'admin']}>
@@ -197,17 +205,17 @@ describe('RequireRole Component', () => {
     });
 
     it('should render children when user has one of multiple allowed roles (admin)', () => {
-      mockUseAuth.mockReturnValue({
-        firebaseUser: { uid: 'admin-uid' } as any,
-        profile: {
+      mockUseAuth.mockReturnValue(authValue({
+        firebaseUser: firebaseUserOf({ uid: 'admin-uid' }),
+        profile: profileOf({
           id: 'admin-id',
           email: 'admin@test.com',
           role: 'admin',
-        } as any,
+        }),
         loading: false,
         error: null,
         signOut: vi.fn(),
-      } as any);
+      }));
 
       renderWithRouter(
         <RequireRole roles={['pm_ba', 'admin']}>
@@ -219,17 +227,17 @@ describe('RequireRole Component', () => {
     });
 
     it('should redirect when user does not have any of the required roles', () => {
-      mockUseAuth.mockReturnValue({
-        firebaseUser: { uid: 'user-uid' } as any,
-        profile: {
+      mockUseAuth.mockReturnValue(authValue({
+        firebaseUser: firebaseUserOf({ uid: 'user-uid' }),
+        profile: profileOf({
           id: 'user-id',
           email: 'user@test.com',
           role: 'business_user',
-        } as any,
+        }),
         loading: false,
         error: null,
         signOut: vi.fn(),
-      } as any);
+      }));
 
       renderWithRouter(
         <RequireRole roles={['pm_ba', 'admin']}>
@@ -244,17 +252,17 @@ describe('RequireRole Component', () => {
 
   describe('BR-002 Critical Test: Business Owner Sign-Off Approval', () => {
     it('should allow business_owner to access sign-off approval page', () => {
-      mockUseAuth.mockReturnValue({
-        firebaseUser: { uid: 'bo-uid' } as any,
-        profile: {
+      mockUseAuth.mockReturnValue(authValue({
+        firebaseUser: firebaseUserOf({ uid: 'bo-uid' }),
+        profile: profileOf({
           id: 'bo-id',
           email: 'bo@test.com',
           role: 'business_owner',
-        } as any,
+        }),
         loading: false,
         error: null,
         signOut: vi.fn(),
-      } as any);
+      }));
 
       renderWithRouter(
         <RequireRole roles={['business_owner']}>
@@ -266,17 +274,17 @@ describe('RequireRole Component', () => {
     });
 
     it('should block pm_ba from accessing business_owner-only pages', () => {
-      mockUseAuth.mockReturnValue({
-        firebaseUser: { uid: 'pm-uid' } as any,
-        profile: {
+      mockUseAuth.mockReturnValue(authValue({
+        firebaseUser: firebaseUserOf({ uid: 'pm-uid' }),
+        profile: profileOf({
           id: 'pm-id',
           email: 'pm@test.com',
           role: 'pm_ba',
-        } as any,
+        }),
         loading: false,
         error: null,
         signOut: vi.fn(),
-      } as any);
+      }));
 
       renderWithRouter(
         <RequireRole roles={['business_owner']}>
@@ -289,17 +297,17 @@ describe('RequireRole Component', () => {
     });
 
     it('should block admin from accessing business_owner-only pages (NO admin override)', () => {
-      mockUseAuth.mockReturnValue({
-        firebaseUser: { uid: 'admin-uid' } as any,
-        profile: {
+      mockUseAuth.mockReturnValue(authValue({
+        firebaseUser: firebaseUserOf({ uid: 'admin-uid' }),
+        profile: profileOf({
           id: 'admin-id',
           email: 'admin@test.com',
           role: 'admin',
-        } as any,
+        }),
         loading: false,
         error: null,
         signOut: vi.fn(),
-      } as any);
+      }));
 
       renderWithRouter(
         <RequireRole roles={['business_owner']}>
@@ -312,17 +320,17 @@ describe('RequireRole Component', () => {
     });
 
     it('should block business_user from accessing business_owner-only pages', () => {
-      mockUseAuth.mockReturnValue({
-        firebaseUser: { uid: 'user-uid' } as any,
-        profile: {
+      mockUseAuth.mockReturnValue(authValue({
+        firebaseUser: firebaseUserOf({ uid: 'user-uid' }),
+        profile: profileOf({
           id: 'user-id',
           email: 'user@test.com',
           role: 'business_user',
-        } as any,
+        }),
         loading: false,
         error: null,
         signOut: vi.fn(),
-      } as any);
+      }));
 
       renderWithRouter(
         <RequireRole roles={['business_owner']}>
@@ -344,17 +352,17 @@ describe('RequireRole Component', () => {
 
     allRoles.forEach((role) => {
       it(`should allow ${role} to access page requiring their role`, () => {
-        mockUseAuth.mockReturnValue({
-          firebaseUser: { uid: `${role}-uid` } as any,
-          profile: {
+        mockUseAuth.mockReturnValue(authValue({
+          firebaseUser: firebaseUserOf({ uid: `${role}-uid` }),
+          profile: profileOf({
             id: `${role}-id`,
             email: `${role}@test.com`,
             role,
-          } as any,
+          }),
           loading: false,
           error: null,
           signOut: vi.fn(),
-        } as any);
+        }));
 
         renderWithRouter(
           <RequireRole roles={[role]}>
@@ -369,17 +377,17 @@ describe('RequireRole Component', () => {
 
   describe('Edge Cases', () => {
     it('should handle empty roles array (should always block)', () => {
-      mockUseAuth.mockReturnValue({
-        firebaseUser: { uid: 'user-uid' } as any,
-        profile: {
+      mockUseAuth.mockReturnValue(authValue({
+        firebaseUser: firebaseUserOf({ uid: 'user-uid' }),
+        profile: profileOf({
           id: 'user-id',
           email: 'user@test.com',
           role: 'admin',
-        } as any,
+        }),
         loading: false,
         error: null,
         signOut: vi.fn(),
-      } as any);
+      }));
 
       renderWithRouter(
         <RequireRole roles={[]}>

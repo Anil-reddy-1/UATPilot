@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { JiraWebhookPanel } from "@/components/JiraWebhookPanel";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,7 @@ import {
   TestTube,
 } from "lucide-react";
 import { api } from "@/utils/api";
+import { errorMessage } from "@/lib/errors";
 
 interface IntegrationConfig {
   name: string;
@@ -45,6 +46,29 @@ interface IntegrationConfig {
   configurable: boolean;
   envVars: { key: string; label: string; required: boolean; secret?: boolean }[];
 }
+
+/** Fallback status text when the health endpoint gives no message. */
+const getDefaultMessage = (type: string, status: string): string => {
+  if (status === "connected" || status === "healthy") {
+    switch (type) {
+      case "database":
+        return "Database connected and operational";
+      case "auth":
+        return "Authentication service active";
+      case "redis":
+        return "Cache service active";
+      case "ai":
+        return "AI service ready for checklist generation";
+      case "jira":
+        return "Issue tracking integration configured";
+      case "brevo":
+        return "Email notifications enabled";
+      default:
+        return "Service operational";
+    }
+  }
+  return "Service status unknown";
+};
 
 export function Integrations() {
   const [integrations, setIntegrations] = useState<IntegrationConfig[]>([
@@ -137,11 +161,7 @@ export function Integrations() {
   const [showSecrets, setShowSecrets] = useState<{ [key: string]: boolean }>({});
   const [testingIntegration, setTestingIntegration] = useState<string | null>(null);
 
-  useEffect(() => {
-    checkIntegrations();
-  }, []);
-
-  const checkIntegrations = async () => {
+  const checkIntegrations = useCallback(async () => {
     setLoading(true);
 
     try {
@@ -188,29 +208,12 @@ export function Integrations() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const getDefaultMessage = (type: string, status: string): string => {
-    if (status === "connected" || status === "healthy") {
-      switch (type) {
-        case "database":
-          return "Database connected and operational";
-        case "auth":
-          return "Authentication service active";
-        case "redis":
-          return "Cache service active";
-        case "ai":
-          return "AI service ready for checklist generation";
-        case "jira":
-          return "Issue tracking integration configured";
-        case "brevo":
-          return "Email notifications enabled";
-        default:
-          return "Service operational";
-      }
-    }
-    return "Service status unknown";
-  };
+  // The check starts a microtask after the effect, so no state is set synchronously inside it.
+  useEffect(() => {
+    void Promise.resolve().then(checkIntegrations);
+  }, [checkIntegrations]);
 
   const testIntegration = async (integration: IntegrationConfig) => {
     setTestingIntegration(integration.type);
@@ -218,8 +221,8 @@ export function Integrations() {
       // Call backend test endpoint (needs to be implemented)
       await new Promise((resolve) => setTimeout(resolve, 2000)); // Simulated test
       alert(`${integration.name} test completed successfully!`);
-    } catch (error: any) {
-      alert(`Test failed: ${error.message}`);
+    } catch (error) {
+      alert(`Test failed: ${errorMessage(error, "unknown error")}`);
     } finally {
       setTestingIntegration(null);
     }

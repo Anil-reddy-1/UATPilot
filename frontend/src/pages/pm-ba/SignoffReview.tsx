@@ -4,6 +4,7 @@ import { useAuth } from "@/context/AuthContext";
 import { api } from "@/utils/api";
 import { Loader2 } from "lucide-react";
 import { Notice } from "@/components/ui/notice";
+import { errorMessage } from "@/lib/errors";
 
 interface Signoff {
   id: string;
@@ -52,7 +53,11 @@ export function SignoffReview() {
   const { profile } = useAuth();
   
   const [signoff, setSignoff] = useState<Signoff | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Spinner while the sign-off for the current route id hasn't arrived yet, and
+  // while it's being re-fetched after a decision.
+  const [loadedId, setLoadedId] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const loading = loadedId !== (id ?? null) || refreshing;
   const [error, setError] = useState("");
   
   // Decision state
@@ -62,20 +67,34 @@ export function SignoffReview() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (id) {
-      fetchSignoff();
-    }
+    if (!id) return;
+    let cancelled = false;
+    api
+      .getSignoff(id)
+      .then((response) => {
+        if (!cancelled) setSignoff(response.data);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(errorMessage(err, "Failed to load sign-off"));
+      })
+      .finally(() => {
+        if (!cancelled) setLoadedId(id);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
   const fetchSignoff = async () => {
+    if (!id) return;
     try {
-      setLoading(true);
-      const response = await api.getSignoff(id!);
+      setRefreshing(true);
+      const response = await api.getSignoff(id);
       setSignoff(response.data);
-    } catch (error: any) {
-      setError(error.message || "Failed to load sign-off");
+    } catch (err) {
+      setError(errorMessage(err, "Failed to load sign-off"));
     } finally {
-      setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -89,8 +108,8 @@ export function SignoffReview() {
       await api.decideSignoff(signoff!.id, "approved");
       setNotice({ tone: "success", text: "Sign-off approved. The checklist is now locked." });
       await fetchSignoff(); // Refresh to show updated status
-    } catch (error: any) {
-      setNotice({ tone: "error", text: `Couldn't approve: ${error.message}` });
+    } catch (error) {
+      setNotice({ tone: "error", text: `Couldn't approve: ${errorMessage(error, "unexpected error")}` });
       await fetchSignoff();
     } finally {
       setSubmitting(false);
@@ -109,8 +128,8 @@ export function SignoffReview() {
       setNotice({ tone: "success", text: "Sign-off rejected. The checklist is back in testing for rework." });
       setShowRejectModal(false);
       await fetchSignoff(); // Refresh to show updated status
-    } catch (error: any) {
-      setNotice({ tone: "error", text: `Couldn't reject: ${error.message}` });
+    } catch (error) {
+      setNotice({ tone: "error", text: `Couldn't reject: ${errorMessage(error, "unexpected error")}` });
     } finally {
       setSubmitting(false);
     }
