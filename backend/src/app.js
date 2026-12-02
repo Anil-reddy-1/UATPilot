@@ -171,10 +171,12 @@ app.get("/api/v1/health", async (req, res) => {
   const brevoSender = process.env.BREVO_SENDER_EMAIL;
   
   if (brevoApiKey && brevoSender) {
-    health.services.brevo = {
-      status: "healthy",
-      message: "Email notifications enabled",
-    };
+    // Ask Brevo whether it accepts the key (cached for a few minutes).
+    // Email is optional, so a failure here doesn't change the overall status.
+    const check = await require("./config/brevo").checkConnection();
+    health.services.brevo = check.ok
+      ? { status: "healthy", message: "Email notifications enabled" }
+      : { status: "error", message: `Brevo rejected the request: ${check.message}` };
   } else {
     health.services.brevo = {
       status: "disconnected",

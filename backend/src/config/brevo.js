@@ -98,7 +98,48 @@ async function verifyConnection() {
   }
 }
 
+/*
+ * Live check of whether Brevo would let us send email, for the health endpoint.
+ * It posts an empty body to the send endpoint: Brevo rejects that with 400
+ * (missing parameters) only after the key, its permissions and the caller's IP
+ * have all been accepted, so no email is sent and a 400 means "can send".
+ * 401/403 mean a disabled key, an unauthorised IP or a key without send rights.
+ * Cached so a busy health check doesn't call Brevo on every request.
+ */
+const CONNECTION_CACHE_MS = 5 * 60 * 1000;
+let connectionCache = null; // { at, result }
+
+function resetConnectionCache() {
+  connectionCache = null;
+}
+
+/**
+ * @param {{ client?: { get: Function } }} [options] - injectable HTTP client (tests)
+ * @returns {Promise<{ ok: boolean, message: string|null, statusCode: number|null }>}
+ */
+async function checkConnection({ client } = {}) {
+  if (connectionCache && Date.now() - connectionCache.at < CONNECTION_CACHE_MS) {
+    return connectionCache.result;
+  }
+  let result;
+  try {
+    await (client || createBrevoClient()).post(BREVO_SMTP_ENDPOINT, {}, { timeout: 5000 });
+    result = { ok: true, message: null, statusCode: 200 };
+  } catch (error) {
+    const statusCode = error.response?.status ?? null;
+    result =
+      statusCode === 400
+        ? { ok: true, message: null, statusCode }
+        : { ok: false, message: error.response?.data?.message || error.message, statusCode };
+    if (!result.ok) logger.warn('Brevo connection check failed', result);
+  }
+  connectionCache = { at: Date.now(), result };
+  return result;
+}
+
 module.exports = {
+  checkConnection,
+  resetConnectionCache,
   BREVO_API_BASE_URL,
   BREVO_SMTP_ENDPOINT,
   createBrevoClient,
