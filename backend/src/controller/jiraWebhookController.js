@@ -31,21 +31,8 @@ async function receive(req, res) {
   const issueKey = (payload.issue && payload.issue.key) || null;
 
   try {
-    if (await webhookDeliveryModel.isDone(SOURCE, deliveryId)) {
-      await webhookDeliveryModel.record({ source: SOURCE, event, issueKey, outcome: 'duplicate' });
-      return res.status(200).json({ outcome: 'duplicate' });
-    }
-
-    const result = await jiraWebhookService.handle(payload);
-    const recorded = await webhookDeliveryModel.record({
-      source: SOURCE,
-      deliveryId,
-      event,
-      issueKey,
-      outcome: result.outcome,
-    });
-    // A concurrent copy of the same delivery got there first
-    if (!recorded) return res.status(200).json({ outcome: 'duplicate' });
+    // Dedupe, ordering and recording happen inside the per-issue lock
+    const result = await jiraWebhookService.handle(payload, { deliveryId });
     return res.status(200).json({ outcome: result.outcome });
   } catch (error) {
     logger.error('Jira webhook processing failed', { deliveryId, issueKey, error: error.message });

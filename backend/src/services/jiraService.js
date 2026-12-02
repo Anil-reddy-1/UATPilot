@@ -301,6 +301,8 @@ async function getJiraIssueStatusBulk(issueKeys) {
         jql,
         fields: 'status,updated',
         maxResults: issueKeys.length,
+        // Don't fail the whole batch if one key no longer exists
+        validateQuery: 'warn',
       },
     });
 

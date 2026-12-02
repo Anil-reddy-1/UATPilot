@@ -276,12 +276,20 @@ async function syncIssueStatusFromJira(issueId, newJiraStatus, jiraStatusCategor
   // Map Jira status to our internal status
   const newInternalStatus = jiraService.mapJiraStatusToInternal(newJiraStatus, jiraStatusCategory);
 
-  // Check if status actually changed
+  // Status unchanged: still re-run the (idempotent) follow-up steps, so a
+  // retry after a half-finished update — or the safety-net poll — completes
+  // whatever the first attempt didn't.
   if (issue.jiraStatus === newJiraStatus && issue.status === newInternalStatus) {
-    logger.debug('Issue status unchanged, skipping update', {
-      issueId,
-      jiraStatus: newJiraStatus,
-    });
+    if (['resolved', 'closed'].includes(issue.status)) {
+      if (issue.checklistItemId) await handleIssueResolution(issue.checklistItemId, issue);
+    } else {
+      await blockSignoffForOpenIssue(issue, {
+        reason: `Jira issue ${issue.jiraIssueKey || issue.id} is open`,
+        forceItem: false,
+        quietIfLocked: true,
+        jiraStatus: newJiraStatus,
+      });
+    }
     return issue;
   }
 
@@ -404,16 +412,38 @@ async function handleIssueReopened(issue, jiraStatus) {
     metadata: { previousStatus: issue.status, jiraStatus },
   });
 
+  await blockSignoffForOpenIssue(issue, {
+    reason: `Jira issue ${label} was reopened`,
+    forceItem: true,
+    quietIfLocked: false,
+    jiraStatus,
+  });
+}
+
+/**
+ * An open issue must block sign-off: withdraw a waiting sign-off and put the
+ * checklist item back to issue_raised. Idempotent.
+ *  - forceItem: move the item back from any status (a genuine reopen);
+ *    otherwise only a "passed" item is moved (repairing a half-finished reopen).
+ *  - quietIfLocked: on an approved checklist do nothing and don't audit again.
+ */
+async function blockSignoffForOpenIssue(issue, { reason, forceItem, quietIfLocked, jiraStatus }) {
   const item = issue.checklistItemId ? await checklistModel.findChecklistItemById(issue.checklistItemId) : null;
   if (!item) return;
+  if (!forceItem && item.status !== 'completed') {
+    // Nothing to repair on the item; still make sure no sign-off is waiting.
+    const { rows } = await require('../config/db').query(
+      `SELECT 1 FROM signoffs WHERE checklist_id = $1 AND status = 'ready' LIMIT 1`,
+      [item.checklistId]
+    );
+    if (rows.length === 0) return;
+  }
 
   try {
-    await require('./checklistLock').assertChecklistEditable(item.checklistId, {
-      actor: null,
-      reason: `Jira issue ${label} was reopened`,
-    });
+    await require('./checklistLock').assertChecklistEditable(item.checklistId, { actor: null, reason });
   } catch (err) {
     if (err.statusCode === 409) {
+      if (quietIfLocked) return;
       await auditLogModel.createAuditLog({
         actorId: null,
         action: 'issue.reopened_after_signoff',

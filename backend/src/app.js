@@ -22,8 +22,12 @@ dotenv.config();
 const app = express();
 
 // Middleware
-// Keep the raw bytes: webhook signatures are computed over the exact body
-app.use(express.json({ verify: (req, _res, buf) => { req.rawBody = buf; } }));
+// Behind nginx: use X-Forwarded-For so rate limits key on the real client
+app.set("trust proxy", 1);
+
+// Webhooks parse their own (larger, raw-preserving) bodies in webhook.routes.js
+const jsonParser = express.json();
+app.use((req, res, next) => (req.path.startsWith("/api/v1/webhooks") ? next() : jsonParser(req, res, next)));
 app.use(cors());
 
 const requestLogger = require("./middleware/requestLogger");

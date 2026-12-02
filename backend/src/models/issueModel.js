@@ -281,11 +281,21 @@ async function countOpenIssuesByChecklistItem(checklistItemId) {
  * Only returns issues that are not already resolved/closed
  */
 async function findIssuesNeedingSync() {
+  // Open issues, plus resolved/closed ones whose checklist isn't signed off yet
+  // (so a reopen that a webhook missed is still caught). Tickets deleted in
+  // Jira are skipped: they no longer exist there.
   const query = `
-    SELECT * FROM issues
-    WHERE jira_issue_key IS NOT NULL
-      AND status NOT IN ('resolved', 'closed')
-    ORDER BY updated_at ASC;
+    SELECT i.* FROM issues i
+    JOIN checklist_items ci ON ci.id = i.checklist_item_id
+    WHERE i.jira_issue_key IS NOT NULL
+      AND i.jira_sync_status IS DISTINCT FROM 'deleted'
+      AND (
+        i.status NOT IN ('resolved', 'closed')
+        OR NOT EXISTS (
+          SELECT 1 FROM signoffs s WHERE s.checklist_id = ci.checklist_id AND s.status = 'approved'
+        )
+      )
+    ORDER BY i.updated_at ASC;
   `;
   const result = await pool.query(query);
   return result.rows.map(mapIssueRow);
