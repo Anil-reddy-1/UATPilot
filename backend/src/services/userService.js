@@ -2,7 +2,14 @@ const userModel = require('../models/userModel');
 const auditLogModel = require('../models/auditLogModel');
 const { NotFoundError, ConflictError, BadRequestError, ForbiddenError } = require('../utils/error');
 const redisService = require('./redisService');
+const { getAuth } = require('../config/firebase');
 const logger = require('../utils/logger');
+
+const LEGACY_PLACEHOLDER_NAMES = new Set(['User', 'UATPilot User']);
+
+function isRealDisplayName(name) {
+  return typeof name === 'string' && name.trim().length > 0 && !LEGACY_PLACEHOLDER_NAMES.has(name.trim());
+}
 
 /**
  * User Business Logic Service
@@ -55,10 +62,17 @@ async function getUserById(id) {
 /**
  * Get or automatically create authenticated user profile from Firebase token
  */
-async function getOrCreateFirebaseUser(reqUser) {
+async function getOrCreateFirebaseUser(reqUser, payload = {}) {
   if (!reqUser || !reqUser.uid) {
     throw new BadRequestError('Invalid authenticated user data.');
   }
+
+  const requestedName = isRealDisplayName(payload?.displayName) ? payload.displayName.trim() : null;
+  const tokenName = isRealDisplayName(reqUser.name)
+    ? reqUser.name.trim()
+    : isRealDisplayName(reqUser.displayName)
+      ? reqUser.displayName.trim()
+      : null;
 
   let user = await userModel.findUserByFirebaseUid(reqUser.uid);
 
@@ -67,7 +81,7 @@ async function getOrCreateFirebaseUser(reqUser) {
     user = await userModel.upsertFirebaseUser({
       firebaseUid: reqUser.uid,
       email: reqUser.email || `${reqUser.uid}@uatpilot.user`,
-      displayName: reqUser.name || 'UATPilot User',
+      displayName: requestedName || tokenName || null,
       role: reqUser.role || 'business_user',
     });
 
@@ -83,6 +97,9 @@ async function getOrCreateFirebaseUser(reqUser) {
         source: 'firebase_auto_sync',
       },
     });
+  } else if (!isRealDisplayName(user.displayName) && (requestedName || tokenName)) {
+    user = await userModel.updateUser(user.id, { displayName: requestedName || tokenName });
+    await redisService.invalidateSessionsByUserId(user.id);
   }
 
   return user;
@@ -140,7 +157,12 @@ async function registerUser(userData) {
 async function updateUserProfile(id, updateData, currentUser) {
   const targetUser = await getUserById(id);
 
-  const isSelf = currentUser && (currentUser.uid === targetUser.firebaseUid || currentUser.uid === targetUser.id);
+  const isSelf = Boolean(
+    currentUser &&
+      (currentUser.uid === targetUser.firebaseUid ||
+        currentUser.id === targetUser.id ||
+        currentUser.uid === targetUser.id)
+  );
   const isAdmin = currentUser && currentUser.role === 'admin';
 
   if (!isSelf && !isAdmin) {
@@ -156,6 +178,10 @@ async function updateUserProfile(id, updateData, currentUser) {
     delete sanitizedUpdates.email;
   }
 
+  if (typeof sanitizedUpdates.displayName === 'string') {
+    sanitizedUpdates.displayName = sanitizedUpdates.displayName.trim();
+  }
+
   // Validate role if admin is attempting role update
   if (sanitizedUpdates.role) {
     const validRoles = ['business_user', 'pm_ba', 'business_owner', 'admin'];
@@ -164,10 +190,30 @@ async function updateUserProfile(id, updateData, currentUser) {
     }
   }
 
-  // Track if role is changing for cache invalidation
+  // Track changes for cache invalidation and external sync
   const isRoleChanging = sanitizedUpdates.role && sanitizedUpdates.role.toLowerCase() !== targetUser.role.toLowerCase();
+  const isDisplayNameChanging =
+    sanitizedUpdates.displayName !== undefined &&
+    sanitizedUpdates.displayName !== targetUser.displayName;
 
   const updatedUser = await userModel.updateUser(targetUser.id, sanitizedUpdates);
+
+  // Sync displayName to Firebase Auth on best-effort basis
+  if (isDisplayNameChanging && targetUser.firebaseUid) {
+    try {
+      const firebaseAuth = getAuth();
+      if (firebaseAuth && typeof firebaseAuth.updateUser === 'function') {
+        await firebaseAuth.updateUser(targetUser.firebaseUid, {
+          displayName: updatedUser.displayName,
+        });
+      }
+    } catch (err) {
+      logger.warn('Failed to sync displayName to Firebase Auth', {
+        userId: updatedUser.id,
+        error: err.message,
+      });
+    }
+  }
 
   // Audit log entries (FR-011: timestamps + approval authority tracking)
   if (isRoleChanging) {
@@ -192,7 +238,7 @@ async function updateUserProfile(id, updateData, currentUser) {
       newRole: updatedUser.role,
     });
     await redisService.invalidateSessionsByUserId(updatedUser.id);
-  } else {
+  } else if (Object.keys(sanitizedUpdates).length > 0 && (isDisplayNameChanging || sanitizedUpdates.displayName === undefined)) {
     // General profile update
     await auditLogModel.createAuditLog({
       actorId: currentUser?.id || null,
@@ -206,6 +252,10 @@ async function updateUserProfile(id, updateData, currentUser) {
         isSelfUpdate: isSelf,
       },
     });
+
+    if (isDisplayNameChanging) {
+      await redisService.invalidateSessionsByUserId(updatedUser.id);
+    }
   }
 
   return updatedUser;

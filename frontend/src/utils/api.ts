@@ -81,8 +81,17 @@ const projectQuery = (projectId?: string | null) => (projectId ? `?project_id=${
 
 export const api = {
   // User endpoints
-  syncUser: () => fetchWithAuth("/api/users/sync", { method: "POST" }),
+  syncUser: (data?: { displayName?: string }) =>
+    fetchWithAuth("/api/users/sync", {
+      method: "POST",
+      ...(data ? { body: JSON.stringify(data) } : {}),
+    }),
   getMe: () => fetchWithAuth("/api/users/me", { method: "GET" }),
+  updateMyProfile: (data: { displayName: string }) =>
+    fetchWithAuth("/api/users/me", {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    }),
   updateUserRole: (id: string, role: string) => 
     fetchWithAuth(`/api/users/${id}/role`, { 
       method: "PATCH", 

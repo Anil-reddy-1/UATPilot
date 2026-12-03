@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { useProjectFilter } from "@/context/ProjectFilterContext";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth, displayNameOf } from "@/context/AuthContext";
 import { api } from "@/utils/api";
 import { errorMessage } from "@/lib/errors";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -108,7 +108,7 @@ export function BusinessOwnerDashboard() {
     <div className="p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
       <PageHeader
         greeting={greeting()}
-        title={profile?.displayName || profile?.email?.split("@")[0] || "Business Owner"}
+        title={displayNameOf(profile, "Business Owner")}
         description="Oversee UAT progress and sign-off readiness"
       />
 

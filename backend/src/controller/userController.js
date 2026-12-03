@@ -67,10 +67,28 @@ async function getUser(req, res, next) {
  */
 async function syncUser(req, res, next) {
   try {
-    const user = await userService.getOrCreateFirebaseUser(req.user);
+    const user = await userService.getOrCreateFirebaseUser(req.user, req.body);
     return response.success(res, {
       data: user,
       message: 'User synchronized successfully',
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+/**
+ * PATCH /api/users/me (and PUT /api/users/me)
+ * Update current authenticated user's own profile
+ */
+async function updateMe(req, res, next) {
+  try {
+    const targetId = req.user.id || req.user.uid;
+    const updatedUser = await userService.updateUserProfile(targetId, req.body, req.user);
+
+    return response.success(res, {
+      data: updatedUser,
+      message: 'Profile updated successfully',
     });
   } catch (error) {
     return next(error);
@@ -153,6 +171,7 @@ module.exports = {
   getUser,
   getMe,
   syncUser,
+  updateMe,
   createUser,
   updateUser,
   updateUserRole,

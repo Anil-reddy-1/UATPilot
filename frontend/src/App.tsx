@@ -25,6 +25,7 @@ import { ProgressMonitoring } from "./pages/pm-ba/ProgressMonitoring";
 import { SignoffsTracking } from "./pages/pm-ba/SignoffsTracking";
 import { ProjectsList } from "./pages/projects/ProjectsList";
 import { ProjectDetail } from "./pages/projects/ProjectDetail";
+import { Profile } from "./pages/Profile";
 
 function PublicOnlyRoute({ children }: { children: React.ReactNode }) {
   const { firebaseUser, loading } = useAuth();
@@ -72,6 +73,7 @@ function App() {
             <Route path="/projects/:id" element={<ProjectDetail />} />
             <Route path="/notifications" element={<Notifications />} />
             <Route path="/messages" element={<Messages />} />
+            <Route path="/profile" element={<Profile />} />
 
             {/* Role dashboards. Allowed roles mirror the backend's: a page is only open to a role
                 whose API calls will succeed. Wrong-role visits are resolved in lib/access.ts. */}

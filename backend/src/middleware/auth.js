@@ -122,6 +122,7 @@ async function authenticate(req, res, next) {
         email: cachedUser.email,
         role: cachedUser.role,
         id: cachedUser.id, // Postgres UUID
+        name: cachedUser.displayName,
         displayName: cachedUser.displayName,
         fromCache: true,
       };
@@ -152,7 +153,7 @@ async function authenticate(req, res, next) {
       dbUser = await userModel.upsertFirebaseUser({
         firebaseUid: decodedToken.uid,
         email: decodedToken.email || `unknown_${decodedToken.uid}@placeholder.local`,
-        displayName: decodedToken.name || decodedToken.display_name || 'User',
+        displayName: decodedToken.name || decodedToken.display_name || null,
         role: 'business_user', // Default role per BR-002 security requirement
       });
     }
@@ -163,6 +164,7 @@ async function authenticate(req, res, next) {
       email: dbUser.email,
       emailVerified: Boolean(decodedToken.email_verified),
       name: dbUser.displayName,
+      displayName: dbUser.displayName,
       role: dbUser.role, // Role from Postgres (source of truth)
       id: dbUser.id, // Postgres UUID for foreign keys
       claims: { ...decodedToken },
@@ -319,8 +321,10 @@ function requireSelfOrAdmin(paramName = 'id') {
       return next(new UnauthorizedError('Authentication required.', 'UNAUTHORIZED'));
     }
 
-    const targetUid = req.params[paramName];
-    const isSelf = Boolean(targetUid && targetUid === req.user.uid);
+    const targetId = req.params[paramName];
+    const isSelf = Boolean(
+      targetId && (targetId === req.user.uid || (req.user.id && targetId === req.user.id))
+    );
     const isAdmin = Boolean(req.user.role && String(req.user.role).toLowerCase() === 'admin');
 
     if (!isSelf && !isAdmin) {

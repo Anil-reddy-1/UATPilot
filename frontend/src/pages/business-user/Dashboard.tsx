@@ -1,6 +1,6 @@
 import { useCallback, useState, useEffect, Fragment } from "react";
 import { useProjectFilter } from "@/context/ProjectFilterContext";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth, displayNameOf } from "@/context/AuthContext";
 import { api } from "@/utils/api";
 import { ReportIssueModal } from "@/components/ReportIssueModal";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -199,7 +199,7 @@ export function BusinessUserDashboard() {
       {/* Header */}
       <PageHeader
         greeting={greeting()}
-        title={profile?.displayName || profile?.email?.split("@")[0] || "User"}
+        title={displayNameOf(profile, "User")}
         description="Your assigned UAT tasks"
       />
 

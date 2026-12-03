@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { api } from "@/utils/api";
+import { isPlaceholderName } from "@/context/AuthContext";
 import { errorMessage } from "@/lib/errors";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -272,11 +273,11 @@ export function UserManagement() {
                                 aria-hidden
                                 className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-medium", roleInfo.avatar)}
                               >
-                                {initialsOf(user.displayName, user.email.split("@")[0])}
+                                {initialsOf(isPlaceholderName(user.displayName) ? null : user.displayName, user.email.split("@")[0])}
                               </span>
                               <div className="min-w-0">
                                 <p className="truncate font-medium text-foreground">
-                                  {user.displayName || "No name"}
+                                  {!isPlaceholderName(user.displayName) ? user.displayName : "No name"}
                                 </p>
                                 <p className="text-xs text-muted-foreground">
                                   ID: {user.id.slice(0, 8)}...

@@ -34,7 +34,8 @@ async function createUser({ firebaseUid, email, displayName, role = 'business_us
     VALUES ($1, $2, $3, $4)
     RETURNING *;
   `;
-  const values = [firebaseUid, email.toLowerCase().trim(), displayName ? displayName.trim() : null, role.toLowerCase()];
+  const normalizedName = typeof displayName === 'string' && displayName.trim() ? displayName.trim() : null;
+  const values = [firebaseUid, email.toLowerCase().trim(), normalizedName, role.toLowerCase()];
   const result = await pool.query(query, values);
   return mapUserRow(result.rows[0]);
 }
@@ -121,7 +122,13 @@ async function updateUser(id, updateFields) {
 
   Object.keys(updateFields).forEach((key) => {
     if (allowedFields[key] && updateFields[key] !== undefined) {
-      queryParams.push(key === 'role' ? String(updateFields[key]).toLowerCase() : updateFields[key]);
+      let value = updateFields[key];
+      if (key === 'role') {
+        value = String(value).toLowerCase();
+      } else if (key === 'displayName' && typeof value === 'string') {
+        value = value.trim();
+      }
+      queryParams.push(value);
       setClauses.push(`${allowedFields[key]} = $${queryParams.length}`);
     }
   });
@@ -134,7 +141,7 @@ async function updateUser(id, updateFields) {
 
   const query = `
     UPDATE users
-    SET ${setClauses.join(', ')}
+    SET ${setClauses.join(', ')}, updated_at = CURRENT_TIMESTAMP
     WHERE id = $${queryParams.length}
     RETURNING *;
   `;
@@ -147,16 +154,20 @@ async function updateUser(id, updateFields) {
  * Upsert user profile from Firebase sync
  */
 async function upsertFirebaseUser({ firebaseUid, email, displayName, role = 'business_user' }) {
+  const normalizedName = typeof displayName === 'string' && displayName.trim() ? displayName.trim() : null;
   const query = `
     INSERT INTO users (firebase_uid, email, display_name, role)
     VALUES ($1, $2, $3, $4)
     ON CONFLICT (firebase_uid) DO UPDATE
     SET email = EXCLUDED.email,
-        display_name = COALESCE(users.display_name, EXCLUDED.display_name),
+        display_name = COALESCE(
+          NULLIF(NULLIF(users.display_name, 'User'), 'UATPilot User'),
+          EXCLUDED.display_name
+        ),
         updated_at = CURRENT_TIMESTAMP
     RETURNING *;
   `;
-  const values = [firebaseUid, email.toLowerCase().trim(), displayName ? displayName.trim() : 'User', role.toLowerCase()];
+  const values = [firebaseUid, email.toLowerCase().trim(), normalizedName, role.toLowerCase()];
   const result = await pool.query(query, values);
   return mapUserRow(result.rows[0]);
 }

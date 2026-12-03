@@ -1,6 +1,7 @@
 import { Link, Outlet, useLocation } from "react-router-dom";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth, displayNameOf } from "@/context/AuthContext";
 import { PageTitleProvider, usePageTitleValue } from "@/context/PageTitleContext";
+import { CompleteNameDialog } from "@/components/CompleteNameDialog";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import {
   Sidebar,
@@ -40,6 +41,7 @@ import {
   FolderKanban,
   Check,
   Mail,
+  UserCog,
 } from "lucide-react";
 import { ProjectFilterProvider, useProjectFilter } from "@/context/ProjectFilterContext";
 import { ProjectChip } from "@/components/ui/project-chip";
@@ -224,7 +226,7 @@ function AppSidebar() {
               </Avatar>
               <div className="flex-1 min-w-0 group-data-[collapsible=icon]:hidden">
                 <p className="text-sm font-medium truncate text-sidebar-foreground">
-                  {profile?.displayName || profile?.email}
+                  {displayNameOf(profile, profile?.email || "Account")}
                 </p>
                 {roleLabel[role] && <p className="truncate text-xs text-sidebar-foreground/60">{roleLabel[role]}</p>}
               </div>
@@ -233,9 +235,16 @@ function AppSidebar() {
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" align="start" className="w-56">
             <div className="px-3 py-2.5">
-              <p className="text-sm font-semibold truncate">{profile?.displayName || "User"}</p>
+              <p className="text-sm font-semibold truncate">{displayNameOf(profile, "Account")}</p>
               <p className="text-xs text-muted-foreground truncate mt-0.5">{profile?.email}</p>
             </div>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild className="gap-2 cursor-pointer">
+              <Link to="/profile">
+                <UserCog className="h-4 w-4" />
+                Edit profile
+              </Link>
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               className="text-destructive focus:text-destructive gap-2 cursor-pointer"
@@ -266,6 +275,7 @@ function TopBar() {
     (pathname.startsWith("/checklist/") ? "Checklist review" :
      pathname.includes("/signoff/") ? "Sign-off review" :
      pathname.startsWith("/projects/") ? "Project" :
+     pathname === "/profile" ? "Profile" :
      pathname === "/unauthorized" ? "Access denied" : "UATPilot");
   const isDetail = section !== undefined && pathname !== section.href;
   const showSwitcher = pathname.startsWith("/dashboard/");
@@ -317,6 +327,7 @@ export function DashboardLayout() {
             <main className="flex-1 overflow-auto">
               <Outlet />
             </main>
+            <CompleteNameDialog />
           </div>
         </div>
       </SidebarProvider>

@@ -19,9 +19,29 @@ const createUserSchema = Joi.object({
 });
 
 const updateUserSchema = Joi.object({
-  displayName: Joi.string().trim().min(2).max(100).optional(),
+  displayName: Joi.string().trim().min(2).max(100).optional().messages({
+    'string.empty': 'Display name cannot be empty',
+    'string.min': 'Display name must be at least 2 characters',
+    'string.max': 'Display name must be at most 100 characters',
+  }),
   role: Joi.string().valid('business_user', 'pm_ba', 'business_owner', 'admin').optional(),
 }).min(1);
+
+const updateMeSchema = Joi.object({
+  displayName: Joi.string().trim().min(2).max(100).required().messages({
+    'string.empty': 'Name is required',
+    'string.min': 'Name must be at least 2 characters',
+    'string.max': 'Name must be at most 100 characters',
+    'any.required': 'Name is required',
+  }),
+});
+
+const syncUserSchema = Joi.object({
+  displayName: Joi.string().trim().min(2).max(100).optional().allow(null, '').messages({
+    'string.min': 'Name must be at least 2 characters',
+    'string.max': 'Name must be at most 100 characters',
+  }),
+}).default({});
 
 const queryUserSchema = Joi.object({
   page: Joi.number().integer().min(1).default(1),
@@ -33,5 +53,7 @@ const queryUserSchema = Joi.object({
 module.exports = {
   validateCreateUser: validate(createUserSchema, 'body'),
   validateUpdateUser: validate(updateUserSchema, 'body'),
+  validateUpdateMe: validate(updateMeSchema, 'body'),
+  validateSyncUser: validate(syncUserSchema, 'body'),
   validateQueryUser: validate(queryUserSchema, 'query'),
 };

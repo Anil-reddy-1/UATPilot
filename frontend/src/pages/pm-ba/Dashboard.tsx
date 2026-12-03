@@ -1,6 +1,6 @@
 import { useState, useEffect, type ComponentProps } from "react";
 import { useNavigate } from "react-router-dom";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth, displayNameOf } from "@/context/AuthContext";
 import { api } from "@/utils/api";
 import { IssuesTab } from "@/components/IssuesTab";
 import { BrdUploadForm } from "@/components/BrdUploadForm";
@@ -136,7 +136,7 @@ export function PmBaDashboard() {
       {/* Header */}
       <PageHeader
         greeting={greeting()}
-        title={profile?.displayName || profile?.email?.split("@")[0] || "PM / BA"}
+        title={displayNameOf(profile, "PM / BA")}
         description={selectedProject ? `Showing ${selectedProject.name}` : "Manage BRDs, checklists, and UAT cycles across your projects"}
       />
 

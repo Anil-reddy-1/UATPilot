@@ -144,6 +144,13 @@ selfOrAdminGuard({ params: { userId: 'user_123' }, user: { uid: 'user_123', role
 assert.strictEqual(nextCalled, true);
 assert.strictEqual(nextErr, null);
 
+// Accessing own resource by Postgres ID -> Allowed
+nextCalled = false;
+nextErr = null;
+selfOrAdminGuard({ params: { userId: 'pg-uuid-123' }, user: { uid: 'user_123', id: 'pg-uuid-123', role: 'business_user' } }, {}, mockNext);
+assert.strictEqual(nextCalled, true);
+assert.strictEqual(nextErr, null);
+
 // Accessing another user's resource as admin -> Allowed
 nextCalled = false;
 nextErr = null;

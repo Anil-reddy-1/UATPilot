@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { createUserWithEmailAndPassword, signInWithPopup } from "firebase/auth";
+import { signInWithPopup } from "firebase/auth";
 import { auth, googleProvider } from "../firebase";
+import { useAuth } from "../context/AuthContext";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,16 +11,29 @@ import { Notice } from "@/components/ui/notice";
 import { Loader2, Check } from "lucide-react";
 
 export function Signup() {
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const { signUp } = useAuth();
 
   const handleEmailSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+
+    const trimmedName = name.trim();
+    if (trimmedName.length < 2) {
+      setError("Please enter your name (at least 2 characters).");
+      return;
+    }
+
+    if (trimmedName.length > 100) {
+      setError("Name must be 100 characters or fewer.");
+      return;
+    }
 
     if (password !== confirmPassword) {
       setError("Passwords do not match.");
@@ -33,10 +47,11 @@ export function Signup() {
 
     setLoading(true);
     try {
-      await createUserWithEmailAndPassword(auth, email, password);
+      await signUp(trimmedName, email, password);
       navigate("/");
     } catch (err) {
-      setError(mapFirebaseError(firebaseErrorCode(err)));
+      const code = firebaseErrorCode(err);
+      setError(code ? mapFirebaseError(code) : err instanceof Error && err.message ? err.message : "An error occurred. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -76,6 +91,21 @@ export function Signup() {
           )}
 
           <form onSubmit={handleEmailSignup} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="name">Full name</Label>
+              <Input
+                id="name"
+                type="text"
+                placeholder="Jane Doe"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+                minLength={2}
+                maxLength={100}
+                disabled={loading}
+                autoComplete="name"
+              />
+            </div>
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
               <Input

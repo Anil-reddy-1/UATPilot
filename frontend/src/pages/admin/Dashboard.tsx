@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { api } from "../../utils/api";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth, displayNameOf } from "../../context/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -87,7 +87,7 @@ export function AdminDashboard() {
     <div className="p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
       <PageHeader
         greeting={greeting()}
-        title={profile?.displayName || profile?.email?.split("@")[0] || "Admin"}
+        title={displayNameOf(profile, "Admin")}
         description="Full system control — admin view"
       />
 
