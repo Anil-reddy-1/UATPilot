@@ -48,6 +48,7 @@ import { ProjectChip } from "@/components/ui/project-chip";
 import { initialsOf } from "@/lib/utils";
 import { ChatUnreadProvider, useChatUnread, badgeLabel } from "@/context/ChatUnreadContext";
 import { ProjectSwitcher } from "@/components/ProjectSwitcher";
+import { getRoleTheme } from "@/lib/roleTheme";
 
 /* ── Nav items per role ── */
 // `match` lists path prefixes of detail pages that belong under this item, so it stays highlighted there.
@@ -94,14 +95,6 @@ const roleLabel: Record<string, string> = {
   admin:          "Admin",
 };
 
-// One colour per role on the avatar, so people can tell roles apart at a glance.
-const roleAvatarColor: Record<string, string> = {
-  business_user:  "bg-emerald-600 text-white",
-  pm_ba:          "bg-blue-600 text-white",
-  business_owner: "bg-violet-600 text-white",
-  admin:          "bg-slate-700 text-white",
-};
-
 function isNavItemActive(item: NavItem, pathname: string) {
   return pathname === item.href || (item.match ?? []).some((prefix) => pathname.startsWith(prefix));
 }
@@ -119,6 +112,7 @@ function AppSidebar() {
   const { profile, signOut } = useAuth();
   const location = useLocation();
   const role = profile?.role ?? "";
+  const theme = getRoleTheme(role);
   const navItems = getNavItems(role);
   const { totalChatUnread, notificationsUnread, unreadByProject } = useChatUnread();
   const { projects } = useProjectFilter();
@@ -132,13 +126,20 @@ function AppSidebar() {
     <Sidebar collapsible="icon" variant="sidebar">
       {/* Brand */}
       <SidebarHeader className="h-14 justify-center px-4 border-b border-sidebar-border">
-        <div className="flex items-center gap-2.5">
-          <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
-            <Check className="size-4" strokeWidth={3} aria-hidden />
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
+              <Check className="size-4" strokeWidth={3} aria-hidden />
+            </div>
+            <span className="font-semibold text-[15px] tracking-tight truncate group-data-[collapsible=icon]:hidden">
+              UATPilot
+            </span>
           </div>
-          <span className="font-semibold text-[15px] tracking-tight truncate group-data-[collapsible=icon]:hidden">
-            UATPilot
-          </span>
+          {roleLabel[role] && (
+            <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide shrink-0 group-data-[collapsible=icon]:hidden ${theme.badgeClass}`}>
+              {roleLabel[role]}
+            </span>
+          )}
         </div>
       </SidebarHeader>
 
@@ -220,7 +221,7 @@ function AppSidebar() {
           <DropdownMenuTrigger asChild>
             <button className="flex w-full items-center gap-2.5 rounded-lg p-2 text-left transition-colors duration-150 hover:bg-sidebar-accent">
               <Avatar className="size-8 shrink-0">
-                <AvatarFallback className={(roleAvatarColor[role] ?? "bg-primary text-primary-foreground") + " text-xs font-semibold"}>
+                <AvatarFallback className={theme.avatarClass + " text-xs font-semibold"}>
                   {getInitials(profile?.email, profile?.displayName)}
                 </AvatarFallback>
               </Avatar>
@@ -279,9 +280,10 @@ function TopBar() {
      pathname === "/unauthorized" ? "Access denied" : "UATPilot");
   const isDetail = section !== undefined && pathname !== section.href;
   const showSwitcher = pathname.startsWith("/dashboard/");
+  const theme = getRoleTheme(profile?.role);
 
   return (
-    <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b bg-background px-4">
+    <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-t-[3px] border-t-primary bg-background/95 backdrop-blur-xs px-4">
       <SidebarTrigger className="text-muted-foreground hover:text-foreground" />
       <Separator orientation="vertical" className="h-5" />
       <nav aria-label="Breadcrumb" className="min-w-0">
@@ -303,24 +305,31 @@ function TopBar() {
           )}
         </ol>
       </nav>
-      {showSwitcher && (
-        <div className="ml-auto">
-          <ProjectSwitcher />
-        </div>
-      )}
+      <div className="ml-auto flex items-center gap-2.5">
+        {profile?.role && (
+          <span className={`hidden sm:inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${theme.badgeClass}`}>
+            <span className={`size-1.5 rounded-full ${theme.dotClass}`} aria-hidden />
+            {theme.pillarTitle}
+          </span>
+        )}
+        {showSwitcher && <ProjectSwitcher />}
+      </div>
     </header>
   );
 }
 
 /* ── Main Layout ── */
 export function DashboardLayout() {
+  const { profile } = useAuth();
+  const roleAttr = profile?.role || undefined;
+
   return (
     <TooltipProvider delayDuration={300}>
       <ProjectFilterProvider>
       <ChatUnreadProvider>
       <PageTitleProvider>
       <SidebarProvider defaultOpen={true}>
-        <div className="flex min-h-screen w-full">
+        <div className="flex min-h-screen w-full" data-role={roleAttr}>
           <AppSidebar />
           <div className="flex flex-1 flex-col min-w-0">
             <TopBar />

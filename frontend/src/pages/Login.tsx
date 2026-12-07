@@ -47,12 +47,12 @@ export function Login() {
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4 py-12">
-      <div className="mb-6 flex items-center gap-2.5">
-        <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+      <Link to="/welcome" className="mb-6 flex items-center gap-2.5 group">
+        <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground transition-transform group-hover:scale-105">
           <Check className="size-5" strokeWidth={3} aria-hidden />
         </span>
         <span className="text-lg font-semibold tracking-tight text-foreground">UATPilot</span>
-      </div>
+      </Link>
       <Card className="w-full max-w-sm shadow-sm [--card-spacing:--spacing(6)]">
         <CardHeader className="space-y-1 text-center">
           <CardTitle className="text-2xl font-semibold tracking-tight">Welcome back</CardTitle>

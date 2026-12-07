@@ -26,6 +26,14 @@ import { SignoffsTracking } from "./pages/pm-ba/SignoffsTracking";
 import { ProjectsList } from "./pages/projects/ProjectsList";
 import { ProjectDetail } from "./pages/projects/ProjectDetail";
 import { Profile } from "./pages/Profile";
+import { LandingPage } from "./pages/LandingPage";
+
+function HomeOrLanding() {
+  const { firebaseUser, loading } = useAuth();
+  if (loading) return <FullPageSpinner />;
+  if (firebaseUser) return <Navigate to="/home" replace />;
+  return <LandingPage />;
+}
 
 function PublicOnlyRoute({ children }: { children: React.ReactNode }) {
   const { firebaseUser, loading } = useAuth();
@@ -50,7 +58,10 @@ function App() {
     <BrowserRouter>
       <AuthProvider>
         <Routes>
-          {/* ── Public auth routes (no sidebar) ── */}
+          {/* ── Public landing & auth routes (no sidebar) ── */}
+          <Route index element={<HomeOrLanding />} />
+          <Route path="/" element={<HomeOrLanding />} />
+          <Route path="/welcome" element={<LandingPage />} />
           <Route path="/login" element={<PublicOnlyRoute><Login /></PublicOnlyRoute>} />
           <Route path="/signup" element={<PublicOnlyRoute><Signup /></PublicOnlyRoute>} />
           <Route path="/forgot-password" element={<PublicOnlyRoute><ForgotPassword /></PublicOnlyRoute>} />
@@ -63,9 +74,8 @@ function App() {
               </ProtectedRoute>
             }
           >
-            {/* Role-based redirect from root */}
-            <Route index element={<RoleBasedHome />} />
-            <Route path="/" element={<RoleBasedHome />} />
+            {/* Role-based redirect once signed in */}
+            <Route path="/home" element={<RoleBasedHome />} />
             <Route path="/unauthorized" element={<Unauthorized />} />
 
             {/* Projects & notifications — every role; membership is enforced by the API */}

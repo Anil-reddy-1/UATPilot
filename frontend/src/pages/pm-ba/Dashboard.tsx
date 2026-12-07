@@ -30,6 +30,7 @@ import {
   Eye,
 } from "lucide-react";
 import { errorMessage } from "@/lib/errors";
+import { ROLE_THEMES } from "@/lib/roleTheme";
 
 interface BRD {
   id: string;
@@ -136,6 +137,12 @@ export function PmBaDashboard() {
       {/* Header */}
       <PageHeader
         greeting={greeting()}
+        badge={
+          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${ROLE_THEMES.pm_ba.badgeClass}`}>
+            <span className={`size-1.5 rounded-full ${ROLE_THEMES.pm_ba.dotClass}`} aria-hidden />
+            PM / BA · Orchestration
+          </span>
+        }
         title={displayNameOf(profile, "PM / BA")}
         description={selectedProject ? `Showing ${selectedProject.name}` : "Manage BRDs, checklists, and UAT cycles across your projects"}
       />

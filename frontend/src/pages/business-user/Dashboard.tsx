@@ -30,6 +30,7 @@ import {
 import { errorMessage } from "@/lib/errors";
 import { Notice } from "@/components/ui/notice";
 import { ScreenshotPicker } from "@/components/Evidence";
+import { ROLE_THEMES } from "@/lib/roleTheme";
 
 interface ChecklistItem {
   id: string;
@@ -199,6 +200,12 @@ export function BusinessUserDashboard() {
       {/* Header */}
       <PageHeader
         greeting={greeting()}
+        badge={
+          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${ROLE_THEMES.business_user.badgeClass}`}>
+            <span className={`size-1.5 rounded-full ${ROLE_THEMES.business_user.dotClass}`} aria-hidden />
+            Business User · Execution
+          </span>
+        }
         title={displayNameOf(profile, "User")}
         description="Your assigned UAT tasks"
       />
