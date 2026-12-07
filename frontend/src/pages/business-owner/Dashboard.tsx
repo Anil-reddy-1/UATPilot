@@ -3,6 +3,7 @@ import { useProjectFilter } from "@/context/ProjectFilterContext";
 import { useAuth, displayNameOf } from "@/context/AuthContext";
 import { api } from "@/utils/api";
 import { errorMessage } from "@/lib/errors";
+import { ROLE_THEMES } from "@/lib/roleTheme";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { SegmentedBar } from "@/components/ui/segmented-bar";
 import { PageHeader } from "@/components/ui/page-header";
@@ -108,6 +109,12 @@ export function BusinessOwnerDashboard() {
     <div className="p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
       <PageHeader
         greeting={greeting()}
+        badge={
+          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${ROLE_THEMES.business_owner.badgeClass}`}>
+            <span className={`size-1.5 rounded-full ${ROLE_THEMES.business_owner.dotClass}`} aria-hidden />
+            Business Owner · Final Approval
+          </span>
+        }
         title={displayNameOf(profile, "Business Owner")}
         description="Oversee UAT progress and sign-off readiness"
       />

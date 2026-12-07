@@ -50,9 +50,9 @@ const roleConfig: Record<string, { label: string; pill: string; avatar: string; 
   },
   admin: {
     label: "Admin",
-    pill: "bg-slate-100 text-slate-700 dark:bg-slate-500/20 dark:text-slate-300",
-    avatar: "bg-slate-700 text-white",
-    dot: "bg-slate-700",
+    pill: "bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
+    avatar: "bg-amber-700 text-white",
+    dot: "bg-amber-600",
   },
 };
 

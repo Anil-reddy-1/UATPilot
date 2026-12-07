@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { ROLE_THEMES } from "@/lib/roleTheme";
 import {
   Users,
   Plug,
@@ -87,6 +88,12 @@ export function AdminDashboard() {
     <div className="p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
       <PageHeader
         greeting={greeting()}
+        badge={
+          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${ROLE_THEMES.admin.badgeClass}`}>
+            <span className={`size-1.5 rounded-full ${ROLE_THEMES.admin.dotClass}`} aria-hidden />
+            Admin · System Control
+          </span>
+        }
         title={displayNameOf(profile, "Admin")}
         description="Full system control — admin view"
       />
