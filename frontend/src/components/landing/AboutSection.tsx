@@ -15,7 +15,7 @@ const DEVELOPERS = [
     accent: "bg-[#0284C7] text-white",
   },
   {
-    name: "G,Sriya",
+    name: "G.Sriya",
     initials: "GS",
     accent: "bg-[#0F2A56] text-[#BAE6FD]",
   },
@@ -37,7 +37,7 @@ export function AboutSection() {
             intelligent automation, seamless collaboration and AI-powered assistance.
           </p>
           <p className="mt-5 inline-flex items-center rounded-full border border-[#D8E2F0] bg-[#F5F8FC] px-4 py-1.5 text-xs font-medium text-[#07152E]">
-            Developed by A. Harshavardhan, Anill, A.Rahul, G,Sriya
+            Developed by A. Harshavardhan, Anill, A.Rahul, G.Sriya
           </p>
         </div>
 

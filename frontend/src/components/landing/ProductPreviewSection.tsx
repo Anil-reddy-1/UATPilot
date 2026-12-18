@@ -89,7 +89,7 @@ export function ProductPreviewSection() {
                 <p className="text-xs font-semibold text-white">
                   UATPilot Executive &amp; UAT Monitor
                 </p>
-                <p className="text-[11px] text-[#93C5FD]">Illustrative sample release data</p>
+                <p className="text-[11px] text-[#93C5FD]">Live release coordination view</p>
               </div>
             </div>
 

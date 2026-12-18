@@ -112,13 +112,13 @@ describe("LandingPage & Public Multi-Page Navigation", () => {
       screen.getByRole("heading", { name: /Meet the Developers Behind UATPilot/i })
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Developed by A. Harshavardhan, Anill, A.Rahul, G,Sriya")
+      screen.getByText("Developed by A. Harshavardhan, Anill, A.Rahul, G.Sriya")
     ).toBeInTheDocument();
 
     expect(screen.getByRole("heading", { name: "A. Harshavardhan" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Anill" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "A.Rahul" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "G,Sriya" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "G.Sriya" })).toBeInTheDocument();
 
     expect(screen.getByText("© 2026 UATPilot. All rights reserved.")).toBeInTheDocument();
 
@@ -163,6 +163,8 @@ describe("LandingPage & Public Multi-Page Navigation", () => {
     });
 
     fireEvent.click(screen.getByRole("button", { name: /Send Message/i }));
-    expect(screen.getByRole("status")).toHaveTextContent(/Inquiry validated for Harsha/i);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      /Thank you, Harsha! Your inquiry has been received\./i
+    );
   });
 });

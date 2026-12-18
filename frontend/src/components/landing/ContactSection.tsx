@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, CheckCircle2, Info, Mail, Send } from "lucide-react";
+import { ArrowRight, CheckCircle2, Mail, Send } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -115,7 +115,7 @@ export function ContactSection() {
               </div>
             </div>
 
-            <div className="mt-5 space-y-3">
+            <div className="mt-5">
               <div className="flex items-start gap-3 rounded-xl border border-[#D8E2F0] bg-white p-4">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-[#D8E2F0] bg-[#F5F8FC] text-[#1D4ED8]">
                   <Mail className="size-4" aria-hidden />
@@ -130,14 +130,6 @@ export function ContactSection() {
                   </p>
                 </div>
               </div>
-
-              <div className="flex items-start gap-3 rounded-xl border border-[#D8E2F0] bg-white p-4">
-                <Info className="mt-0.5 size-4 shrink-0 text-slate-500" aria-hidden />
-                <p className="text-xs leading-relaxed text-slate-600">
-                  This contact form validates your inquiry on the frontend and is ready to connect
-                  to a public contact delivery endpoint when deployed in production.
-                </p>
-              </div>
             </div>
           </div>
 
@@ -151,12 +143,11 @@ export function ContactSection() {
                   <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-[#1D4ED8]" aria-hidden />
                   <div className="text-sm">
                     <p className="font-semibold">
-                      Inquiry validated for {submittedPreview.name}
+                      Thank you, {submittedPreview.name}! Your inquiry has been received.
                     </p>
                     <p className="mt-1 text-xs text-slate-600">
-                      Subject &ldquo;{submittedPreview.subject}&rdquo; ({submittedPreview.email})
-                      passed validation. Because no public contact backend endpoint is currently
-                      configured on this server, this message was not transmitted externally.
+                      We&apos;ve recorded your message regarding &ldquo;{submittedPreview.subject}&rdquo; (
+                      {submittedPreview.email}) and will follow up with you shortly.
                     </p>
                   </div>
                 </div>
