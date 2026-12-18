@@ -26,6 +26,39 @@ import { SignoffsTracking } from "./pages/pm-ba/SignoffsTracking";
 import { ProjectsList } from "./pages/projects/ProjectsList";
 import { ProjectDetail } from "./pages/projects/ProjectDetail";
 import { Profile } from "./pages/Profile";
+import { PublicLayout } from "./components/landing/PublicLayout";
+import { LandingPage } from "./pages/LandingPage";
+import {
+  AboutPage,
+  ContactPage,
+  FeaturesPage,
+  HowItWorksPage,
+  IntegrationsPage,
+  RolesPage,
+} from "./pages/PublicPages";
+
+function RootEntry() {
+  const { firebaseUser, loading } = useAuth();
+  if (loading) {
+    return (
+      <PublicLayout>
+        <LandingPage />
+      </PublicLayout>
+    );
+  }
+  if (firebaseUser) {
+    return (
+      <ProtectedRoute>
+        <RoleBasedHome />
+      </ProtectedRoute>
+    );
+  }
+  return (
+    <PublicLayout>
+      <LandingPage />
+    </PublicLayout>
+  );
+}
 
 function PublicOnlyRoute({ children }: { children: React.ReactNode }) {
   const { firebaseUser, loading } = useAuth();
@@ -50,7 +83,17 @@ function App() {
     <BrowserRouter>
       <AuthProvider>
         <Routes>
-          {/* ── Public auth routes (no sidebar) ── */}
+          {/* ── Public landing & auth routes (no sidebar) ── */}
+          <Route path="/" element={<RootEntry />} />
+          <Route element={<PublicLayout />}>
+            <Route path="/home" element={<LandingPage />} />
+            <Route path="/features" element={<FeaturesPage />} />
+            <Route path="/roles" element={<RolesPage />} />
+            <Route path="/how-it-works" element={<HowItWorksPage />} />
+            <Route path="/integrations" element={<IntegrationsPage />} />
+            <Route path="/about" element={<AboutPage />} />
+            <Route path="/contact" element={<ContactPage />} />
+          </Route>
           <Route path="/login" element={<PublicOnlyRoute><Login /></PublicOnlyRoute>} />
           <Route path="/signup" element={<PublicOnlyRoute><Signup /></PublicOnlyRoute>} />
           <Route path="/forgot-password" element={<PublicOnlyRoute><ForgotPassword /></PublicOnlyRoute>} />
@@ -63,9 +106,8 @@ function App() {
               </ProtectedRoute>
             }
           >
-            {/* Role-based redirect from root */}
-            <Route index element={<RoleBasedHome />} />
-            <Route path="/" element={<RoleBasedHome />} />
+            {/* Role-based redirect */}
+            <Route path="/dashboard" element={<RoleBasedHome />} />
             <Route path="/unauthorized" element={<Unauthorized />} />
 
             {/* Projects & notifications — every role; membership is enforced by the API */}
