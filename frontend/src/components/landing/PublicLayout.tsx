@@ -18,7 +18,7 @@ export function PublicLayout({ children }: { children?: ReactNode }) {
   }, [pathname, hash]);
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-[#F5F8F6] text-[#0B1F16]">
+    <div className="min-h-screen overflow-x-clip bg-[#F5F8FC] text-[#07152E]">
       <LandingNavbar />
       <main>{children ?? <Outlet />}</main>
       <LandingFooter />

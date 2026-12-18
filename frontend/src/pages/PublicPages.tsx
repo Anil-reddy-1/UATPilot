@@ -23,36 +23,36 @@ function PageBanner({
   ctaTo?: string;
 }) {
   return (
-    <section className="relative -mt-[68px] overflow-hidden bg-[#0B1F16] pt-28 pb-16 text-white sm:pt-32 sm:pb-20">
+    <section className="relative -mt-[68px] overflow-hidden bg-[#07152E] pt-28 pb-16 text-white sm:pt-32 sm:pb-20">
       <img
-        src="/images/emerald-ribbon.jpg"
+        src="/images/blue-gradient.jpg"
         alt=""
         aria-hidden
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55 select-none"
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-70 select-none"
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B1F16]/92 via-[#0B1F16]/78 to-[#0B1F16]/60"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#07152E]/92 via-[#07152E]/75 to-[#0A2558]/55"
       />
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="max-w-3xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#86EFAC]">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#38BDF8]">
             {eyebrow}
           </p>
           <h1 className="mt-3 text-3xl font-semibold tracking-[-0.03em] text-white sm:text-5xl">
             {title}
           </h1>
-          <p className="mt-4 text-base leading-relaxed text-[#C6DCD0] sm:text-lg">
+          <p className="mt-4 text-base leading-relaxed text-[#CBD5E1] sm:text-lg">
             {description}
           </p>
           {ctaLabel && ctaTo && (
             <div className="mt-7">
               <Link
                 to={ctaTo}
-                className="inline-flex h-10.5 items-center gap-2 rounded-full bg-white px-6 text-xs font-semibold text-[#0B1F16] transition-colors hover:bg-[#EAF4EE]"
+                className="inline-flex h-10.5 items-center gap-2 rounded-full bg-white px-6 text-xs font-semibold text-[#07152E] transition-colors hover:bg-[#EDF3FB]"
               >
                 {ctaLabel}
-                <ArrowRight className="size-3.5 text-[#1E6B47]" aria-hidden />
+                <ArrowRight className="size-3.5 text-[#1D4ED8]" aria-hidden />
               </Link>
             </div>
           )}

@@ -58,14 +58,14 @@ export function HowItWorksSection() {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <div className="max-w-2xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#1E6B47]">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#1D4ED8]">
               Structured Workflow
             </p>
-            <h2 className="mt-3 text-3xl font-semibold tracking-[-0.03em] text-[#0B1F16] sm:text-4xl">
+            <h2 className="mt-3 text-3xl font-semibold tracking-[-0.03em] text-[#07152E] sm:text-4xl">
               From Requirements to Final Sign-Off
             </h2>
           </div>
-          <p className="max-w-md text-sm leading-relaxed text-[#42544B] sm:text-base">
+          <p className="max-w-md text-sm leading-relaxed text-slate-600 sm:text-base">
             Six clear stages guide teams from BRD upload to an auditable Business Owner decision.
           </p>
         </div>
@@ -76,34 +76,34 @@ export function HowItWorksSection() {
             return (
               <div
                 key={step.number}
-                className="group relative flex flex-col justify-between rounded-2xl border border-[#DCE6DF] bg-[#F5F8F6] p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#1E6B47]/40 hover:bg-white hover:shadow-md"
+                className="group relative flex flex-col justify-between rounded-2xl border border-[#D8E2F0] bg-[#F5F8FC] p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#1D4ED8]/40 hover:bg-white hover:shadow-md"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5">
-                      <span className="inline-flex size-10 items-center justify-center rounded-xl border border-[#DCE6DF] bg-white text-[#0B1F16] shadow-2xs transition-colors group-hover:border-[#C7DFCE] group-hover:text-[#1E6B47]">
+                      <span className="inline-flex size-10 items-center justify-center rounded-xl border border-[#D8E2F0] bg-white text-[#07152E] shadow-2xs transition-colors group-hover:border-blue-200 group-hover:text-[#1D4ED8]">
                         <Icon className="size-4.5" aria-hidden />
                       </span>
-                      <span className="font-mono text-xs font-semibold text-[#1E6B47]">
+                      <span className="font-mono text-xs font-semibold text-[#1D4ED8]">
                         Step {step.number}
                       </span>
                     </div>
-                    <span className="rounded-full border border-[#DCE6DF] bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#42544B]">
+                    <span className="rounded-full border border-[#D8E2F0] bg-white px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
                       {step.owner}
                     </span>
                   </div>
 
-                  <h3 className="mt-5 text-base font-semibold tracking-tight text-[#0B1F16]">
+                  <h3 className="mt-5 text-base font-semibold tracking-tight text-[#07152E]">
                     {step.title}
                   </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[#42544B]">
+                  <p className="mt-2 text-sm leading-relaxed text-slate-600">
                     {step.description}
                   </p>
                 </div>
 
-                <div className="mt-6 h-1 w-full overflow-hidden rounded-full bg-[#DCE6DF]">
+                <div className="mt-6 h-1 w-full overflow-hidden rounded-full bg-[#D8E2F0]">
                   <div
-                    className="h-full rounded-full bg-[#0B1F16] transition-all duration-300 group-hover:bg-[#1E6B47]"
+                    className="h-full rounded-full bg-[#07152E] transition-all duration-300 group-hover:bg-gradient-to-r group-hover:from-[#1D4ED8] group-hover:to-[#0EA5E9]"
                     style={{ width: `${(Number(step.number) / 6) * 100}%` }}
                   />
                 </div>

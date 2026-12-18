@@ -25,26 +25,26 @@ export function HeroSection() {
   const [stage, setStage] = useState<HeroStage>("execution");
 
   return (
-    <section className="relative -mt-[68px] overflow-hidden bg-[#0B1F16] pt-28 pb-20 text-white sm:pt-36 sm:pb-24 lg:pt-40 lg:pb-28">
-      {/* Sculpted Forest-Emerald Backdrop (User Palette) */}
+    <section className="relative -mt-[68px] overflow-hidden bg-[#07152E] pt-28 pb-20 text-white sm:pt-36 sm:pb-24 lg:pt-40 lg:pb-28">
+      {/* Sculpted Midnight Navy -> Cobalt -> Cyan Gradient Backdrop */}
       <img
-        src="/images/emerald-ribbon.jpg"
+        src="/images/blue-gradient.jpg"
         alt=""
         aria-hidden
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-80 select-none"
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-85 select-none"
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B1F16]/92 via-[#0B1F16]/72 to-[#0B1F16]/55"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#07152E]/92 via-[#07152E]/72 to-[#0A2558]/50"
       />
 
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-10">
           {/* Left Column: High-Contrast Editorial Copy */}
           <div className="animate-uat-fade-up lg:col-span-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1 backdrop-blur-xs">
-              <span className="size-1.5 rounded-full bg-[#86EFAC]" aria-hidden />
-              <span className="text-xs font-medium text-[#DDECE2]">
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1 backdrop-blur-xs">
+              <span className="size-1.5 rounded-full bg-[#38BDF8]" aria-hidden />
+              <span className="text-xs font-medium text-[#E0F2FE]">
                 <strong className="font-semibold text-white">UATPilot</strong> · AI-Powered UAT
                 Coordination and Sign-Off Assistant
               </span>
@@ -54,7 +54,7 @@ export function HeroSection() {
               Transform UAT Management with AI-Powered Intelligence
             </h1>
 
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-[#C6DCD0] sm:text-[17px]">
+            <p className="mt-5 max-w-xl text-base leading-relaxed text-[#CBD5E1] sm:text-[17px]">
               Turn dense Business Requirement Documents into plain-business test checklists, route
               UAT issues cleanly into Jira, and reach auditable Business Owner sign-off without
               spreadsheets or status chasing.
@@ -64,15 +64,15 @@ export function HeroSection() {
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
               <Link
                 to="/signup"
-                className="inline-flex h-11.5 items-center justify-center gap-2 rounded-full bg-white px-7 text-sm font-semibold text-[#0B1F16] shadow-sm transition-all hover:-translate-y-0.5 hover:bg-[#EAF4EE]"
+                className="inline-flex h-11.5 items-center justify-center gap-2 rounded-full bg-white px-7 text-sm font-semibold text-[#07152E] shadow-sm transition-all hover:-translate-y-0.5 hover:bg-[#EDF3FB]"
               >
                 Get Started
-                <ArrowRight className="size-4 text-[#1E6B47]" aria-hidden />
+                <ArrowRight className="size-4 text-[#1D4ED8]" aria-hidden />
               </Link>
 
               <Link
                 to="/features"
-                className="inline-flex h-11.5 items-center justify-center gap-2 rounded-full border border-white/25 bg-white/10 px-7 text-sm font-medium text-white backdrop-blur-xs transition-colors hover:bg-white/15"
+                className="inline-flex h-11.5 items-center justify-center gap-2 rounded-full border border-white/25 bg-white/10 px-7 text-sm font-medium text-white backdrop-blur-xs transition-colors hover:bg-white/20"
               >
                 Explore Features
               </Link>
@@ -81,25 +81,25 @@ export function HeroSection() {
             {/* Governance Pillars Strip */}
             <div className="mt-10 grid grid-cols-2 gap-4 border-t border-white/15 pt-7 sm:grid-cols-4">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#95B3A2]">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#93C5FD]">
                   AI Drafting
                 </p>
                 <p className="mt-1 text-xs font-semibold text-white">Gemini 2.5 Flash</p>
               </div>
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#95B3A2]">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#93C5FD]">
                   Defect Sync
                 </p>
                 <p className="mt-1 text-xs font-semibold text-white">Jira uat-origin</p>
               </div>
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#95B3A2]">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#93C5FD]">
                   Release Gate
                 </p>
                 <p className="mt-1 text-xs font-semibold text-white">BR-001 &amp; BR-002</p>
               </div>
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#95B3A2]">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#93C5FD]">
                   Compliance
                 </p>
                 <p className="mt-1 text-xs font-semibold text-white">Full Audit Trail</p>
@@ -107,27 +107,26 @@ export function HeroSection() {
             </div>
           </div>
 
-          {/* Right Column: Interactive Light Workspace Card anchored on Dark Emerald */}
+          {/* Right Column: Interactive Workspace Preview */}
           <div className="lg:col-span-6">
-            <div className="overflow-hidden rounded-2xl border border-white/15 bg-white text-[#0B1F16] shadow-[0_28px_70px_-15px_rgba(0,0,0,0.45)]">
-              {/* Top Window Header */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DCE6DF] bg-[#112A1F] px-4 py-3 text-white">
+            <div className="overflow-hidden rounded-2xl border border-white/20 bg-white text-[#07152E] shadow-[0_28px_70px_-15px_rgba(0,0,0,0.5)]">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D8E2F0] bg-[#0B1F44] px-4 py-3 text-white">
                 <div className="flex items-center gap-2">
-                  <span className="flex size-5.5 items-center justify-center rounded bg-[#1E6B47] text-white">
-                    <Check className="size-3.5 text-[#86EFAC]" strokeWidth={3} aria-hidden />
+                  <span className="flex size-5.5 items-center justify-center rounded bg-[#1D4ED8] text-white">
+                    <Check className="size-3.5 text-[#38BDF8]" strokeWidth={3} aria-hidden />
                   </span>
                   <span className="text-xs font-semibold tracking-tight">
                     Flow Test App · Release 2026.1
                   </span>
                 </div>
-                <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-medium text-[#CFE5D7]">
+                <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-medium text-[#BAE6FD]">
                   Interactive Preview
                 </span>
               </div>
 
               {/* Stage Switcher Tabs */}
               <div
-                className="grid grid-cols-3 gap-1.5 border-b border-[#DCE6DF] bg-[#F5F8F6] p-1.5"
+                className="grid grid-cols-3 gap-1.5 border-b border-[#D8E2F0] bg-[#F5F8FC] p-1.5"
                 role="tablist"
                 aria-label="UAT lifecycle preview stages"
               >
@@ -143,14 +142,14 @@ export function HeroSection() {
                       className={cn(
                         "flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-all cursor-pointer",
                         active
-                          ? "bg-white text-[#0B1F16] shadow-xs ring-1 ring-[#DCE6DF]"
-                          : "text-[#42544B] hover:text-[#0B1F16]"
+                          ? "bg-white text-[#07152E] shadow-xs ring-1 ring-[#D8E2F0]"
+                          : "text-slate-600 hover:text-[#07152E]"
                       )}
                     >
                       <span
                         className={cn(
                           "font-mono text-[10px] font-semibold",
-                          active ? "text-[#1E6B47]" : "text-[#64786E]"
+                          active ? "text-[#1D4ED8]" : "text-slate-400"
                         )}
                       >
                         {item.step}
@@ -167,59 +166,59 @@ export function HeroSection() {
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <FileText className="size-4 text-[#1E6B47]" aria-hidden />
-                        <span className="text-xs font-semibold text-[#0B1F16]">
+                        <FileText className="size-4 text-[#1D4ED8]" aria-hidden />
+                        <span className="text-xs font-semibold text-[#07152E]">
                           Customer_Login_Password_Reset_BRD.pdf
                         </span>
                       </div>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF5F0] px-2.5 py-0.5 text-[11px] font-medium text-[#1E6B47]">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#EDF3FB] px-2.5 py-0.5 text-[11px] font-medium text-[#1D4ED8]">
                         <Sparkles className="size-3" aria-hidden />
                         Gemini 2.5 Flash
                       </span>
                     </div>
 
-                    <div className="rounded-xl border border-[#DCE6DF] bg-[#F5F8F6] p-3.5">
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[#64786E]">
+                    <div className="rounded-xl border border-[#D8E2F0] bg-[#F5F8FC] p-3.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                         Source Requirement · Clause AC-2.1
                       </p>
-                      <p className="mt-1 text-xs leading-relaxed text-[#42544B]">
+                      <p className="mt-1 text-xs leading-relaxed text-slate-700">
                         &ldquo;Password reset tokens must expire after 15 minutes or immediately
                         upon first successful redemption, displaying an actionable message if reused.&rdquo;
                       </p>
                     </div>
 
                     <div className="flex items-center gap-2 px-2">
-                      <div className="h-px flex-1 bg-[#DCE6DF]" />
-                      <span className="text-[11px] font-medium text-[#1E6B47]">
+                      <div className="h-px flex-1 bg-[#D8E2F0]" />
+                      <span className="text-[11px] font-medium text-[#1D4ED8]">
                         Converted to plain-business tests
                       </span>
-                      <div className="h-px flex-1 bg-[#DCE6DF]" />
+                      <div className="h-px flex-1 bg-[#D8E2F0]" />
                     </div>
 
-                    <div className="divide-y divide-[#EEF5F0] rounded-xl border border-[#DCE6DF] bg-white">
+                    <div className="divide-y divide-[#EDF3FB] rounded-xl border border-[#D8E2F0] bg-white">
                       <div className="flex items-start justify-between gap-3 p-3.5">
                         <div>
-                          <span className="font-mono text-[10px] font-semibold text-[#1E6B47]">
+                          <span className="font-mono text-[10px] font-semibold text-[#1D4ED8]">
                             REF: AC-2.1
                           </span>
-                          <p className="mt-0.5 text-xs font-medium text-[#0B1F16]">
+                          <p className="mt-0.5 text-xs font-medium text-[#07152E]">
                             Confirm reset link works once and fails cleanly if clicked a second time
                           </p>
                         </div>
-                        <span className="shrink-0 rounded-md bg-[#EEF5F0] px-2 py-0.5 text-[11px] font-medium text-[#1E6B47]">
+                        <span className="shrink-0 rounded-md bg-[#EDF3FB] px-2 py-0.5 text-[11px] font-medium text-[#1D4ED8]">
                           Ready
                         </span>
                       </div>
                       <div className="flex items-start justify-between gap-3 p-3.5">
                         <div>
-                          <span className="font-mono text-[10px] font-semibold text-[#1E6B47]">
+                          <span className="font-mono text-[10px] font-semibold text-[#1D4ED8]">
                             REF: AC-2.2
                           </span>
-                          <p className="mt-0.5 text-xs font-medium text-[#0B1F16]">
+                          <p className="mt-0.5 text-xs font-medium text-[#07152E]">
                             Verify user receives clear guidance when submitting an expired reset link
                           </p>
                         </div>
-                        <span className="shrink-0 rounded-md bg-[#F5F8F6] px-2 py-0.5 text-[11px] font-medium text-[#42544B]">
+                        <span className="shrink-0 rounded-md bg-[#F5F8FC] px-2 py-0.5 text-[11px] font-medium text-slate-600">
                           Assigned
                         </span>
                       </div>
@@ -231,59 +230,59 @@ export function HeroSection() {
                   <div className="space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <p className="text-[11px] font-medium uppercase tracking-wider text-[#64786E]">
+                        <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
                           Customer Login &amp; Password Reset
                         </p>
-                        <h2 className="text-sm font-semibold text-[#0B1F16]">
+                        <h2 className="text-sm font-semibold text-[#07152E]">
                           Live Checklist &amp; Jira Defect Sync
                         </h2>
                       </div>
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-[#1D4ED8]">
                         <CheckCircle2 className="size-3.5" aria-hidden />
                         21 / 25 Passed
                       </span>
                     </div>
 
                     <div className="grid grid-cols-3 gap-2.5">
-                      <div className="rounded-xl border border-[#DCE6DF] bg-[#F5F8F6] p-3">
-                        <p className="text-[11px] text-[#64786E]">Completion</p>
-                        <p className="mt-1 text-lg font-semibold tabular text-[#0B1F16]">84%</p>
-                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#DCE6DF]">
-                          <div className="h-full w-[84%] rounded-full bg-[#1E6B47]" />
+                      <div className="rounded-xl border border-[#D8E2F0] bg-[#F5F8FC] p-3">
+                        <p className="text-[11px] text-slate-500">Completion</p>
+                        <p className="mt-1 text-lg font-semibold tabular text-[#07152E]">84%</p>
+                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#D8E2F0]">
+                          <div className="h-full w-[84%] rounded-full bg-gradient-to-r from-[#1D4ED8] to-[#0EA5E9]" />
                         </div>
                       </div>
-                      <div className="rounded-xl border border-[#DCE6DF] bg-[#F5F8F6] p-3">
-                        <p className="text-[11px] text-[#64786E]">Jira UAT Issues</p>
-                        <p className="mt-1 text-lg font-semibold tabular text-orange-700">1 Open</p>
-                        <p className="mt-0.5 text-[10px] font-medium text-[#64786E]">
+                      <div className="rounded-xl border border-[#D8E2F0] bg-[#F5F8FC] p-3">
+                        <p className="text-[11px] text-slate-500">Jira UAT Issues</p>
+                        <p className="mt-1 text-lg font-semibold tabular text-orange-600">1 Open</p>
+                        <p className="mt-0.5 text-[10px] font-medium text-slate-500">
                           UAT-1 · uat-origin
                         </p>
                       </div>
-                      <div className="rounded-xl border border-[#DCE6DF] bg-[#F5F8F6] p-3">
-                        <p className="text-[11px] text-[#64786E]">Deadline Alerts</p>
-                        <p className="mt-1 text-lg font-semibold tabular text-[#1E6B47]">Active</p>
-                        <p className="mt-0.5 text-[10px] font-medium text-[#64786E]">
+                      <div className="rounded-xl border border-[#D8E2F0] bg-[#F5F8FC] p-3">
+                        <p className="text-[11px] text-slate-500">Deadline Alerts</p>
+                        <p className="mt-1 text-lg font-semibold tabular text-[#1D4ED8]">Active</p>
+                        <p className="mt-0.5 text-[10px] font-medium text-slate-500">
                           Brevo reminders
                         </p>
                       </div>
                     </div>
 
-                    <div className="divide-y divide-[#EEF5F0] rounded-xl border border-[#DCE6DF] bg-white text-xs">
+                    <div className="divide-y divide-[#EDF3FB] rounded-xl border border-[#D8E2F0] bg-white text-xs">
                       <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
                         <div className="flex min-w-0 items-center gap-2">
-                          <ClipboardList className="size-3.5 shrink-0 text-[#1E6B47]" aria-hidden />
-                          <span className="truncate font-medium text-[#0B1F16]">
+                          <ClipboardList className="size-3.5 shrink-0 text-[#1D4ED8]" aria-hidden />
+                          <span className="truncate font-medium text-[#07152E]">
                             Verify valid credentials route users to their role dashboard
                           </span>
                         </div>
-                        <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800">
+                        <span className="shrink-0 rounded-full bg-sky-50 px-2.5 py-0.5 text-[11px] font-medium text-[#1D4ED8]">
                           Completed
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
                         <div className="flex min-w-0 items-center gap-2">
                           <Bug className="size-3.5 shrink-0 text-orange-600" aria-hidden />
-                          <span className="truncate font-medium text-[#0B1F16]">
+                          <span className="truncate font-medium text-[#07152E]">
                             Confirm expired reset token displays clear guidance message
                           </span>
                         </div>
@@ -293,12 +292,12 @@ export function HeroSection() {
                       </div>
                       <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
                         <div className="flex min-w-0 items-center gap-2">
-                          <ShieldCheck className="size-3.5 shrink-0 text-[#1E6B47]" aria-hidden />
-                          <span className="truncate font-medium text-[#0B1F16]">
+                          <ShieldCheck className="size-3.5 shrink-0 text-[#0284C7]" aria-hidden />
+                          <span className="truncate font-medium text-[#07152E]">
                             Validate sign-off summary requires Business Owner decision
                           </span>
                         </div>
-                        <span className="shrink-0 rounded-full bg-[#EEF5F0] px-2.5 py-0.5 text-[11px] font-medium text-[#1E6B47]">
+                        <span className="shrink-0 rounded-full bg-[#EDF3FB] px-2.5 py-0.5 text-[11px] font-medium text-[#1D4ED8]">
                           In Progress
                         </span>
                       </div>
@@ -310,46 +309,46 @@ export function HeroSection() {
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <ShieldCheck className="size-4 text-[#1E6B47]" aria-hidden />
-                        <span className="text-xs font-semibold text-[#0B1F16]">
+                        <ShieldCheck className="size-4 text-[#1D4ED8]" aria-hidden />
+                        <span className="text-xs font-semibold text-[#07152E]">
                           Release Readiness &amp; Human Approval Gate
                         </span>
                       </div>
-                      <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                      <span className="rounded-full bg-[#EDF3FB] px-2.5 py-0.5 text-[11px] font-semibold text-[#1D4ED8]">
                         BR-001 Passed
                       </span>
                     </div>
 
-                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5">
+                    <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3.5">
                       <div className="grid grid-cols-2 gap-3 text-xs">
                         <div className="flex items-center gap-2">
-                          <CheckCircle2 className="size-4 text-[#1E6B47]" aria-hidden />
-                          <span className="font-medium text-[#0B1F16]">25 / 25 tests passed</span>
+                          <CheckCircle2 className="size-4 text-[#1D4ED8]" aria-hidden />
+                          <span className="font-medium text-[#07152E]">25 / 25 tests passed</span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <CheckCircle2 className="size-4 text-[#1E6B47]" aria-hidden />
-                          <span className="font-medium text-[#0B1F16]">0 open Jira UAT issues</span>
+                          <CheckCircle2 className="size-4 text-[#1D4ED8]" aria-hidden />
+                          <span className="font-medium text-[#07152E]">0 open Jira UAT issues</span>
                         </div>
                       </div>
                     </div>
 
-                    <div className="rounded-xl border border-[#DCE6DF] bg-[#F5F8F6] p-3.5">
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[#64786E]">
+                    <div className="rounded-xl border border-[#D8E2F0] bg-[#F5F8FC] p-3.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                         AI Executive Sign-Off Summary (Drafted for Owner)
                       </p>
-                      <p className="mt-1.5 text-xs leading-relaxed text-[#42544B]">
+                      <p className="mt-1.5 text-xs leading-relaxed text-slate-700">
                         All acceptance criteria for Customer Login &amp; Password Reset were
                         verified across 4 checklist groups. One Jira defect (UAT-1) was resolved and
                         retested before sign-off generation.
                       </p>
                     </div>
 
-                    <div className="flex items-center justify-between rounded-xl border border-[#DCE6DF] bg-white px-4 py-3">
-                      <div className="flex items-center gap-2 text-xs text-[#42544B]">
-                        <Lock className="size-3.5 text-[#0B1F16]" aria-hidden />
+                    <div className="flex items-center justify-between rounded-xl border border-[#D8E2F0] bg-white px-4 py-3">
+                      <div className="flex items-center gap-2 text-xs text-slate-600">
+                        <Lock className="size-3.5 text-[#07152E]" aria-hidden />
                         <span>BR-002: Business Owner decision locks checklist</span>
                       </div>
-                      <span className="rounded-full bg-[#0B1F16] px-3 py-1 text-[11px] font-semibold text-white">
+                      <span className="rounded-full bg-[#07152E] px-3 py-1 text-[11px] font-semibold text-white">
                         Ready for Approval
                       </span>
                     </div>

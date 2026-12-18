@@ -62,44 +62,48 @@ export function ContactSection() {
   };
 
   return (
-    <section id="contact" className="bg-[#F5F8F6] py-20 sm:py-24">
+    <section id="contact" className="bg-[#F5F8FC] py-20 sm:py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-start">
           <div className="lg:col-span-5">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#1E6B47]">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#1D4ED8]">
               Contact &amp; Onboarding
             </p>
-            <h2 className="mt-3 text-3xl font-semibold tracking-[-0.03em] text-[#0B1F16] sm:text-4xl">
+            <h2 className="mt-3 text-3xl font-semibold tracking-[-0.03em] text-[#07152E] sm:text-4xl">
               Let&apos;s Make UAT Smarter
             </h2>
-            <p className="mt-4 text-base leading-relaxed text-[#42544B]">
+            <p className="mt-4 text-base leading-relaxed text-slate-600">
               Have questions about UATPilot or ready to streamline your next release? Start right
               away or reach out with your workflow questions.
             </p>
 
             {/* Quick Launch Callout Card */}
-            <div className="relative mt-7 overflow-hidden rounded-2xl bg-[#0B1F16] p-6 text-white shadow-sm">
+            <div className="relative mt-7 overflow-hidden rounded-2xl bg-[#07152E] p-6 text-white shadow-sm">
               <img
-                src="/images/emerald-ribbon.jpg"
+                src="/images/blue-gradient.jpg"
                 alt=""
                 aria-hidden
-                className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
+                className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-50"
+              />
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-[#07152E]/90 via-[#07152E]/65 to-transparent"
               />
               <div className="relative z-10">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#86EFAC]">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#38BDF8]">
                   Ready to Start Testing?
                 </p>
-                <p className="mt-2 text-sm leading-relaxed text-[#DDECE2]">
+                <p className="mt-2 text-sm leading-relaxed text-[#E0F2FE]">
                   Create an account to upload your first BRD, generate business-readable
                   checklists, and coordinate sign-off in minutes.
                 </p>
                 <div className="mt-5 flex flex-wrap gap-3">
                   <Link
                     to="/signup"
-                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-white px-5 text-xs font-semibold text-[#0B1F16] transition-colors hover:bg-[#EAF4EE]"
+                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-white px-5 text-xs font-semibold text-[#07152E] transition-colors hover:bg-[#EDF3FB]"
                   >
                     Get Started
-                    <ArrowRight className="size-3.5 text-[#1E6B47]" aria-hidden />
+                    <ArrowRight className="size-3.5 text-[#1D4ED8]" aria-hidden />
                   </Link>
                   <Link
                     to="/login"
@@ -112,24 +116,24 @@ export function ContactSection() {
             </div>
 
             <div className="mt-5 space-y-3">
-              <div className="flex items-start gap-3 rounded-xl border border-[#DCE6DF] bg-white p-4">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-[#DCE6DF] bg-[#F5F8F6] text-[#1E6B47]">
+              <div className="flex items-start gap-3 rounded-xl border border-[#D8E2F0] bg-white p-4">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-[#D8E2F0] bg-[#F5F8FC] text-[#1D4ED8]">
                   <Mail className="size-4" aria-hidden />
                 </span>
                 <div>
-                  <h3 className="text-sm font-semibold text-[#0B1F16]">
+                  <h3 className="text-sm font-semibold text-[#07152E]">
                     Platform Inquiries &amp; Onboarding
                   </h3>
-                  <p className="mt-1 text-xs leading-relaxed text-[#42544B]">
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
                     Share your team&apos;s UAT workflow questions, BRD checklist needs, or Jira
                     integration setup questions.
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-start gap-3 rounded-xl border border-[#DCE6DF] bg-white p-4">
-                <Info className="mt-0.5 size-4 shrink-0 text-[#64786E]" aria-hidden />
-                <p className="text-xs leading-relaxed text-[#42544B]">
+              <div className="flex items-start gap-3 rounded-xl border border-[#D8E2F0] bg-white p-4">
+                <Info className="mt-0.5 size-4 shrink-0 text-slate-500" aria-hidden />
+                <p className="text-xs leading-relaxed text-slate-600">
                   This contact form validates your inquiry on the frontend and is ready to connect
                   to a public contact delivery endpoint when deployed in production.
                 </p>
@@ -138,18 +142,18 @@ export function ContactSection() {
           </div>
 
           <div className="lg:col-span-7">
-            <div className="rounded-2xl border border-[#DCE6DF] bg-white p-6 shadow-xs sm:p-8">
+            <div className="rounded-2xl border border-[#D8E2F0] bg-white p-6 shadow-xs sm:p-8">
               {submittedPreview && (
                 <div
                   role="status"
-                  className="mb-6 flex items-start gap-3 rounded-xl border border-[#C7DFCE] bg-[#EAF4EE] p-4 text-[#0B1F16]"
+                  className="mb-6 flex items-start gap-3 rounded-xl border border-sky-200 bg-[#EDF3FB] p-4 text-[#07152E]"
                 >
-                  <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-[#1E6B47]" aria-hidden />
+                  <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-[#1D4ED8]" aria-hidden />
                   <div className="text-sm">
                     <p className="font-semibold">
                       Inquiry validated for {submittedPreview.name}
                     </p>
-                    <p className="mt-1 text-xs text-[#42544B]">
+                    <p className="mt-1 text-xs text-slate-600">
                       Subject &ldquo;{submittedPreview.subject}&rdquo; ({submittedPreview.email})
                       passed validation. Because no public contact backend endpoint is currently
                       configured on this server, this message was not transmitted externally.
@@ -248,9 +252,9 @@ export function ContactSection() {
 
                 <button
                   type="submit"
-                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#0B1F16] px-7 text-sm font-medium text-white shadow-xs transition-colors hover:bg-[#163829] sm:w-auto cursor-pointer"
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#07152E] px-7 text-sm font-medium text-white shadow-xs transition-colors hover:bg-[#0F2A56] sm:w-auto cursor-pointer"
                 >
-                  <Send className="size-4 text-[#86EFAC]" aria-hidden />
+                  <Send className="size-4 text-[#38BDF8]" aria-hidden />
                   Send Message
                 </button>
               </form>

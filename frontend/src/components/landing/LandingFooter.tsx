@@ -13,7 +13,7 @@ export function LandingFooter() {
   const [legalModal, setLegalModal] = useState<"privacy" | "terms" | null>(null);
 
   return (
-    <footer className="bg-[#0B1F16] text-[#B7CEC0]">
+    <footer className="bg-[#07152E] text-slate-300">
       <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-4">
           {/* Column 1: Brand */}
@@ -21,7 +21,7 @@ export function LandingFooter() {
             <Link to="/" className="inline-block">
               <UatPilotLogo dark />
             </Link>
-            <p className="text-sm leading-relaxed text-[#95B3A2]">
+            <p className="text-sm leading-relaxed text-slate-400">
               AI-Powered UAT Coordination and Sign-Off Assistant helping teams turn BRDs into
               traceable checklists, track Jira issues, and complete auditable sign-offs.
             </p>
@@ -83,7 +83,7 @@ export function LandingFooter() {
               <li>
                 <Link
                   to="/signup"
-                  className="font-medium text-[#86EFAC] transition-colors hover:text-[#BBF7D0]"
+                  className="font-medium text-[#38BDF8] transition-colors hover:text-[#7DD3FC]"
                 >
                   Get Started
                 </Link>
@@ -93,7 +93,7 @@ export function LandingFooter() {
         </div>
 
         {/* Bottom Legal Row */}
-        <div className="mt-14 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-8 text-xs text-[#95B3A2] sm:flex-row">
+        <div className="mt-14 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-8 text-xs text-slate-400 sm:flex-row">
           <p>© 2026 UATPilot. All rights reserved.</p>
           <div className="flex items-center gap-6">
             <button
@@ -126,7 +126,7 @@ export function LandingFooter() {
             </DialogDescription>
           </DialogHeader>
           {legalModal === "privacy" ? (
-            <div className="space-y-3 text-sm leading-relaxed text-[#42544B]">
+            <div className="space-y-3 text-sm leading-relaxed text-slate-600">
               <p>
                 UATPilot stores user account details (display name, email, and role), uploaded BRD
                 documents, UAT checklist progress, issue records, and audit logs strictly to support
@@ -138,7 +138,7 @@ export function LandingFooter() {
               </p>
             </div>
           ) : (
-            <div className="space-y-3 text-sm leading-relaxed text-[#42544B]">
+            <div className="space-y-3 text-sm leading-relaxed text-slate-600">
               <p>
                 UATPilot assists teams in generating checklists and summarizing UAT outcomes. All
                 final release sign-off decisions remain the sole responsibility of authorized

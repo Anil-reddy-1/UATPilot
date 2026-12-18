@@ -9,8 +9,8 @@ function GeminiMark() {
       />
       <defs>
         <linearGradient id="gemini-grad" x1="2" y1="2" x2="26" y2="26" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#1E6B47" />
-          <stop offset="1" stopColor="#4E9F76" />
+          <stop stopColor="#1D4ED8" />
+          <stop offset="1" stopColor="#38BDF8" />
         </linearGradient>
       </defs>
     </svg>
@@ -105,82 +105,82 @@ const INTEGRATIONS = [
 
 export function IntegrationsSection() {
   return (
-    <section id="integrations" className="bg-[#F5F8F6] py-20 sm:py-24">
+    <section id="integrations" className="bg-[#F5F8FC] py-20 sm:py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <div className="max-w-2xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#1E6B47]">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#1D4ED8]">
               Ecosystem &amp; Infrastructure
             </p>
-            <h2 className="mt-3 text-3xl font-semibold tracking-[-0.03em] text-[#0B1F16] sm:text-4xl">
+            <h2 className="mt-3 text-3xl font-semibold tracking-[-0.03em] text-[#07152E] sm:text-4xl">
               Connect Your Existing Workflow
             </h2>
           </div>
-          <p className="max-w-md text-sm leading-relaxed text-[#42544B] sm:text-base">
+          <p className="max-w-md text-sm leading-relaxed text-slate-600 sm:text-base">
             UATPilot connects Google Gemini AI, Jira, and Redis—alongside PostgreSQL, Firebase
             Authentication, and Brevo—to keep every release synchronized.
           </p>
         </div>
 
         {/* Architectural Hub Strip */}
-        <div className="mt-12 rounded-2xl border border-[#DCE6DF] bg-white p-5 shadow-2xs sm:p-7">
+        <div className="mt-12 rounded-2xl border border-[#D8E2F0] bg-white p-5 shadow-2xs sm:p-7">
           <div className="grid grid-cols-1 items-center gap-5 lg:grid-cols-12">
-            <div className="rounded-xl border border-[#DCE6DF] bg-[#F5F8F6] p-4 lg:col-span-3">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#64786E]">
+            <div className="rounded-xl border border-[#D8E2F0] bg-[#F5F8FC] p-4 lg:col-span-3">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                 Inputs &amp; Identity
               </p>
               <div className="mt-2.5 flex items-center gap-2.5">
-                <span className="flex size-8 items-center justify-center rounded-lg bg-white text-[#1E6B47] ring-1 ring-[#DCE6DF]">
+                <span className="flex size-8 items-center justify-center rounded-lg bg-white text-[#1D4ED8] ring-1 ring-[#D8E2F0]">
                   <FileText className="size-4" aria-hidden />
                 </span>
                 <div>
-                  <p className="text-xs font-semibold text-[#0B1F16]">BRDs &amp; Stakeholders</p>
-                  <p className="text-[11px] text-[#42544B]">Firebase Auth · Cloudinary</p>
+                  <p className="text-xs font-semibold text-[#07152E]">BRDs &amp; Stakeholders</p>
+                  <p className="text-[11px] text-slate-600">Firebase Auth · Cloudinary</p>
                 </div>
               </div>
             </div>
 
             <div className="hidden items-center justify-center lg:col-span-1 lg:flex">
-              <div className="h-0.5 w-full overflow-hidden rounded-full bg-[#DCE6DF]">
-                <div className="animate-uat-pulse-travel h-full w-1/2 rounded-full bg-[#1E6B47]" />
+              <div className="h-0.5 w-full overflow-hidden rounded-full bg-[#D8E2F0]">
+                <div className="animate-uat-pulse-travel h-full w-1/2 rounded-full bg-[#1D4ED8]" />
               </div>
             </div>
 
-            <div className="rounded-xl bg-[#0B1F16] p-4 text-white lg:col-span-4">
+            <div className="rounded-xl bg-[#07152E] p-4 text-white lg:col-span-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="flex size-7 items-center justify-center rounded-md bg-[#1E6B47]">
-                    <Check className="size-4 text-[#86EFAC]" strokeWidth={3} aria-hidden />
+                  <span className="flex size-7 items-center justify-center rounded-md bg-[#1D4ED8]">
+                    <Check className="size-4 text-[#38BDF8]" strokeWidth={3} aria-hidden />
                   </span>
                   <span className="text-sm font-semibold">UATPilot Core Engine</span>
                 </div>
-                <span className="rounded-full bg-[#1E6B47]/40 px-2 py-0.5 text-[10px] font-semibold text-[#86EFAC]">
+                <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-[#38BDF8]">
                   BR-001 / BR-002
                 </span>
               </div>
-              <p className="mt-2 text-xs text-[#B7CEC0]">
+              <p className="mt-2 text-xs text-[#CBD5E1]">
                 PostgreSQL 15 audit store · Redis 7 queues · Express API
               </p>
             </div>
 
             <div className="hidden items-center justify-center lg:col-span-1 lg:flex">
-              <div className="h-0.5 w-full overflow-hidden rounded-full bg-[#DCE6DF]">
-                <div className="animate-uat-pulse-travel h-full w-1/2 rounded-full bg-[#4E9F76]" />
+              <div className="h-0.5 w-full overflow-hidden rounded-full bg-[#D8E2F0]">
+                <div className="animate-uat-pulse-travel h-full w-1/2 rounded-full bg-[#0EA5E9]" />
               </div>
             </div>
 
             <div className="grid grid-cols-3 gap-2 lg:col-span-3">
-              <div className="flex flex-col items-center rounded-xl border border-[#DCE6DF] bg-[#F5F8F6] p-3 text-center">
+              <div className="flex flex-col items-center rounded-xl border border-[#D8E2F0] bg-[#F5F8FC] p-3 text-center">
                 <GeminiMark />
-                <span className="mt-1.5 text-[11px] font-semibold text-[#0B1F16]">Gemini AI</span>
+                <span className="mt-1.5 text-[11px] font-semibold text-[#07152E]">Gemini AI</span>
               </div>
-              <div className="flex flex-col items-center rounded-xl border border-[#DCE6DF] bg-[#F5F8F6] p-3 text-center">
+              <div className="flex flex-col items-center rounded-xl border border-[#D8E2F0] bg-[#F5F8FC] p-3 text-center">
                 <JiraMark />
-                <span className="mt-1.5 text-[11px] font-semibold text-[#0B1F16]">Jira Sync</span>
+                <span className="mt-1.5 text-[11px] font-semibold text-[#07152E]">Jira Sync</span>
               </div>
-              <div className="flex flex-col items-center rounded-xl border border-[#DCE6DF] bg-[#F5F8F6] p-3 text-center">
-                <Mail className="size-6 text-[#1E6B47]" aria-hidden />
-                <span className="mt-1.5 text-[11px] font-semibold text-[#0B1F16]">Brevo Email</span>
+              <div className="flex flex-col items-center rounded-xl border border-[#D8E2F0] bg-[#F5F8FC] p-3 text-center">
+                <Mail className="size-6 text-[#1D4ED8]" aria-hidden />
+                <span className="mt-1.5 text-[11px] font-semibold text-[#07152E]">Brevo Email</span>
               </div>
             </div>
           </div>
@@ -193,48 +193,48 @@ export function IntegrationsSection() {
             return (
               <div
                 key={item.name}
-                className="flex flex-col justify-between rounded-2xl border border-[#DCE6DF] bg-white p-7 shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#1E6B47]/40 hover:shadow-md"
+                className="flex flex-col justify-between rounded-2xl border border-[#D8E2F0] bg-white p-7 shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#1D4ED8]/40 hover:shadow-md"
               >
                 <div>
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex size-12 items-center justify-center rounded-xl border border-[#DCE6DF] bg-[#F5F8F6]">
+                    <div className="flex size-12 items-center justify-center rounded-xl border border-[#D8E2F0] bg-[#F5F8FC]">
                       <Logo />
                     </div>
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#DCE6DF] bg-[#F5F8F6] px-3 py-1 text-[11px] font-medium text-[#42544B]">
-                      <Settings2 className="size-3 text-[#1E6B47]" aria-hidden />
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D8E2F0] bg-[#F5F8FC] px-3 py-1 text-[11px] font-medium text-slate-600">
+                      <Settings2 className="size-3 text-[#1D4ED8]" aria-hidden />
                       {item.statusLabel}
                     </span>
                   </div>
 
-                  <h3 className="mt-6 text-lg font-semibold tracking-tight text-[#0B1F16]">
+                  <h3 className="mt-6 text-lg font-semibold tracking-tight text-[#07152E]">
                     {item.name}
                   </h3>
-                  <p className="mt-1 text-xs font-medium text-[#64786E]">
+                  <p className="mt-1 text-xs font-medium text-slate-500">
                     {item.role} · {item.modelOrProtocol}
                   </p>
-                  <p className="mt-3.5 text-sm leading-relaxed text-[#42544B]">
+                  <p className="mt-3.5 text-sm leading-relaxed text-slate-600">
                     {item.description}
                   </p>
 
-                  <ul className="mt-5 space-y-2 border-t border-[#EEF5F0] pt-4">
+                  <ul className="mt-5 space-y-2 border-t border-[#EDF3FB] pt-4">
                     {item.highlights.map((bullet) => (
                       <li
                         key={bullet}
-                        className="flex items-center gap-2 text-xs font-medium text-[#0B1F16]"
+                        className="flex items-center gap-2 text-xs font-medium text-[#07152E]"
                       >
-                        <span className="size-1.5 shrink-0 rounded-full bg-[#1E6B47]" aria-hidden />
+                        <span className="size-1.5 shrink-0 rounded-full bg-[#1D4ED8]" aria-hidden />
                         {bullet}
                       </li>
                     ))}
                   </ul>
                 </div>
 
-                <div className="mt-6 flex items-center justify-between border-t border-[#EEF5F0] pt-4 text-xs text-[#64786E]">
+                <div className="mt-6 flex items-center justify-between border-t border-[#EDF3FB] pt-4 text-xs text-slate-500">
                   <span className="inline-flex items-center gap-1.5">
-                    <Layers className="size-3.5 text-[#64786E]" aria-hidden />
+                    <Layers className="size-3.5 text-slate-500" aria-hidden />
                     Inspect health in Admin → Integrations
                   </span>
-                  <ArrowUpRight className="size-3.5 text-[#64786E]" aria-hidden />
+                  <ArrowUpRight className="size-3.5 text-slate-500" aria-hidden />
                 </div>
               </div>
             );
